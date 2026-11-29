@@ -1,33 +1,45 @@
-import { basename } from "node:path";
 import {
   type ActionContext,
   answerFailed,
   type CodemodePluginAPI,
+  type CredentialCall,
   credentialJson,
   credentialOk,
   type HttpMethod,
   pathWithin,
 } from "@shiftlabs/codemode";
-import { standardBase64 } from "../../_shared/base64.js";
-import { readLocalFile } from "../../_shared/localFile.js";
+import {
+  type ContentSources,
+  contentFile,
+} from "../../_shared/attachments.js";
 import { slackCredential } from "./credentials.js";
 
-async function api(
+/** A Web API call, whose failure Slack answers as `ok: false`. */
+async function call(
+  ctx: ActionContext,
+  request: Omit<CredentialCall, "target">,
+): Promise<Record<string, unknown>> {
+  const data = (await credentialJson(ctx, slackCredential, "slack", {
+    target: "api",
+    ...request,
+  })) as Record<string, unknown>;
+  if (data.ok === false) throw answerFailed("slack", { code: data.error });
+  return data;
+}
+
+function api(
   ctx: ActionContext,
   method: HttpMethod,
   path: string,
   body?: Record<string, unknown>,
   query?: Record<string, unknown>,
-): Promise<unknown> {
-  const data = (await credentialJson(ctx, slackCredential, "slack", {
-    target: "api",
+): Promise<Record<string, unknown>> {
+  return call(ctx, {
     path,
     method,
     query,
     ...(body && Object.keys(body).length > 0 ? { json: body } : {}),
-  })) as Record<string, unknown>;
-  if (data.ok === false) throw answerFailed("slack", { code: data.error });
-  return data;
+  });
 }
 
 /**
@@ -35,19 +47,12 @@ async function api(
  * (`files.getUploadURLExternal`, `files.completeUploadExternal`) read
  * their arguments from a form or the query, not from JSON.
  */
-async function apiForm(
+function apiForm(
   ctx: ActionContext,
   path: string,
   form: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const data = (await credentialJson(ctx, slackCredential, "slack", {
-    target: "api",
-    path,
-    method: "POST",
-    form,
-  })) as Record<string, unknown>;
-  if (data.ok === false) throw answerFailed("slack", { code: data.error });
-  return data;
+  return call(ctx, { path, method: "POST", form });
 }
 
 /**
@@ -60,45 +65,6 @@ const OVERSIZE = "slack: file.upload content exceeds the 64 MiB upload limit";
 
 /** A user ID (`U…`, `W…`), which a file is shared to through its DM. */
 const USER_ID = /^[UW][A-Z0-9]+$/;
-
-/** The bytes and the name of whichever content source the caller gave. */
-async function uploadContent(
-  p: Record<string, unknown>,
-): Promise<{ bytes: Buffer; name?: string }> {
-  const given = ["contentBase64", "contentPath", "content"].filter(
-    (key) => p[key] !== undefined,
-  );
-  if (given.length !== 1)
-    throw new Error(
-      "slack: file.upload takes exactly one of contentBase64, contentPath or content",
-    );
-  let file: { bytes: Buffer; name?: string };
-  if (p.contentBase64 !== undefined) {
-    const base64 =
-      typeof p.contentBase64 === "string"
-        ? standardBase64(p.contentBase64)
-        : undefined;
-    if (base64 === undefined)
-      throw new Error("slack: file.upload contentBase64 is not valid base64");
-    file = { bytes: Buffer.from(base64, "base64") };
-  } else if (p.contentPath !== undefined) {
-    const path = String(p.contentPath);
-    file = {
-      bytes: await readLocalFile(path, {
-        subject: "slack: file.upload contentPath",
-        maxBytes: MAX_UPLOAD_BYTES,
-        oversize: OVERSIZE,
-      }),
-      name: basename(path),
-    };
-  } else {
-    file = { bytes: Buffer.from(String(p.content), "utf8") };
-  }
-  if (file.bytes.length === 0)
-    throw new Error("slack: file.upload content is empty");
-  if (file.bytes.length > MAX_UPLOAD_BYTES) throw new Error(OVERSIZE);
-  return file;
-}
 
 export default function slack(rl: CodemodePluginAPI) {
   rl.setName("slack");
@@ -742,7 +708,13 @@ export default function slack(rl: CodemodePluginAPI) {
       const p = (input ?? {}) as Record<string, unknown>;
       if (p.threadTs !== undefined && p.channel === undefined)
         throw new Error("slack: file.upload threadTs needs a channel");
-      const file = await uploadContent(p);
+      const file = await contentFile(p as ContentSources, {
+        subject: "slack: file.upload",
+        maxBytes: MAX_UPLOAD_BYTES,
+        oversize: OVERSIZE,
+      });
+      if (file.bytes.length === 0)
+        throw new Error("slack: file.upload content is empty");
       const filename = String(p.filename ?? file.name ?? "file");
 
       let channel = p.channel === undefined ? undefined : String(p.channel);

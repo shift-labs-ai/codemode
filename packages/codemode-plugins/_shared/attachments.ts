@@ -102,22 +102,36 @@ export function base64File(
   };
 }
 
+/** Bytes given exactly one way: base64, a file on the codemode host, or text. */
+export interface ContentSources {
+  contentBase64?: string | t.Static<typeof DownloadedFile>;
+  contentPath?: string;
+  content?: string;
+}
+
 /**
- * An attachment input's bytes. A download result passed as contentBase64
- * supplies the name and type the input leaves out; a local file is named
- * for its path; text is text/plain. Oversized bytes, invalid base64 and
- * unreadable files are refused here, before any request.
+ * The bytes of whichever one source the input gives. A download result
+ * passed as contentBase64 supplies a name and type; a local file is named
+ * for its path; text is text/plain. No source or several, oversized bytes,
+ * invalid base64 and unreadable files are refused here, before any
+ * request. `subject` names the input in errors (`slack: file.upload`).
  */
-export async function attachmentFile(
-  input: AttachmentInput,
-  index: number,
-  limits: { plugin: string; maxBytes: number; oversize: string },
+export async function contentFile(
+  input: ContentSources,
+  limits: { subject: string; maxBytes: number; oversize: string },
 ): Promise<AttachmentFile> {
-  const subject = `${limits.plugin}: attachment ${index}`;
+  const { subject } = limits;
+  const given = (["contentBase64", "contentPath", "content"] as const).filter(
+    (key) => input[key] !== undefined,
+  );
+  if (given.length !== 1)
+    throw new Error(
+      `${subject} takes exactly one of contentBase64, contentPath or content`,
+    );
   let file: AttachmentFile;
-  if ("contentBase64" in input) {
+  if (input.contentBase64 !== undefined) {
     file = base64File(input.contentBase64, subject);
-  } else if ("contentPath" in input) {
+  } else if (input.contentPath !== undefined) {
     file = {
       bytes: await readLocalFile(input.contentPath, {
         subject: `${subject} contentPath`,
@@ -128,11 +142,28 @@ export async function attachmentFile(
     };
   } else {
     file = {
-      bytes: Buffer.from(input.content, "utf8"),
+      bytes: Buffer.from(String(input.content), "utf8"),
       mimeType: "text/plain",
     };
   }
   if (file.bytes.length > limits.maxBytes) throw new Error(limits.oversize);
+  return file;
+}
+
+/**
+ * An attachment input's bytes, with the name and type it gives over those
+ * its source implies.
+ */
+export async function attachmentFile(
+  input: AttachmentInput,
+  index: number,
+  limits: { plugin: string; maxBytes: number; oversize: string },
+): Promise<AttachmentFile> {
+  const file = await contentFile(input, {
+    subject: `${limits.plugin}: attachment ${index}`,
+    maxBytes: limits.maxBytes,
+    oversize: limits.oversize,
+  });
   return {
     bytes: file.bytes,
     name: input.name ?? file.name,

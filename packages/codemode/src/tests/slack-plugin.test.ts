@@ -171,6 +171,7 @@ describe("slack file.upload", () => {
     });
     await assert.rejects(
       upload().execute({ channel: "C1", content: "hello" }, ctx),
+      { code: "request_not_allowed" },
     );
     assert.deepEqual(seen, [
       "https://slack.com/api/files.getUploadURLExternal",
@@ -186,6 +187,10 @@ describe("slack file.upload", () => {
       /exactly one of/,
     );
     await assert.rejects(upload().execute({}, ctx), /exactly one of/);
+    await assert.rejects(
+      upload().execute({ content: "" }, ctx),
+      /content is empty/,
+    );
     await assert.rejects(
       upload().execute({ contentBase64: "not base64!" }, ctx),
       /not valid base64/,
