@@ -5,7 +5,6 @@
  */
 import {
   type ActionContext,
-  AuthError,
   jsonAnswer,
   pathSegment,
   responseFailed,
@@ -14,6 +13,7 @@ import * as t from "typebox";
 import { failedChange, unansweredChange } from "../../_shared/changes.js";
 import { googleFailure, googleJsonResponse } from "../../_shared/googleAuth.js";
 import { maskedFields } from "../../_shared/googleFieldMask.js";
+import { resourceName } from "../../_shared/googleNames.js";
 import { STRICT } from "../../_shared/schemas.js";
 
 export const PLUGIN = "googleAnalytics";
@@ -85,30 +85,19 @@ export function propertyName(ctx: ActionContext, propertyId?: string): string {
 
 /**
  * A property's child resource, named as the Admin API answers it
- * (`properties/1234/customDimensions/5678`). One template gives the input
- * its pattern and the request its path, so a name of any other shape
- * reaches neither.
+ * (`properties/1234/customDimensions/5678`).
  */
 export function child(collection: string, what: string) {
-  const template = ["properties", "*", collection, "*"];
-  const schema = t.String({
-    pattern: `^properties/[^/]+/${collection}/[^/]+$`,
-    description: `The ${what}'s resource name, as its list answers it: properties/1234/${collection}/5678`,
-  });
+  const { schema, path } = resourceName(
+    ["properties", "*", collection, "*"],
+    `The ${what}'s resource name, as its list answers it: properties/1234/${collection}/5678`,
+  );
   return {
     collection,
     schema,
     /** The input of an action that takes the name alone. */
     named: t.Object({ name: schema }, STRICT),
-    path(name: string): string {
-      const segments = name.split("/");
-      if (
-        segments.length !== template.length ||
-        template.some((part, at) => part !== "*" && part !== segments[at])
-      )
-        throw new AuthError("request_not_allowed");
-      return segments.map(pathSegment).join("/");
-    },
+    path,
   };
 }
 

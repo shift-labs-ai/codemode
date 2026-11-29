@@ -94,6 +94,7 @@ const API_BASES: Record<string, string> = {
   tasks: "https://tasks.googleapis.com/tasks/v1/",
   people: "https://people.googleapis.com/",
   calendar: "https://www.googleapis.com/calendar/v3/",
+  meet: "https://meet.googleapis.com/v2/",
   gmail: "https://gmail.googleapis.com/gmail/v1/users/me/",
 };
 /** The Cloud Console service each API base belongs to, to enable it by. */
@@ -110,6 +111,7 @@ const API_SERVICES: Record<string, string> = {
   tasks: "tasks.googleapis.com",
   people: "people.googleapis.com",
   calendar: "calendar-json.googleapis.com",
+  meet: "meet.googleapis.com",
   gmail: "gmail.googleapis.com",
 };
 /**
@@ -140,6 +142,7 @@ const PLUGIN_TARGETS: Record<string, string[]> = {
   googleTasks: ["tasks"],
   googleContacts: ["people"],
   googleCalendar: ["calendar"],
+  googleMeet: ["meet"],
   gmail: ["gmail"],
 };
 
@@ -184,6 +187,7 @@ export function googleResources(plugin: string): {
       "v1/people/me/connections?pageSize=1&personFields=names",
     ],
     googleCalendar: ["calendar", "users/me/calendarList?maxResults=1"],
+    googleMeet: ["meet", "conferenceRecords?pageSize=1"],
     gmail: ["gmail", "profile"],
     googleAppsScript: ["drive", "files?pageSize=1&fields=files(id)"],
   };

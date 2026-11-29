@@ -20,6 +20,7 @@ import googleCalendar from "../../../codemode-plugins/googleCalendar/src/index.j
 import googleContacts from "../../../codemode-plugins/googleContacts/src/index.js";
 import googleDocs from "../../../codemode-plugins/googleDocs/src/index.js";
 import googleDrive from "../../../codemode-plugins/googleDrive/src/index.js";
+import googleMeet from "../../../codemode-plugins/googleMeet/src/index.js";
 import googleSheets from "../../../codemode-plugins/googleSheets/src/index.js";
 import googleSlides from "../../../codemode-plugins/googleSlides/src/index.js";
 import googleTasks from "../../../codemode-plugins/googleTasks/src/index.js";
@@ -278,6 +279,7 @@ describe("a grant is declared", () => {
     ["googleContacts", googleContacts, "google"],
     ["googleDocs", googleDocs, "google"],
     ["googleDrive", googleDrive, "google"],
+    ["googleMeet", googleMeet, "google"],
     ["googleSheets", googleSheets, "google"],
     ["googleSlides", googleSlides, "google"],
     ["googleTasks", googleTasks, "google"],

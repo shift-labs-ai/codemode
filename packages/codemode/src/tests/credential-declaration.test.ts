@@ -20,6 +20,7 @@ import googleCalendar from "../../../codemode-plugins/googleCalendar/src/index.j
 import googleContacts from "../../../codemode-plugins/googleContacts/src/index.js";
 import googleDocs from "../../../codemode-plugins/googleDocs/src/index.js";
 import googleDrive from "../../../codemode-plugins/googleDrive/src/index.js";
+import googleMeet from "../../../codemode-plugins/googleMeet/src/index.js";
 import googleSheets from "../../../codemode-plugins/googleSheets/src/index.js";
 import googleSlides from "../../../codemode-plugins/googleSlides/src/index.js";
 import googleTasks from "../../../codemode-plugins/googleTasks/src/index.js";
@@ -75,6 +76,7 @@ describe("registry-backed plugins declare their credential", () => {
     [googleContacts, "googleContacts", "google.oauth", ["people"]],
     [googleDocs, "googleDocs", "google.oauth", ["docs", "drive"]],
     [googleDrive, "googleDrive", "google.oauth", ["docs", "drive", "upload"]],
+    [googleMeet, "googleMeet", "google.oauth", ["meet"]],
     [googleSheets, "googleSheets", "google.oauth", ["drive", "sheets"]],
     [googleSlides, "googleSlides", "google.oauth", ["slides"]],
     [googleTasks, "googleTasks", "google.oauth", ["tasks"]],
@@ -115,6 +117,7 @@ describe("registry-backed plugins declare their credential", () => {
       googleContacts,
       googleDocs,
       googleDrive,
+      googleMeet,
       googleSheets,
       googleSlides,
       googleTasks,
