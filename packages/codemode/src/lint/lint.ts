@@ -56,7 +56,7 @@ export interface LintOptions {
    * select their connections and so their credentials.
    */
   reservedNames?: ReadonlySet<string>;
-  /** How long one action may run against the stand-in network. Default 3 s. */
+  /** How long one action may run before the lint moves on. Default 3 s. */
   actionTimeoutMs?: number;
 }
 
@@ -95,12 +95,16 @@ const WRITE_METHODS = new Set(["PUT", "PATCH", "DELETE"]);
  * people: its files, what it registers when it loads, and what its actions
  * send when they run.
  *
- * Loading and running execute the package's code. Every request answers
- * `{}` and reaches no network. The code runs in a temporary working
- * directory, removed afterwards, so a file it writes by a relative path
- * goes there; nothing else on the machine is fenced. The run replaces
- * `globalThis.fetch`, `process.env` and the working directory while it
- * lasts, so a host runs it in a process of its own (`codemode lint --json`).
+ * Loading and running execute the package's code with this process's
+ * permissions. A request through `fetch` or the credential helpers answers
+ * `{}` and leaves the machine through neither; `node:http`, sockets and
+ * child processes are not stood in for, and reach what they address. The
+ * code runs in a temporary working directory, removed afterwards, so a file
+ * it writes by a relative path goes there; nothing else on the machine is
+ * fenced. The run replaces `globalThis.fetch`, `process.env` and the
+ * working directory while it lasts, so a host runs it in a process of its
+ * own (`codemode lint --json`), and lints a package it does not trust only
+ * where that code may run.
  */
 export async function lintPackage(
   packageDir: string,

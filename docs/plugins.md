@@ -307,7 +307,7 @@ codemode lint ./orders
 
 1. It reads the files: no install script, no secret written in the code, no `Authorization` header built from a variable, and `@shiftlabs/codemode` and `typebox` as peers.
 2. It loads the plugin and reads what it registered: every action has `access`, a verb that changes something is `write`, every action has a description, and every input is closed.
-3. It runs every action against a stand-in network that answers `{}`, with a stand-in value in each connection field. It reports a secret sent around the credential layer and an environment variable the plugin's own code reads, and names every action it could not run.
+3. It runs every action once, with a stand-in value in each connection field. A request through `fetch` or the credential helpers goes to a stand-in that answers `{}`. It reports a secret sent around the credential layer and an environment variable the plugin's own code reads, and names every action it could not run.
 
 A plugin passes when each person's secret comes from their connection and reaches the API through the credential helpers, as [Authenticate requests](#authenticate-requests) describes. That is what lets every person use their own account.
 
@@ -344,7 +344,7 @@ A package that must break a rule says why in its `package.json`. The finding is 
 }
 ```
 
-Linting runs the plugin's code. The network is a stand-in, and nothing else on the machine is fenced. `lintPackage(dir)` is the same check as a library call. It replaces `globalThis.fetch`, `process.env` and the working directory while it runs, so a host calls it in a process of its own.
+Linting runs the plugin's code with your permissions. Only `fetch` and the credential helpers are stand-ins: `node:http`, sockets and child processes reach what they address, and nothing else on the machine is fenced. Lint a package you do not trust only where its code may run. `lintPackage(dir)` is the same check as a library call. It replaces `globalThis.fetch`, `process.env` and the working directory while it runs, so a host calls it in a process of its own.
 
 ## Share a plugin
 
