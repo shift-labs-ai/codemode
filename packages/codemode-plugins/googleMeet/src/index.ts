@@ -23,11 +23,7 @@
  * live in Drive and Docs; their records here say where.
  */
 
-import {
-  type ActionContext,
-  type CodemodePluginAPI,
-  pathSegment,
-} from "@shiftlabs/codemode";
+import type { ActionContext, CodemodePluginAPI } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
   googleCredential,
@@ -36,10 +32,11 @@ import {
   googleOAuth,
 } from "../../_shared/googleAuth.js";
 import { maskedFields } from "../../_shared/googleFieldMask.js";
-import { resourceName } from "../../_shared/googleNames.js";
+import { collectionName, resourceName } from "../../_shared/googleNames.js";
 import {
   googleConnection,
   optionalBoolean,
+  PageToken,
 } from "../../_shared/googleSchemas.js";
 import { atLeastOne, strictObject, stringEnum } from "../../_shared/schemas.js";
 
@@ -104,17 +101,15 @@ function spaceKey(input: string): string {
  */
 async function spaceName(ctx: ActionContext, input: string): Promise<string> {
   const key = spaceKey(input);
-  if (!MEETING_CODE.test(key)) return `spaces/${pathSegment(key)}`;
+  if (!MEETING_CODE.test(key)) return collectionName("spaces", key);
   const space = (await meetRequest(
     ctx,
     "GET",
-    `spaces/${pathSegment(key)}`,
-  )) as {
-    name?: unknown;
-  };
+    collectionName("spaces", key),
+  )) as { name?: unknown };
   if (typeof space.name !== "string" || !space.name.startsWith("spaces/"))
     throw new Error(`${PLUGIN}: no space answered for meeting code ${key}`);
-  return `spaces/${pathSegment(space.name.slice("spaces/".length))}`;
+  return collectionName("spaces", space.name);
 }
 
 const spaceInput = t.String({
@@ -133,12 +128,8 @@ const conferenceInput = t.String({
     "The conference record: its name (conferenceRecords/abc123) or its ID",
 });
 
-function conferenceName(input: string): string {
-  const id = input.startsWith("conferenceRecords/")
-    ? input.slice("conferenceRecords/".length)
-    : input;
-  return `conferenceRecords/${pathSegment(id)}`;
-}
+const conferenceName = (input: string) =>
+  collectionName("conferenceRecords", input);
 
 /** A resource beneath a conference record, named as its list answers it. */
 function child(collection: string, what: string) {
@@ -264,13 +255,7 @@ function paging(max: number) {
         description: `The most to answer in one page (at most ${max})`,
       }),
     ),
-    pageToken: t.Optional(
-      t.String({
-        minLength: 1,
-        description:
-          "nextPageToken of the page before, with every other input the same",
-      }),
-    ),
+    pageToken: PageToken,
     returnAll: optionalBoolean,
   };
 }
@@ -357,7 +342,7 @@ export default function googleMeet(rl: CodemodePluginAPI) {
       return meetRequest(
         ctx,
         "GET",
-        `spaces/${pathSegment(spaceKey(p.space))}`,
+        collectionName("spaces", spaceKey(p.space)),
       );
     },
   });

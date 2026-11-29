@@ -56,6 +56,14 @@ export const optionalBoolean = t.Optional(t.Boolean());
 export const StringArray = t.Array(t.String());
 export const NonEmptyStringArray = t.Array(NonEmptyString, { minItems: 1 });
 export const StringOrStringArray = t.Union([t.String(), t.Array(t.String())]);
+/** The page a list continues from, as the page before answered it. */
+export const PageToken = t.Optional(
+  t.String({
+    minLength: 1,
+    description:
+      "nextPageToken of the page before, with every other input the same",
+  }),
+);
 
 /** JSON-compatible data whose provider-specific shape is intentionally open. */
 export const RawGoogleObject = t.Unsafe<Record<string, unknown>>(

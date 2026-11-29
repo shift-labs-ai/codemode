@@ -14,6 +14,7 @@ import { failedChange, unansweredChange } from "../../_shared/changes.js";
 import { googleFailure, googleJsonResponse } from "../../_shared/googleAuth.js";
 import { maskedFields } from "../../_shared/googleFieldMask.js";
 import { resourceName } from "../../_shared/googleNames.js";
+import { PageToken } from "../../_shared/googleSchemas.js";
 import { STRICT } from "../../_shared/schemas.js";
 
 export const PLUGIN = "googleAnalytics";
@@ -233,13 +234,7 @@ export const paging = {
       description: "The most to answer in one page (default 50)",
     }),
   ),
-  pageToken: t.Optional(
-    t.String({
-      minLength: 1,
-      description:
-        "nextPageToken of the page before, with every other input the same",
-    }),
-  ),
+  pageToken: PageToken,
 };
 
 // ─── Report tables ──────────────────────────────────────────────

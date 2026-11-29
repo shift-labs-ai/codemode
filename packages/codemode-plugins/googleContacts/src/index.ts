@@ -24,11 +24,7 @@
  * field stripped from `resourceName`.
  */
 
-import {
-  type ActionContext,
-  type CodemodePluginAPI,
-  pathSegment,
-} from "@shiftlabs/codemode";
+import type { ActionContext, CodemodePluginAPI } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
   googleCredential,
@@ -36,6 +32,7 @@ import {
   googleListAll,
   googleOAuth,
 } from "../../_shared/googleAuth.js";
+import { collectionName } from "../../_shared/googleNames.js";
 import {
   googleConnection,
   Id,
@@ -121,24 +118,6 @@ function paginateAll(
 }
 
 // ─── Helpers ────────────────────────────────────────────────────
-
-/**
- * Normalize a contact identifier into a `people/<id>` resourceName.
- * Accepts either the raw ID (`c1234…`) or the full prefixed form.
- */
-function normalizeContactResource(input: string): string {
-  const id = input.startsWith("people/")
-    ? input.slice("people/".length)
-    : input;
-  return `people/${pathSegment(id)}`;
-}
-
-function normalizeGroupResource(input: string): string {
-  const id = input.startsWith("contactGroups/")
-    ? input.slice("contactGroups/".length)
-    : input;
-  return `contactGroups/${pathSegment(id)}`;
-}
 
 function contactIdFromResource(resourceName: unknown): string | undefined {
   return typeof resourceName === "string" && resourceName
@@ -258,7 +237,7 @@ function buildPersonBody(
   if (input.groups) {
     body.memberships = input.groups.map((g) => ({
       contactGroupMembership: {
-        contactGroupResourceName: normalizeGroupResource(g),
+        contactGroupResourceName: collectionName("contactGroups", g),
       },
     }));
     touched.push("memberships");
@@ -442,7 +421,7 @@ export default function googleContacts(rl: CodemodePluginAPI) {
     description: "Get a contact by ID",
     inputSchema: contactSchemas.get,
     async execute(p, ctx) {
-      const resource = normalizeContactResource(p.contactId);
+      const resource = collectionName("people", p.contactId);
       return attachContactId(
         await peopleRequest(ctx, "GET", `/${resource}`, undefined, {
           personFields: resolvePersonFields(p.fields),
@@ -503,7 +482,7 @@ export default function googleContacts(rl: CodemodePluginAPI) {
       "Update a contact. Only supplied fields are sent; etag is resolved automatically if not provided.",
     inputSchema: contactSchemas.update,
     async execute(p, ctx) {
-      const resource = normalizeContactResource(p.contactId);
+      const resource = collectionName("people", p.contactId);
 
       let etag = p.etag;
       if (!etag) {
@@ -539,7 +518,7 @@ export default function googleContacts(rl: CodemodePluginAPI) {
     description: "Delete a contact",
     inputSchema: contactSchemas.delete,
     async execute(p, ctx) {
-      const resource = normalizeContactResource(p.contactId);
+      const resource = collectionName("people", p.contactId);
       await peopleRequest(ctx, "DELETE", `/${resource}:deleteContact`);
       return { success: true };
     },
@@ -577,7 +556,7 @@ export default function googleContacts(rl: CodemodePluginAPI) {
     description: "Get a contact group by ID",
     inputSchema: groupSchemas.get,
     async execute(p, ctx) {
-      const resource = normalizeGroupResource(p.groupId);
+      const resource = collectionName("contactGroups", p.groupId);
       const qs: Record<string, unknown> = {};
       if (p.maxMembers !== undefined) qs.maxMembers = p.maxMembers;
       return peopleRequest(ctx, "GET", `/${resource}`, undefined, qs);
@@ -605,7 +584,7 @@ export default function googleContacts(rl: CodemodePluginAPI) {
       "Update a contact group. Pass a fresh `etag` or let the plugin resolve it automatically.",
     inputSchema: groupSchemas.update,
     async execute(p, ctx) {
-      const resource = normalizeGroupResource(p.groupId);
+      const resource = collectionName("contactGroups", p.groupId);
       let etag = p.etag;
       if (!etag) {
         const existing = (await peopleRequest(ctx, "GET", `/${resource}`)) as {
@@ -636,7 +615,7 @@ export default function googleContacts(rl: CodemodePluginAPI) {
       "Delete a contact group. Pass `deleteContacts=true` to also delete every contact in the group.",
     inputSchema: groupSchemas.delete,
     async execute(p, ctx) {
-      const resource = normalizeGroupResource(p.groupId);
+      const resource = collectionName("contactGroups", p.groupId);
       const qs: Record<string, unknown> = {};
       if (p.deleteContacts) qs.deleteContacts = p.deleteContacts;
       await peopleRequest(ctx, "DELETE", `/${resource}`, undefined, qs);
