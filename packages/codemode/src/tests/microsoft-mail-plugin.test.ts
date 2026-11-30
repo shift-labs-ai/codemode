@@ -479,6 +479,15 @@ describe("microsoftMail reading", () => {
     assert.equal(seen[1].url.searchParams.get("$search"), '"invoice"');
   });
 
+  it("escapes the quotes and backslashes of a search inside its quotes", async () => {
+    const seen = mailbox(() => Response.json({ value: [] }));
+    await run("mail.list", { search: 'subject:"Q3 report" C:\\temp' });
+    assert.equal(
+      seen[0].url.searchParams.get("$search"),
+      '"subject:\\"Q3 report\\" C:\\\\temp"',
+    );
+  });
+
   it("acts on the configured mailbox of an app-only connection", async () => {
     const seen = mailbox((s) =>
       s.url.hostname === "login.microsoftonline.com"

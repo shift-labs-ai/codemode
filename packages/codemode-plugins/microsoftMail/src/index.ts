@@ -465,7 +465,10 @@ export default function microsoftMail(rl: CodemodePluginAPI): void {
         $top: String(p.top ?? 20),
         $select: "id,subject,from,receivedDateTime,bodyPreview,hasAttachments",
       });
-      if (p.search) qs.set("$search", `"${p.search}"`);
+      // Graph takes the whole search in double quotes, a quote or backslash
+      // inside escaped with a backslash; KQL phrases keep working that way.
+      if (p.search)
+        qs.set("$search", `"${p.search.replace(/["\\]/g, "\\$&")}"`);
       else qs.set("$orderby", "receivedDateTime desc");
       const r = await graph<{ value: unknown[] }>(
         ctx,
