@@ -17,7 +17,7 @@ export const nextcloudCredential = staticCredential({
     return {
       dav: { baseUrl: dav, methods: ["DELETE", "MKCOL", "COPY", "MOVE"] },
       ocs: {
-        baseUrl: `${dav.slice(0, root)}/ocs/`,
+        baseUrl: httpsBase(dav.slice(0, root), "ocs/"),
         methods: ["GET", "POST", "PUT", "DELETE"],
         allowedHeaders: ["OCS-APIRequest"],
       },

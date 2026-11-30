@@ -9,8 +9,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { lintPackage as lintFromIndex } from "../index.js";
+import { httpsBase, lintPackage as lintFromIndex } from "../index.js";
 import { type LintReport, lintPackage } from "../lint/lint.js";
+import {
+  CODEMODE_ACTION_BUILDERS,
+  CODEMODE_URL_BUILDERS,
+} from "../lint/source.js";
+import { shellRunAction } from "../utils/cli.js";
 
 const made: string[] = [];
 
@@ -187,6 +192,54 @@ describe("lintPackage", () => {
     assert.equal(named.plugins[0]?.name, "orders");
   });
 
+  it("reads every base URL a credential's targets can be, a function of the config included", async () => {
+    assert.ok(httpsBase("https://x.example/", "a").startsWith("https://"));
+    assert.throws(() => httpsBase("http://x.example/", "a"));
+    assert.deepEqual(CODEMODE_URL_BUILDERS, { httpsBase: "https://*" });
+    const credential = (targets: string, before = "") =>
+      `import { staticCredential, httpsBase, credentialJson } from "@shiftlabs/codemode";\n${before}\nconst credential = staticCredential({ id: "orders", auth: { kind: "bearer" }, local: { secret: "apiKey" }, targets: ${targets} });\nexport default function orders(rl) { rl.setName("orders"); rl.setCredential(credential); rl.registerAction("order.list", { access: "read", description: "List.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: (i, ctx) => credentialJson(ctx, credential, "orders", { target: "api", path: "o" }) }); }\n`;
+    const read = async (targets: string, before?: string) =>
+      lint({ "index.ts": credential(targets, before) });
+    const HOST_TARGET =
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: plugin source under test
+      "(config) => ({ api: { baseUrl: `https://${config.host}.orders.example/v1/` } })";
+    const REGIONS =
+      'const REGIONS = { us: { api: "https://us.example/" }, eu: { api: "https://eu.example/" } };';
+    const helper =
+      'function api(config) { const prefix = config.v4 ? "api/" : ""; return { baseUrl: httpsBase(config.url, prefix) }; }';
+    for (const [targets, before] of [
+      [HOST_TARGET, ""],
+      ['(config) => ({ api: { baseUrl: httpsBase(config.url, "v1/") } })', ""],
+      [
+        "(config) => ({ api: { baseUrl: REGIONS[config.region].api } })",
+        REGIONS,
+      ],
+      ["(config) => ({ api: api(config) })", helper],
+      [
+        '(config) => ({ api: { baseUrl: config.eu ? "https://eu.example/" : "https://us.example/" } })',
+        "",
+      ],
+    ]) {
+      const report = await read(targets, before);
+      assert.deepEqual(report.findings, [], targets);
+    }
+    const hosts = await read(HOST_TARGET);
+    assert.deepEqual(hosts.plugins[0]?.hosts, ["*.orders.example"]);
+    const insecure = await read(
+      "(config) => ({ api: { baseUrl: REGIONS[config.region].api } })",
+      'const REGIONS = { us: { api: "https://us.example/" }, eu: { api: "http://eu.example/" } };',
+    );
+    assert.deepEqual(rules(insecure), ["credential/insecure-target"]);
+    const userUrl = await read(
+      "(config) => ({ api: { baseUrl: config.url } })",
+    );
+    assert.deepEqual(rules(userUrl), ["lint/unresolved"]);
+    assert.match(
+      userUrl.findings[0]?.message ?? "",
+      /credential targets built from config/,
+    );
+  });
+
   describe("what a plugin declares", () => {
     const cases: Array<[string, string, string]> = [
       [
@@ -294,6 +347,92 @@ describe("lintPackage", () => {
         assert.deepEqual(rules(report), ["lint/unresolved"], source);
         assert.equal(report.ok, true);
       }
+    });
+
+    it("knows the actions codemode's builders make, and each entry is what the builder really makes", async () => {
+      const real = shellRunAction({
+        shell: "zsh",
+        outputFilePrefix: "codemode-zsh",
+        prepare: (command) => ({
+          program: { program: "/bin/zsh", args: ["-c"] },
+          script: command,
+        }),
+      });
+      assert.deepEqual(CODEMODE_ACTION_BUILDERS.shellRunAction, {
+        access: real.access,
+        description: real.description?.trim() ? "present" : "missing",
+        input:
+          (real.inputSchema as { additionalProperties?: unknown })
+            ?.additionalProperties === false
+            ? "closed"
+            : "open",
+      });
+      const shell = (imports: string, call: string) =>
+        `${imports}\nexport default function zsh(rl) { rl.setName("zsh"); rl.registerAction("run", ${call}); }\n`;
+      const OPTIONS =
+        '{ shell: "zsh", outputFilePrefix: "z", prepare: (c) => ({ program: { program: "zsh", args: ["-c"] }, script: c }) }';
+      for (const source of [
+        shell(
+          'import { shellRunAction } from "@shiftlabs/codemode/utils/cli";',
+          `shellRunAction(${OPTIONS})`,
+        ),
+        shell(
+          'import * as cli from "@shiftlabs/codemode";',
+          `cli.shellRunAction(${OPTIONS})`,
+        ),
+        shell(
+          'import { shellRunAction } from "runline/utils/cli";',
+          `shellRunAction(${OPTIONS})`,
+        ),
+      ]) {
+        const report = await lint({ "index.ts": source });
+        assert.deepEqual(report.findings, [], source);
+        assert.deepEqual(
+          [report.plugins[0]?.actions, report.plugins[0]?.write],
+          [1, 1],
+        );
+      }
+      // A function of the same name from anywhere else is not trusted.
+      const lookalike = await lint({
+        "index.ts": shell(
+          'import { shellRunAction } from "./mine.js";',
+          "shellRunAction({})",
+        ),
+        "mine.ts": "export const shellRunAction = (o) => build(o);\n",
+      });
+      assert.deepEqual(rules(lookalike), ["lint/unresolved"]);
+    });
+
+    it("reads a plugin a factory returns, and calls one it cannot read computed", async () => {
+      const plugin =
+        'function plugin(rl) { rl.setName("orders"); rl.registerAction("order.list", { access: "read", description: "List.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: () => [] }); }';
+      const read = await lint({
+        "index.ts": `function orders(options = {}) { const base = options.base ?? "x"; return ${plugin}; }\nexport default orders();\n`,
+      });
+      assert.deepEqual(read.findings, []);
+      const mixed = await lint({
+        "index.ts": `function orders(fast) { if (fast) return null; return ${plugin}; }\nexport default orders();\n`,
+      });
+      assert.deepEqual(rules(mixed), ["lint/unresolved"]);
+      assert.match(mixed.findings[0]?.message ?? "", /builds at run time/);
+    });
+
+    it("checks an action registered under a computed name, which reads as *", async () => {
+      const crud = (access: string) =>
+        `function crud(rl, resource) { rl.registerAction(\`\${resource}.create\`, { ${access}description: "Create.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: () => 1 }); }\nexport default function orders(rl) { rl.setName("orders"); crud(rl, "order"); crud(rl, "item"); }\n`;
+      assert.deepEqual(
+        (await lint({ "index.ts": crud('access: "write", ') })).findings,
+        [],
+      );
+      const missing = await lint({ "index.ts": crud("") });
+      assert.deepEqual(rules(missing), ["action/access"]);
+      assert.deepEqual(missing.findings[0]?.actions, ["*.create"]);
+      const looped = await lint({
+        "index.ts":
+          'export default function orders(rl) { rl.setName("orders"); for (const name of ["a", "b"]) rl.registerAction(name, { access: "read", description: "Read.", inputSchema: { type: "object", properties: {} }, execute: () => 1 }); }\n',
+      });
+      assert.deepEqual(rules(looped), ["action/input-open"]);
+      assert.deepEqual(looped.findings[0]?.actions, ["*"]);
     });
 
     it("an action registered through a cast wrapper is a computed action, not a plugin with none", async () => {
@@ -459,6 +598,22 @@ describe("lintPackage", () => {
             ["action/input-open"],
             input,
           );
+      });
+
+      it("is judged in every element a for … of loop gives its variable, the nearest loop binding it", async () => {
+        const loops = (second: string) =>
+          `import * as t from "typebox";\nimport { STRICT } from "./schemas.js";\nconst child = (name) => ({ named: t.Object({ name: t.String() }, STRICT) });\nconst A = child("a");\nconst B = ${second};\nexport default function orders(rl) {\n  rl.setName("orders");\n  for (const [resource, kind] of [["x", A]] as const) rl.registerAction(\`\${resource}.list\`, { access: "read", description: "List.", inputSchema: kind.named, execute: () => 1 });\n  for (const [resource, kind] of [["a", A], ["b", B]] as const) rl.registerAction(\`\${resource}.get\`, { access: "read", description: "Get.", inputSchema: kind.named, execute: () => 1 });\n}\n`;
+        assert.deepEqual(
+          (await lint({ "index.ts": loops('child("b")'), ...STRICT_FILE }))
+            .findings,
+          [],
+        );
+        const open = await lint({
+          "index.ts": loops("{ named: t.Object({ name: t.String() }) }"),
+          ...STRICT_FILE,
+        });
+        assert.deepEqual(rules(open), ["action/input-open"]);
+        assert.deepEqual(open.findings[0]?.actions, ["*.get"]);
       });
 
       it("lists an input whose additionalProperties a helper's parameter decides as not checked", async () => {

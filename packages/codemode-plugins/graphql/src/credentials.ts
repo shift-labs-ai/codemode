@@ -14,7 +14,7 @@ export function endpoint(config: Readonly<Record<string, unknown>>): {
   const url = new URL(String(config.endpoint));
   const cut = url.pathname.lastIndexOf("/") + 1;
   return {
-    base: `${url.origin}${url.pathname.slice(0, cut)}`,
+    base: httpsBase(`${url.origin}${url.pathname.slice(0, cut)}`, ""),
     path: url.pathname.slice(cut),
   };
 }
