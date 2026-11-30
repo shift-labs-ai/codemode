@@ -24,33 +24,38 @@ export function registerCycleActions(rl: CodemodePluginAPI) {
   rl.registerAction("cycle.create", {
     access: "write",
     description: withScopedNote("Create a cycle for a team."),
-    inputSchema: t.Object({
-      teamId: t.String({ description: "The team to associate the cycle with" }),
-      startsAt: t.String({
-        description: "The start time of the cycle (DateTime, ISO 8601)",
-      }),
-      endsAt: t.String({
-        description: "The end time of the cycle (DateTime, ISO 8601)",
-      }),
-      name: t.Optional(
-        t.String({ description: "The custom name of the cycle" }),
-      ),
-      description: t.Optional(
-        t.String({ description: "The description of the cycle" }),
-      ),
-      completedAt: t.Optional(
-        t.String({
-          description:
-            "The completion time of the cycle (DateTime). If null, the cycle hasn't been completed",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({
+          description: "The team to associate the cycle with",
         }),
-      ),
-      id: t.Optional(
-        t.String({
-          description:
-            "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+        startsAt: t.String({
+          description: "The start time of the cycle (DateTime, ISO 8601)",
         }),
-      ),
-    }),
+        endsAt: t.String({
+          description: "The end time of the cycle (DateTime, ISO 8601)",
+        }),
+        name: t.Optional(
+          t.String({ description: "The custom name of the cycle" }),
+        ),
+        description: t.Optional(
+          t.String({ description: "The description of the cycle" }),
+        ),
+        completedAt: t.Optional(
+          t.String({
+            description:
+              "The completion time of the cycle (DateTime). If null, the cycle hasn't been completed",
+          }),
+        ),
+        id: t.Optional(
+          t.String({
+            description:
+              "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "cycles.*");
       const data = await gql(
@@ -64,31 +69,34 @@ export function registerCycleActions(rl: CodemodePluginAPI) {
   rl.registerAction("cycle.update", {
     access: "write",
     description: withScopedNote("Update a cycle."),
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the cycle to update" }),
-      name: t.Optional(
-        t.String({ description: "The custom name of the cycle" }),
-      ),
-      description: t.Optional(
-        t.String({ description: "The description of the cycle" }),
-      ),
-      startsAt: t.Optional(
-        t.String({
-          description: "The start time of the cycle (DateTime, ISO 8601)",
-        }),
-      ),
-      endsAt: t.Optional(
-        t.String({
-          description: "The end time of the cycle (DateTime, ISO 8601)",
-        }),
-      ),
-      completedAt: t.Optional(
-        t.String({
-          description:
-            "The completion time of the cycle (DateTime). If null, the cycle hasn't been completed",
-        }),
-      ),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "The identifier of the cycle to update" }),
+        name: t.Optional(
+          t.String({ description: "The custom name of the cycle" }),
+        ),
+        description: t.Optional(
+          t.String({ description: "The description of the cycle" }),
+        ),
+        startsAt: t.Optional(
+          t.String({
+            description: "The start time of the cycle (DateTime, ISO 8601)",
+          }),
+        ),
+        endsAt: t.Optional(
+          t.String({
+            description: "The end time of the cycle (DateTime, ISO 8601)",
+          }),
+        ),
+        completedAt: t.Optional(
+          t.String({
+            description:
+              "The completion time of the cycle (DateTime). If null, the cycle hasn't been completed",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "cycles.*");
       const { id, ...fields } = input as Record<string, unknown>;
@@ -108,9 +116,12 @@ export function registerCycleActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Archive one cycle. Issues assigned to it are unlinked from the cycle first, not archived. This is the per-cycle removal; Linear has no single-cycle delete.",
     ),
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the cycle to archive" }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "The identifier of the cycle to archive" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "cycles.*");
       const { id } = input as { id: string };
@@ -136,12 +147,15 @@ export function registerCycleActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "DESTRUCTIVE: delete ALL cycle data for a team and disable the cycles feature. Removes every cycle and its issue associations, not just one. To remove a single cycle use cycle.archive.",
     ),
-    inputSchema: t.Object({
-      teamId: t.String({
-        description:
-          "The identifier of the TEAM whose cycles will all be deleted",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        teamId: t.String({
+          description:
+            "The identifier of the TEAM whose cycles will all be deleted",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "cycles.*");
       const { teamId } = input as { teamId: string };

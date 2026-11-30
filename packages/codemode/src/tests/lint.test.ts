@@ -311,6 +311,15 @@ describe("lintPackage", () => {
         ),
         [],
       );
+      // An OAuth definition's authorization endpoint is not a header.
+      assert.deepEqual(
+        rules(
+          await header(
+            "return { authorization: { url: 'https://example.com/oauth' } };",
+          ),
+        ),
+        [],
+      );
     });
 
     it("reading a login field is an error however it is read: alias, destructuring, optional chaining", async () => {
@@ -448,6 +457,8 @@ describe("lintPackage", () => {
         "/data/agent/secrets.json",
         "__Host-session-id-x",
         "ORDERS_API_TOKEN_VALUE",
+        "deliveryAccessToken",
+        "client_secret_value",
         "your-token-goes-here-xxxx",
       ])
         assert.deepEqual(rules(await assigned(value)), [], value);

@@ -12,7 +12,7 @@ export function registerExtensionActions(rl: CodemodePluginAPI) {
   rl.registerAction("extension.list", {
     access: "read",
     description: "List Steel Chrome extensions installed for the organization.",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "/v1/extensions");
     },
@@ -21,7 +21,7 @@ export function registerExtensionActions(rl: CodemodePluginAPI) {
   rl.registerAction("extension.upload", {
     access: "write",
     description: "Upload an extension from a Chrome Web Store URL. Raw zip/crx uploads should use the API directly.",
-    inputSchema: t.Object({ url: t.String() }),
+    inputSchema: t.Object({ url: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/extensions", { method: "POST", body: extensionForm(input as Record<string, unknown>) });
     },
@@ -30,7 +30,7 @@ export function registerExtensionActions(rl: CodemodePluginAPI) {
   rl.registerAction("extension.update", {
     access: "write",
     description: "Update an extension from a Chrome Web Store URL.",
-    inputSchema: t.Object({ id: t.String(), url: t.String() }),
+    inputSchema: t.Object({ id: t.String(), url: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       return api(ctx, `/v1/extensions/${pathSegment(id)}`, { method: "PUT", body: extensionForm(body) });
@@ -40,7 +40,7 @@ export function registerExtensionActions(rl: CodemodePluginAPI) {
   rl.registerAction("extension.delete", {
     access: "write",
     description: "Delete an extension by ID.",
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/extensions/${pathSegment((input as { id: string }).id)}`, { method: "DELETE" });
     },
@@ -49,7 +49,7 @@ export function registerExtensionActions(rl: CodemodePluginAPI) {
   rl.registerAction("extension.deleteAll", {
     access: "write",
     description: "Delete all organization extensions.",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "/v1/extensions", { method: "DELETE" });
     },

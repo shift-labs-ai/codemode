@@ -57,7 +57,7 @@ function registerSObject(rl: CodemodePluginAPI, sObject: string) {
   rl.registerAction(`${lower}.create`, {
     access: "write",
     description: `Create a ${sObject}`,
-    inputSchema: t.Object({ data: Data }),
+    inputSchema: t.Object({ data: Data }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(
         ctx as Ctx,
@@ -71,7 +71,7 @@ function registerSObject(rl: CodemodePluginAPI, sObject: string) {
   rl.registerAction(`${lower}.get`, {
     access: "read",
     description: `Get a ${sObject} by ID`,
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(
         ctx as Ctx,
@@ -84,7 +84,10 @@ function registerSObject(rl: CodemodePluginAPI, sObject: string) {
   rl.registerAction(`${lower}.update`, {
     access: "write",
     description: `Update a ${sObject}`,
-    inputSchema: t.Object({ id: t.String(), data: Data }),
+    inputSchema: t.Object(
+      { id: t.String(), data: Data },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as { id: string; data: Record<string, unknown> };
       await api(
@@ -100,7 +103,7 @@ function registerSObject(rl: CodemodePluginAPI, sObject: string) {
   rl.registerAction(`${lower}.delete`, {
     access: "write",
     description: `Delete a ${sObject}`,
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       await api(
         ctx as Ctx,
@@ -138,11 +141,14 @@ function registerSObject(rl: CodemodePluginAPI, sObject: string) {
   rl.registerAction(`${lower}.upsert`, {
     access: "write",
     description: `Upsert a ${sObject} by external ID`,
-    inputSchema: t.Object({
-      externalIdField: t.String(),
-      externalIdValue: t.String(),
-      data: Data,
-    }),
+    inputSchema: t.Object(
+      {
+        externalIdField: t.String(),
+        externalIdValue: t.String(),
+        data: Data,
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as {
         externalIdField: string;
@@ -167,7 +173,10 @@ export function registerGenericSObjectActions(rl: CodemodePluginAPI) {
   rl.registerAction("sobject.create", {
     access: "write",
     description: "Create any sObject record",
-    inputSchema: t.Object({ sObject: t.String(), data: Data }),
+    inputSchema: t.Object(
+      { sObject: t.String(), data: Data },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as { sObject: string; data: Record<string, unknown> };
       return api(
@@ -182,7 +191,10 @@ export function registerGenericSObjectActions(rl: CodemodePluginAPI) {
   rl.registerAction("sobject.get", {
     access: "read",
     description: "Get any sObject record",
-    inputSchema: t.Object({ sObject: t.String(), id: t.String() }),
+    inputSchema: t.Object(
+      { sObject: t.String(), id: t.String() },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as { sObject: string; id: string };
       return api(
@@ -196,7 +208,10 @@ export function registerGenericSObjectActions(rl: CodemodePluginAPI) {
   rl.registerAction("sobject.update", {
     access: "write",
     description: "Update any sObject record",
-    inputSchema: t.Object({ sObject: t.String(), id: t.String(), data: Data }),
+    inputSchema: t.Object(
+      { sObject: t.String(), id: t.String(), data: Data },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as {
         sObject: string;
@@ -216,7 +231,10 @@ export function registerGenericSObjectActions(rl: CodemodePluginAPI) {
   rl.registerAction("sobject.delete", {
     access: "write",
     description: "Delete any sObject record",
-    inputSchema: t.Object({ sObject: t.String(), id: t.String() }),
+    inputSchema: t.Object(
+      { sObject: t.String(), id: t.String() },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as { sObject: string; id: string };
       await api(
@@ -231,7 +249,10 @@ export function registerGenericSObjectActions(rl: CodemodePluginAPI) {
   rl.registerAction("sobject.describe", {
     access: "read",
     description: "Describe an sObject's metadata/fields",
-    inputSchema: t.Object({ sObject: t.String() }),
+    inputSchema: t.Object(
+      { sObject: t.String() },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx as Ctx,

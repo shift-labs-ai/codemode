@@ -25,7 +25,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List global Steel files.",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "/v1/files");
     },
@@ -34,7 +34,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("file.upload", {
     access: "write",
     description: "Upload a global file from a URL or existing path reference.",
-    inputSchema: t.Object(fileSchema()),
+    inputSchema: t.Object(fileSchema(), { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/files", { method: "POST", body: fileForm(input as Record<string, unknown>) });
     },
@@ -43,7 +43,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("file.download", {
     access: "read",
     description: "Download/read a global file by path. Binary files are returned as text by fetch when possible; use the URL/API directly for raw bytes.",
-    inputSchema: t.Object({ path: t.String() }),
+    inputSchema: t.Object({ path: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/files/${encodeFilePath((input as { path: string }).path)}`);
     },
@@ -52,7 +52,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a global Steel file by path.",
-    inputSchema: t.Object({ path: t.String() }),
+    inputSchema: t.Object({ path: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/files/${encodeFilePath((input as { path: string }).path)}`, { method: "DELETE" });
     },
@@ -61,7 +61,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("sessionFile.list", {
     access: "read",
     description: "List files in a Steel session filesystem.",
-    inputSchema: t.Object({ sessionId: t.String() }),
+    inputSchema: t.Object({ sessionId: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { sessionId: string }).sessionId)}/files`);
     },
@@ -70,7 +70,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("sessionFile.upload", {
     access: "write",
     description: "Upload/copy a URL or global file into a session filesystem.",
-    inputSchema: t.Object({ sessionId: t.String(), ...fileSchema() }),
+    inputSchema: t.Object({ sessionId: t.String(), ...fileSchema() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { sessionId, ...body } = input as Record<string, unknown>;
       return api(ctx, `/v1/sessions/${pathSegment(sessionId)}/files`, { method: "POST", body: fileForm(body) });
@@ -80,7 +80,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("sessionFile.download", {
     access: "read",
     description: "Download/read a session file by path.",
-    inputSchema: t.Object({ sessionId: t.String(), path: t.String() }),
+    inputSchema: t.Object({ sessionId: t.String(), path: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { sessionId, path } = input as Record<string, unknown>;
       return api(ctx, `/v1/sessions/${pathSegment(sessionId)}/files/${encodeFilePath(path)}`);
@@ -90,7 +90,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("sessionFile.downloadArchive", {
     access: "read",
     description: "Download/read the zip archive of all files in a session.",
-    inputSchema: t.Object({ sessionId: t.String() }),
+    inputSchema: t.Object({ sessionId: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { sessionId: string }).sessionId)}/files.zip`);
     },
@@ -99,7 +99,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("sessionFile.delete", {
     access: "write",
     description: "Delete a file from a session filesystem.",
-    inputSchema: t.Object({ sessionId: t.String(), path: t.String() }),
+    inputSchema: t.Object({ sessionId: t.String(), path: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { sessionId, path } = input as Record<string, unknown>;
       return api(ctx, `/v1/sessions/${pathSegment(sessionId)}/files/${encodeFilePath(path)}`, { method: "DELETE" });
@@ -109,7 +109,7 @@ export function registerFileActions(rl: CodemodePluginAPI) {
   rl.registerAction("sessionFile.deleteAll", {
     access: "write",
     description: "Delete all files in a session filesystem.",
-    inputSchema: t.Object({ sessionId: t.String() }),
+    inputSchema: t.Object({ sessionId: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { sessionId: string }).sessionId)}/files`, { method: "DELETE" });
     },

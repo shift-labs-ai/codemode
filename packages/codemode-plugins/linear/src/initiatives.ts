@@ -31,54 +31,57 @@ export function registerInitiativeActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Create an initiative. Status: Planned | Active | Completed.",
     ),
-    inputSchema: t.Object({
-      name: t.String({ description: "The name of the initiative" }),
-      description: t.Optional(
-        t.String({ description: "The description of the initiative" }),
-      ),
-      content: t.Optional(
-        t.String({
-          description: "The initiative's content in markdown format",
-        }),
-      ),
-      icon: t.Optional(t.String({ description: "The initiative's icon" })),
-      color: t.Optional(
-        t.String({ description: "The initiative's color (hex)" }),
-      ),
-      ownerId: t.Optional(
-        t.String({ description: "The owner of the initiative" }),
-      ),
-      status: t.Optional(
-        t.String({
-          description:
-            "The initiative's status (InitiativeStatus: Planned | Active | Completed)",
-        }),
-      ),
-      targetDate: t.Optional(
-        t.String({
-          description:
-            "The estimated completion date of the initiative (TimelessDate, YYYY-MM-DD)",
-        }),
-      ),
-      targetDateResolution: t.Optional(
-        t.String({
-          description:
-            "The resolution of the initiative's estimated completion date (DateResolutionType)",
-        }),
-      ),
-      sortOrder: t.Optional(
-        t.Number({
-          description:
-            "The sort order of the initiative within the workspace (Float)",
-        }),
-      ),
-      id: t.Optional(
-        t.String({
-          description:
-            "The identifier in UUID v4 format. If none is provided, the backend will generate one",
-        }),
-      ),
-    }),
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "The name of the initiative" }),
+        description: t.Optional(
+          t.String({ description: "The description of the initiative" }),
+        ),
+        content: t.Optional(
+          t.String({
+            description: "The initiative's content in markdown format",
+          }),
+        ),
+        icon: t.Optional(t.String({ description: "The initiative's icon" })),
+        color: t.Optional(
+          t.String({ description: "The initiative's color (hex)" }),
+        ),
+        ownerId: t.Optional(
+          t.String({ description: "The owner of the initiative" }),
+        ),
+        status: t.Optional(
+          t.String({
+            description:
+              "The initiative's status (InitiativeStatus: Planned | Active | Completed)",
+          }),
+        ),
+        targetDate: t.Optional(
+          t.String({
+            description:
+              "The estimated completion date of the initiative (TimelessDate, YYYY-MM-DD)",
+          }),
+        ),
+        targetDateResolution: t.Optional(
+          t.String({
+            description:
+              "The resolution of the initiative's estimated completion date (DateResolutionType)",
+          }),
+        ),
+        sortOrder: t.Optional(
+          t.Number({
+            description:
+              "The sort order of the initiative within the workspace (Float)",
+          }),
+        ),
+        id: t.Optional(
+          t.String({
+            description:
+              "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "initiatives.*");
       const data = await gql(
@@ -92,57 +95,62 @@ export function registerInitiativeActions(rl: CodemodePluginAPI) {
   rl.registerAction("initiative.update", {
     access: "write",
     description: withScopedNote("Update an initiative."),
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The identifier of the initiative to update",
-      }),
-      name: t.Optional(t.String({ description: "The name of the initiative" })),
-      description: t.Optional(
-        t.String({ description: "The description of the initiative" }),
-      ),
-      content: t.Optional(
-        t.String({
-          description: "The initiative's content in markdown format",
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the initiative to update",
         }),
-      ),
-      icon: t.Optional(t.String({ description: "The initiative's icon" })),
-      color: t.Optional(
-        t.String({ description: "The initiative's color (hex)" }),
-      ),
-      ownerId: t.Optional(
-        t.String({ description: "The owner of the initiative" }),
-      ),
-      status: t.Optional(
-        t.String({
-          description:
-            "The initiative's status (InitiativeStatus: Planned | Active | Completed)",
-        }),
-      ),
-      targetDate: t.Optional(
-        t.String({
-          description:
-            "The estimated completion date (TimelessDate, YYYY-MM-DD). Set to null to clear",
-        }),
-      ),
-      targetDateResolution: t.Optional(
-        t.String({
-          description:
-            "The resolution of the initiative's estimated completion date (DateResolutionType)",
-        }),
-      ),
-      sortOrder: t.Optional(
-        t.Number({
-          description:
-            "The sort order of the initiative within the workspace (Float)",
-        }),
-      ),
-      trashed: t.Optional(
-        t.Boolean({
-          description:
-            "Whether the initiative has been trashed. Set to true to trash, or null to restore",
-        }),
-      ),
-    }),
+        name: t.Optional(
+          t.String({ description: "The name of the initiative" }),
+        ),
+        description: t.Optional(
+          t.String({ description: "The description of the initiative" }),
+        ),
+        content: t.Optional(
+          t.String({
+            description: "The initiative's content in markdown format",
+          }),
+        ),
+        icon: t.Optional(t.String({ description: "The initiative's icon" })),
+        color: t.Optional(
+          t.String({ description: "The initiative's color (hex)" }),
+        ),
+        ownerId: t.Optional(
+          t.String({ description: "The owner of the initiative" }),
+        ),
+        status: t.Optional(
+          t.String({
+            description:
+              "The initiative's status (InitiativeStatus: Planned | Active | Completed)",
+          }),
+        ),
+        targetDate: t.Optional(
+          t.String({
+            description:
+              "The estimated completion date (TimelessDate, YYYY-MM-DD). Set to null to clear",
+          }),
+        ),
+        targetDateResolution: t.Optional(
+          t.String({
+            description:
+              "The resolution of the initiative's estimated completion date (DateResolutionType)",
+          }),
+        ),
+        sortOrder: t.Optional(
+          t.Number({
+            description:
+              "The sort order of the initiative within the workspace (Float)",
+          }),
+        ),
+        trashed: t.Optional(
+          t.Boolean({
+            description:
+              "Whether the initiative has been trashed. Set to true to trash, or null to restore",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "initiatives.*");
       const { id, ...fields } = input as Record<string, unknown>;
@@ -157,11 +165,14 @@ export function registerInitiativeActions(rl: CodemodePluginAPI) {
   rl.registerAction("initiative.delete", {
     access: "write",
     description: withScopedNote("Trash an initiative."),
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The identifier of the initiative to delete",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the initiative to delete",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "initiatives.*");
       const data = await gql(
@@ -177,24 +188,27 @@ export function registerInitiativeActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Associate a project with an initiative. Use this action for project-to-initiative linking; project.update does not accept initiativeId. Verify with initiative.get or the returned initiative.projects list.",
     ),
-    inputSchema: t.Object({
-      initiativeId: t.String({
-        description: "The identifier of the initiative",
-      }),
-      projectId: t.String({ description: "The identifier of the project" }),
-      sortOrder: t.Optional(
-        t.Number({
-          description:
-            "The sort order for the project within the initiative (Float)",
+    inputSchema: t.Object(
+      {
+        initiativeId: t.String({
+          description: "The identifier of the initiative",
         }),
-      ),
-      id: t.Optional(
-        t.String({
-          description:
-            "The identifier in UUID v4 format. If none is provided, the backend will generate one",
-        }),
-      ),
-    }),
+        projectId: t.String({ description: "The identifier of the project" }),
+        sortOrder: t.Optional(
+          t.Number({
+            description:
+              "The sort order for the project within the initiative (Float)",
+          }),
+        ),
+        id: t.Optional(
+          t.String({
+            description:
+              "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "initiatives.*");
       const data = await gql(
@@ -210,11 +224,14 @@ export function registerInitiativeActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Remove a project from an initiative. Pass the link id returned by initiative.addProject, then verify with initiative.get.",
     ),
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The identifier of the initiativeToProject to delete",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the initiativeToProject to delete",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "initiatives.*");
       const data = await gql(

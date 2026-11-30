@@ -6,7 +6,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.create", {
     access: "write",
     description: "Create a Steel browser session. Returns session id, websocketUrl/CDP URL, debug/viewer URLs, and profile metadata when present.",
-    inputSchema: t.Object(SESSION_OPTIONS_SCHEMA),
+    inputSchema: t.Object(SESSION_OPTIONS_SCHEMA, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/sessions", { method: "POST", body: compactRecord((input ?? {}) as Record<string, unknown>) });
     },
@@ -15,7 +15,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.list", {
     access: "read",
     description: "List Steel sessions.",
-    inputSchema: t.Object(LIST_INPUT_SCHEMA),
+    inputSchema: t.Object(LIST_INPUT_SCHEMA, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/sessions", { query: (input ?? {}) as Record<string, unknown> });
     },
@@ -24,7 +24,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.get", {
     access: "read",
     description: "Get a Steel session by ID.",
-    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }),
+    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { id: string }).id)}`);
     },
@@ -33,7 +33,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.release", {
     access: "write",
     description: "Release a Steel session when work is done.",
-    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }),
+    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { id: string }).id)}/release`, { method: "POST" });
     },
@@ -42,7 +42,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.releaseAll", {
     access: "write",
     description: "Release all live Steel sessions for the organization by listing sessions and releasing each live session individually.",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       const listed = await api(ctx, "/v1/sessions") as Record<string, unknown>;
       const sessions = Array.isArray(listed.sessions) ? listed.sessions as Record<string, unknown>[] : [];
@@ -64,7 +64,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.context", {
     access: "read",
     description: "Capture cookies/localStorage context from a live session. Treat output as sensitive auth material.",
-    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }),
+    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { id: string }).id)}/context`);
     },
@@ -77,7 +77,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
       id: t.String({ description: "Session ID" }),
       startTime: t.Optional(t.String({ description: "ISO timestamp lower bound" })),
       endTime: t.Optional(t.String({ description: "ISO timestamp upper bound" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { id, ...query } = input as Record<string, unknown>;
       return api(ctx, `/v1/sessions/${pathSegment(id)}/agent-traces`, { query });
@@ -98,7 +98,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
       deltaY: t.Optional(t.Number({ description: "Vertical scroll delta" })),
       path: t.Optional(t.Array(t.Any(), { description: "Drag path points when supported" })),
       screenshot: t.Optional(t.Boolean({ description: "Return a screenshot after the action" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { id, deltaX, deltaY, ...body } = input as Record<string, unknown>;
       const payload = compactRecord({ ...body, delta_x: deltaX, delta_y: deltaY });
@@ -109,7 +109,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.events", {
     access: "read",
     description: "Fetch legacy recorded session events for replay tooling.",
-    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }),
+    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { id: string }).id)}/events`);
     },
@@ -118,7 +118,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.hls", {
     access: "read",
     description: "Fetch the HLS playlist for a recorded headful Steel session.",
-    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }),
+    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/sessions/${pathSegment((input as { id: string }).id)}/hls`);
     },
@@ -127,7 +127,7 @@ export function registerSessionActions(rl: CodemodePluginAPI) {
   rl.registerAction("session.cdpUrl", {
     access: "read",
     description: "A Playwright/Puppeteer CDP URL for a Steel session. Locally it carries the connection's API key, so treat it as secret; under a host that keeps the key it is the host's relay.",
-    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }),
+    inputSchema: t.Object({ id: t.String({ description: "Session ID" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return { cdpUrl: await socketUrl(ctx, (input as { id: string }).id) };
     },

@@ -37,7 +37,7 @@ export function registerDeploymentActions(rl: CodemodePluginAPI) {
       users: t.Optional(
         t.String({ description: "Comma-separated Vercel user IDs" }),
       ),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v7/deployments", {
         query: (input ?? {}) as Record<string, unknown>,
@@ -83,7 +83,7 @@ export function registerDeploymentActions(rl: CodemodePluginAPI) {
       ),
       delimiter: t.Optional(t.Number({ description: "0 or 1" })),
       builds: t.Optional(t.Number({ description: "0 or 1" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { idOrUrl, ...query } = input as Record<string, unknown>;
       return api(ctx, `/v3/deployments/${pathSegment(idOrUrl)}/events`, {
@@ -109,7 +109,7 @@ export function registerDeploymentActions(rl: CodemodePluginAPI) {
       until: t.Optional(
         t.Number({ description: "End timestamp in milliseconds" }),
       ),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectId, deploymentId, ...query } = input as Record<
         string,
@@ -129,7 +129,7 @@ export function registerDeploymentActions(rl: CodemodePluginAPI) {
     inputSchema: t.Object({
       ...TEAM_INPUT_SCHEMA,
       id: t.String({ description: "Deployment ID" }),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { id, ...query } = input as { id: string } & Record<
         string,
@@ -150,7 +150,7 @@ export function registerDeploymentActions(rl: CodemodePluginAPI) {
       ...TEAM_INPUT_SCHEMA,
       projectId: t.String({ description: "Project ID" }),
       deploymentId: t.String({ description: "Deployment ID to promote" }),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectId, deploymentId, ...query } = input as Record<
         string,

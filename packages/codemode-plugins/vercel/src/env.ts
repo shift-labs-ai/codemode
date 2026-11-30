@@ -47,7 +47,7 @@ export function registerEnvActions(rl: CodemodePluginAPI) {
       source: t.Optional(
         t.String({ description: "Environment variable source filter" }),
       ),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectIdOrName, ...query } = input as Record<string, unknown>;
       return api(ctx, `/v10/projects/${pathSegment(projectIdOrName)}/env`, {
@@ -64,7 +64,7 @@ export function registerEnvActions(rl: CodemodePluginAPI) {
       ...TEAM_INPUT_SCHEMA,
       projectIdOrName: t.String({ description: "Project ID or name" }),
       id: t.String({ description: "Environment variable ID" }),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectIdOrName, id, ...query } = input as Record<
         string,
@@ -120,7 +120,7 @@ export function registerEnvActions(rl: CodemodePluginAPI) {
           ),
         ),
       ),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectIdOrName, id, teamId, slug, variables, ...fields } =
         input as Record<string, unknown>;
@@ -166,7 +166,7 @@ export function registerEnvActions(rl: CodemodePluginAPI) {
       customEnvironmentId: t.Optional(
         t.String({ description: "Custom environment ID when required" }),
       ),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectIdOrName, id, customEnvironmentId, ...query } =
         input as Record<string, unknown>;

@@ -38,17 +38,20 @@ export function registerViewActions(rl: CodemodePluginAPI) {
         connectionField === "issues"
           ? description
           : withScopedNote(description),
-      inputSchema: t.Object({
-        id: t.String({ description: "The custom view ID or slug" }),
-        ...LIST_INPUT_SCHEMA,
-        ...(includeSubTeamsDescription
-          ? {
-              includeSubTeams: t.Optional(
-                t.Boolean({ description: includeSubTeamsDescription }),
-              ),
-            }
-          : {}),
-      }),
+      inputSchema: t.Object(
+        {
+          id: t.String({ description: "The custom view ID or slug" }),
+          ...LIST_INPUT_SCHEMA,
+          ...(includeSubTeamsDescription
+            ? {
+                includeSubTeams: t.Optional(
+                  t.Boolean({ description: includeSubTeamsDescription }),
+                ),
+              }
+            : {}),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const opts = (input ?? {}) as ListOpts & {
           id: string;
@@ -106,57 +109,67 @@ export function registerViewActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Create a custom view. Set filterData for issue views; projectFilterData, initiativeFilterData, or feedItemFilterData for other view types. Read matches back with view.issues/projects/initiatives/updates.",
     ),
-    inputSchema: t.Object({
-      name: t.String({ description: "The name of the custom view" }),
-      description: t.Optional(
-        t.String({ description: "The description of the custom view" }),
-      ),
-      icon: t.Optional(
-        t.String({ description: "The icon of the custom view" }),
-      ),
-      color: t.Optional(
-        t.String({ description: "The color of the custom view icon (hex)" }),
-      ),
-      shared: t.Optional(
-        t.Boolean({
-          description:
-            "false creates a personal view; true shares the view with the workspace or scoped container",
-        }),
-      ),
-      filterData: t.Optional(
-        t.Object({}, { description: ISSUE_FILTER_DESCRIPTION }),
-      ),
-      projectFilterData: t.Optional(
-        t.Object({}, { description: "ProjectFilter for project views" }),
-      ),
-      initiativeFilterData: t.Optional(
-        t.Object({}, { description: "InitiativeFilter for initiative views" }),
-      ),
-      feedItemFilterData: t.Optional(
-        t.Object(
-          {},
-          { description: "FeedItemFilter for update/feed item views" },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "The name of the custom view" }),
+        description: t.Optional(
+          t.String({ description: "The description of the custom view" }),
         ),
-      ),
-      teamId: t.Optional(t.String({ description: "Scope the view to a team" })),
-      projectId: t.Optional(
-        t.String({ description: "Scope the view to a project-specific view" }),
-      ),
-      initiativeId: t.Optional(
-        t.String({
-          description: "Scope the view to an initiative-specific view",
-        }),
-      ),
-      ownerId: t.Optional(
-        t.String({ description: "Set the user that owns the view" }),
-      ),
-      id: t.Optional(
-        t.String({
-          description:
-            "The identifier in UUID v4 format. If none is provided, the backend will generate one",
-        }),
-      ),
-    }),
+        icon: t.Optional(
+          t.String({ description: "The icon of the custom view" }),
+        ),
+        color: t.Optional(
+          t.String({ description: "The color of the custom view icon (hex)" }),
+        ),
+        shared: t.Optional(
+          t.Boolean({
+            description:
+              "false creates a personal view; true shares the view with the workspace or scoped container",
+          }),
+        ),
+        filterData: t.Optional(
+          t.Object({}, { description: ISSUE_FILTER_DESCRIPTION }),
+        ),
+        projectFilterData: t.Optional(
+          t.Object({}, { description: "ProjectFilter for project views" }),
+        ),
+        initiativeFilterData: t.Optional(
+          t.Object(
+            {},
+            { description: "InitiativeFilter for initiative views" },
+          ),
+        ),
+        feedItemFilterData: t.Optional(
+          t.Object(
+            {},
+            { description: "FeedItemFilter for update/feed item views" },
+          ),
+        ),
+        teamId: t.Optional(
+          t.String({ description: "Scope the view to a team" }),
+        ),
+        projectId: t.Optional(
+          t.String({
+            description: "Scope the view to a project-specific view",
+          }),
+        ),
+        initiativeId: t.Optional(
+          t.String({
+            description: "Scope the view to an initiative-specific view",
+          }),
+        ),
+        ownerId: t.Optional(
+          t.String({ description: "Set the user that owns the view" }),
+        ),
+        id: t.Optional(
+          t.String({
+            description:
+              "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "view.create");
       const data = await gql(
@@ -172,56 +185,66 @@ export function registerViewActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Update a custom view. All fields optional; only provided fields are updated.",
     ),
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The identifier of the custom view to update",
-      }),
-      name: t.Optional(
-        t.String({ description: "The name of the custom view" }),
-      ),
-      description: t.Optional(
-        t.String({ description: "The description of the custom view" }),
-      ),
-      icon: t.Optional(
-        t.String({ description: "The icon of the custom view" }),
-      ),
-      color: t.Optional(
-        t.String({ description: "The color of the custom view icon (hex)" }),
-      ),
-      shared: t.Optional(
-        t.Boolean({
-          description:
-            "false creates a personal view; true shares the view with the workspace or scoped container",
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the custom view to update",
         }),
-      ),
-      filterData: t.Optional(
-        t.Object({}, { description: ISSUE_FILTER_DESCRIPTION }),
-      ),
-      projectFilterData: t.Optional(
-        t.Object({}, { description: "ProjectFilter for project views" }),
-      ),
-      initiativeFilterData: t.Optional(
-        t.Object({}, { description: "InitiativeFilter for initiative views" }),
-      ),
-      feedItemFilterData: t.Optional(
-        t.Object(
-          {},
-          { description: "FeedItemFilter for update/feed item views" },
+        name: t.Optional(
+          t.String({ description: "The name of the custom view" }),
         ),
-      ),
-      teamId: t.Optional(t.String({ description: "Scope the view to a team" })),
-      projectId: t.Optional(
-        t.String({ description: "Scope the view to a project-specific view" }),
-      ),
-      initiativeId: t.Optional(
-        t.String({
-          description: "Scope the view to an initiative-specific view",
-        }),
-      ),
-      ownerId: t.Optional(
-        t.String({ description: "Set the user that owns the view" }),
-      ),
-    }),
+        description: t.Optional(
+          t.String({ description: "The description of the custom view" }),
+        ),
+        icon: t.Optional(
+          t.String({ description: "The icon of the custom view" }),
+        ),
+        color: t.Optional(
+          t.String({ description: "The color of the custom view icon (hex)" }),
+        ),
+        shared: t.Optional(
+          t.Boolean({
+            description:
+              "false creates a personal view; true shares the view with the workspace or scoped container",
+          }),
+        ),
+        filterData: t.Optional(
+          t.Object({}, { description: ISSUE_FILTER_DESCRIPTION }),
+        ),
+        projectFilterData: t.Optional(
+          t.Object({}, { description: "ProjectFilter for project views" }),
+        ),
+        initiativeFilterData: t.Optional(
+          t.Object(
+            {},
+            { description: "InitiativeFilter for initiative views" },
+          ),
+        ),
+        feedItemFilterData: t.Optional(
+          t.Object(
+            {},
+            { description: "FeedItemFilter for update/feed item views" },
+          ),
+        ),
+        teamId: t.Optional(
+          t.String({ description: "Scope the view to a team" }),
+        ),
+        projectId: t.Optional(
+          t.String({
+            description: "Scope the view to a project-specific view",
+          }),
+        ),
+        initiativeId: t.Optional(
+          t.String({
+            description: "Scope the view to an initiative-specific view",
+          }),
+        ),
+        ownerId: t.Optional(
+          t.String({ description: "Set the user that owns the view" }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "view.update");
       const { id, ...fields } = input as Record<string, unknown>;
@@ -236,11 +259,14 @@ export function registerViewActions(rl: CodemodePluginAPI) {
   rl.registerAction("view.delete", {
     access: "write",
     description: withScopedNote("Delete a custom view."),
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The identifier of the custom view to delete",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the custom view to delete",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "view.delete");
       const data = await gql(

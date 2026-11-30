@@ -11,7 +11,7 @@ export function registerCredentialActions(rl: CodemodePluginAPI) {
   rl.registerAction("credential.list", {
     access: "read",
     description: "List Steel credentials. Filter by origin and/or namespace.",
-    inputSchema: t.Object({ namespace: t.Optional(t.String()), origin: t.Optional(t.String()) }),
+    inputSchema: t.Object({ namespace: t.Optional(t.String()), origin: t.Optional(t.String()) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/credentials", { query: input as Record<string, unknown> });
     },
@@ -20,7 +20,7 @@ export function registerCredentialActions(rl: CodemodePluginAPI) {
   rl.registerAction("credential.create", {
     access: "write",
     description: "Create a Steel credential for an origin/namespace. Value may include username, password, and totpSecret.",
-    inputSchema: t.Object({ ...CREDENTIAL_KEY_SCHEMA, value: t.Any({ description: "Credential payload" }) }),
+    inputSchema: t.Object({ ...CREDENTIAL_KEY_SCHEMA, value: t.Any({ description: "Credential payload" }) }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/credentials", { method: "POST", body: compactRecord(input as Record<string, unknown>) });
     },
@@ -29,7 +29,7 @@ export function registerCredentialActions(rl: CodemodePluginAPI) {
   rl.registerAction("credential.get", {
     access: "read",
     description: "Retrieve credential metadata by origin and optional namespace.",
-    inputSchema: t.Object(CREDENTIAL_KEY_SCHEMA),
+    inputSchema: t.Object(CREDENTIAL_KEY_SCHEMA, { additionalProperties: false }),
     async execute(input, ctx) {
       const result = await api(ctx, "/v1/credentials", { query: compactRecord(input as Record<string, unknown>) }) as Record<string, unknown>;
       const credentials = result.credentials;
@@ -40,7 +40,7 @@ export function registerCredentialActions(rl: CodemodePluginAPI) {
   rl.registerAction("credential.delete", {
     access: "write",
     description: "Delete a Steel credential by origin and optional namespace.",
-    inputSchema: t.Object(CREDENTIAL_KEY_SCHEMA),
+    inputSchema: t.Object(CREDENTIAL_KEY_SCHEMA, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/credentials", { method: "DELETE", body: compactRecord(input as Record<string, unknown>) });
     },

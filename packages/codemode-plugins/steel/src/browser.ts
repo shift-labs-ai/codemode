@@ -30,28 +30,28 @@ export function registerBrowserActions(rl: CodemodePluginAPI) {
   rl.registerAction("scrape", {
     access: "write",
     description: "One-shot Steel scrape. Loads a URL and returns requested formats such as markdown, html, cleaned_html, or readability.",
-    inputSchema: t.Object(SCRAPE_SCHEMA),
+    inputSchema: t.Object(SCRAPE_SCHEMA, { additionalProperties: false }),
     execute: scrape,
   });
 
   rl.registerAction("browser.scrape", {
     access: "write",
     description: "Backward-compatible alias for scrape.",
-    inputSchema: t.Object(SCRAPE_SCHEMA),
+    inputSchema: t.Object(SCRAPE_SCHEMA, { additionalProperties: false }),
     execute: scrape,
   });
 
   rl.registerAction("screenshot", {
     access: "write",
     description: "One-shot Steel screenshot. Returns a hosted PNG URL.",
-    inputSchema: t.Object(SCREENSHOT_SCHEMA),
+    inputSchema: t.Object(SCREENSHOT_SCHEMA, { additionalProperties: false }),
     execute: screenshot,
   });
 
   rl.registerAction("browser.screenshot", {
     access: "write",
     description: "Backward-compatible alias for screenshot.",
-    inputSchema: t.Object(SCREENSHOT_SCHEMA),
+    inputSchema: t.Object(SCREENSHOT_SCHEMA, { additionalProperties: false }),
     execute: screenshot,
   });
 
@@ -63,7 +63,7 @@ export function registerBrowserActions(rl: CodemodePluginAPI) {
       format: t.Optional(t.Array(t.String(), { description: "Formats to request; defaults to markdown and html" })),
       delay: t.Optional(t.Number({ description: "Milliseconds to wait after navigation" })),
       useProxy: t.Optional(t.Any({ description: "true or proxy config" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const body = { format: ["markdown", "html"], ...(input as Record<string, unknown>) };
       return api(ctx, "/v1/scrape", { method: "POST", body: compactRecord(body) });
@@ -77,7 +77,7 @@ export function registerBrowserActions(rl: CodemodePluginAPI) {
       url: t.String({ description: "URL to render as PDF" }),
       delay: t.Optional(t.Number({ description: "Milliseconds to wait after navigation" })),
       useProxy: t.Optional(t.Any({ description: "true or proxy config" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "/v1/pdf", { method: "POST", body: compactRecord(input as Record<string, unknown>) });
     },
@@ -90,7 +90,7 @@ export function registerBrowserActions(rl: CodemodePluginAPI) {
       script: t.String({ description: "Async JavaScript body. Example: await page.goto('https://example.com'); return { title: await page.title() };" }),
       release: t.Optional(t.Boolean({ description: "Release the Steel session after the script finishes (default true)" })),
       ...SESSION_OPTIONS_SCHEMA,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { script, release, ...sessionOptions } = input as Record<string, unknown> & { script: string; release?: boolean };
       let playwright: typeof import("playwright");

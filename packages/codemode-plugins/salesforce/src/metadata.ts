@@ -6,7 +6,7 @@ export function registerMetadataActions(rl: CodemodePluginAPI) {
   rl.registerAction("connection.test", {
     access: "read",
     description: "Validate Salesforce auth and return safe connection metadata",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       const limits = (await api(ctx as Ctx, "GET", "/limits")) as Record<
         string,
@@ -25,7 +25,7 @@ export function registerMetadataActions(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Return the Salesforce OAuth identity for the current connection",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return identity(ctx as Ctx);
     },
@@ -34,7 +34,7 @@ export function registerMetadataActions(rl: CodemodePluginAPI) {
   rl.registerAction("limits.get", {
     access: "read",
     description: "Return Salesforce org REST API limits",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx as Ctx, "GET", "/limits");
     },
@@ -43,7 +43,7 @@ export function registerMetadataActions(rl: CodemodePluginAPI) {
   rl.registerAction("metadata.objects", {
     access: "read",
     description: "List available Salesforce sObjects and metadata summaries",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx as Ctx, "GET", "/sobjects");
     },

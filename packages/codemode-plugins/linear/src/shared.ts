@@ -534,7 +534,7 @@ export function registerListAction(
     description: SCOPED_BLOCKED_ROOT_FIELDS.has(rootField)
       ? withScopedNote(description)
       : description,
-    inputSchema: t.Object(LIST_INPUT_SCHEMA),
+    inputSchema: t.Object(LIST_INPUT_SCHEMA, { additionalProperties: false }),
     async execute(input, ctx) {
       requireRootFieldAvailable(ctx, name, rootField);
       const opts = (input ?? {}) as ListOpts;
@@ -562,9 +562,12 @@ export function registerGetAction(
     description: SCOPED_BLOCKED_ROOT_FIELDS.has(rootField)
       ? withScopedNote(description)
       : description,
-    inputSchema: t.Object({
-      id: t.String({ description: "Identifier or slug" }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Identifier or slug" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireRootFieldAvailable(ctx, name, rootField);
       const data = await gql(

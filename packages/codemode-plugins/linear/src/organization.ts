@@ -6,7 +6,7 @@ export function registerOrganizationActions(rl: CodemodePluginAPI) {
   rl.registerAction("org.get", {
     access: "read",
     description: withScopedNote("Get the authenticated workspace."),
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       requireUnscoped(ctx, "org.get");
       const data = await gql(ctx, `query { organization { ${ORG_FIELDS} } }`);

@@ -26,47 +26,50 @@ export function registerLabelActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Create a label. Omit teamId for a workspace-level label.",
     ),
-    inputSchema: t.Object({
-      name: t.String({ description: "The name of the label" }),
-      teamId: t.Optional(
-        t.String({
-          description:
-            "The team associated with the label. If omitted, the label is workspace-scoped",
-        }),
-      ),
-      color: t.Optional(
-        t.String({ description: "The color of the label (hex)" }),
-      ),
-      description: t.Optional(
-        t.String({ description: "The description of the label" }),
-      ),
-      parentId: t.Optional(
-        t.String({
-          description: "The identifier of the parent label (group label)",
-        }),
-      ),
-      isGroup: t.Optional(
-        t.Boolean({ description: "Whether the label is a group" }),
-      ),
-      retiredAt: t.Optional(
-        t.String({
-          description:
-            "The time at which the label was retired (DateTime). Set to null to restore a retired label",
-        }),
-      ),
-      id: t.Optional(
-        t.String({
-          description:
-            "The identifier in UUID v4 format. If none is provided, the backend will generate one",
-        }),
-      ),
-      replaceTeamLabels: t.Optional(
-        t.Boolean({
-          description:
-            "Replace all team-specific labels with the same name with this newly created workspace label (default false)",
-        }),
-      ),
-    }),
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "The name of the label" }),
+        teamId: t.Optional(
+          t.String({
+            description:
+              "The team associated with the label. If omitted, the label is workspace-scoped",
+          }),
+        ),
+        color: t.Optional(
+          t.String({ description: "The color of the label (hex)" }),
+        ),
+        description: t.Optional(
+          t.String({ description: "The description of the label" }),
+        ),
+        parentId: t.Optional(
+          t.String({
+            description: "The identifier of the parent label (group label)",
+          }),
+        ),
+        isGroup: t.Optional(
+          t.Boolean({ description: "Whether the label is a group" }),
+        ),
+        retiredAt: t.Optional(
+          t.String({
+            description:
+              "The time at which the label was retired (DateTime). Set to null to restore a retired label",
+          }),
+        ),
+        id: t.Optional(
+          t.String({
+            description:
+              "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+          }),
+        ),
+        replaceTeamLabels: t.Optional(
+          t.Boolean({
+            description:
+              "Replace all team-specific labels with the same name with this newly created workspace label (default false)",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "label.create");
       const { replaceTeamLabels, ...fields } = input as Record<string, unknown>;
@@ -81,34 +84,37 @@ export function registerLabelActions(rl: CodemodePluginAPI) {
   rl.registerAction("label.update", {
     access: "write",
     description: withScopedNote("Update a label."),
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the label to update" }),
-      name: t.Optional(t.String({ description: "The name of the label" })),
-      color: t.Optional(
-        t.String({ description: "The color of the label (hex)" }),
-      ),
-      description: t.Optional(
-        t.String({ description: "The description of the label" }),
-      ),
-      parentId: t.Optional(
-        t.String({ description: "The identifier of the parent label" }),
-      ),
-      isGroup: t.Optional(
-        t.Boolean({ description: "Whether the label is a group" }),
-      ),
-      retiredAt: t.Optional(
-        t.String({
-          description:
-            "The time at which the label was retired (DateTime). Set to null to restore a retired label",
-        }),
-      ),
-      replaceTeamLabels: t.Optional(
-        t.Boolean({
-          description:
-            "Replace all team-specific labels with the same name with this updated workspace label (default false)",
-        }),
-      ),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "The identifier of the label to update" }),
+        name: t.Optional(t.String({ description: "The name of the label" })),
+        color: t.Optional(
+          t.String({ description: "The color of the label (hex)" }),
+        ),
+        description: t.Optional(
+          t.String({ description: "The description of the label" }),
+        ),
+        parentId: t.Optional(
+          t.String({ description: "The identifier of the parent label" }),
+        ),
+        isGroup: t.Optional(
+          t.Boolean({ description: "Whether the label is a group" }),
+        ),
+        retiredAt: t.Optional(
+          t.String({
+            description:
+              "The time at which the label was retired (DateTime). Set to null to restore a retired label",
+          }),
+        ),
+        replaceTeamLabels: t.Optional(
+          t.Boolean({
+            description:
+              "Replace all team-specific labels with the same name with this updated workspace label (default false)",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "label.update");
       const { id, replaceTeamLabels, ...fields } = input as Record<
@@ -126,9 +132,12 @@ export function registerLabelActions(rl: CodemodePluginAPI) {
   rl.registerAction("label.delete", {
     access: "write",
     description: withScopedNote("Delete a label."),
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the label to delete" }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "The identifier of the label to delete" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "label.delete");
       const data = await gql(
@@ -144,9 +153,12 @@ export function registerLabelActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Retire a label. Retired labels remain visible but cannot be applied to new issues.",
     ),
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the label to retire" }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "The identifier of the label to retire" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "label.retire");
       const data = await gql(
@@ -160,9 +172,12 @@ export function registerLabelActions(rl: CodemodePluginAPI) {
   rl.registerAction("label.restore", {
     access: "write",
     description: withScopedNote("Restore a previously retired label."),
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the label to restore" }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "The identifier of the label to restore" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "label.restore");
       const data = await gql(

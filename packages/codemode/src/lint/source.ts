@@ -531,12 +531,7 @@ function callOf(
     case "header": {
       // headers.set("Authorization", token)
       const name = fixedString(args[0]);
-      if (
-        name &&
-        AUTHORIZATION.test(name) &&
-        args[1] &&
-        fixedString(args[1]) === undefined
-      )
+      if (name && AUTHORIZATION.test(name) && args[1] && builtHeader(args[1]))
         facts.authHeaders.push(line(node));
       return;
     }
@@ -805,7 +800,7 @@ function propertyOf(facts: SourceFacts, node: B.ObjectProperty): void {
   const key = keyName(node);
   if (!key) return;
   const value = node.value as B.Node;
-  if (AUTHORIZATION.test(key) && fixedString(value) === undefined)
+  if (AUTHORIZATION.test(key) && builtHeader(value))
     facts.authHeaders.push(line(node));
   if (key === "rejectUnauthorized" && falseLiteral(value))
     facts.tlsDisabled.push(line(node));
@@ -817,7 +812,7 @@ function assignmentOf(facts: SourceFacts, node: B.AssignmentExpression): void {
   const name = propertyName(node.left);
   if (!name) return;
   // headers.Authorization = token; headers["Authorization"] = token
-  if (AUTHORIZATION.test(name) && fixedString(node.right) === undefined)
+  if (AUTHORIZATION.test(name) && builtHeader(node.right))
     facts.authHeaders.push(line(node));
   // process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
   if (name === "NODE_TLS_REJECT_UNAUTHORIZED" && isProcessEnv(node.left.object))
@@ -825,11 +820,31 @@ function assignmentOf(facts: SourceFacts, node: B.AssignmentExpression): void {
   secretLiteral(facts, name, node.right);
 }
 
+/** Values a header cannot hold: an OAuth definition's `authorization: { url }` is an endpoint. */
+const NOT_A_HEADER = new Set([
+  "ObjectExpression",
+  "ArrayExpression",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  "ClassExpression",
+  "NullLiteral",
+  "BooleanLiteral",
+  "NumericLiteral",
+]);
+
+/** An `Authorization` value the code builds: not a fixed string, and something a header can hold. */
+function builtHeader(value: B.Node): boolean {
+  return (
+    fixedString(value) === undefined && !NOT_A_HEADER.has(unwrap(value).type)
+  );
+}
+
 /**
  * A login-named variable or field set to a literal that reads as a secret:
  * long, no spaces, random enough, and not a placeholder, a URL, a file
- * path, a cookie's name or an environment variable's name
- * (`MSSQL_PASSWORD`).
+ * path, a cookie's name, or the name of an environment variable
+ * (`MSSQL_PASSWORD`) or a field (`deliveryAccessToken`,
+ * `client_secret_value`), as a credential's `local` names its fields.
  */
 function secretLiteral(facts: SourceFacts, name: string, value: B.Node): void {
   if (!isLoginName(name)) return;
@@ -841,6 +856,8 @@ function secretLiteral(facts: SourceFacts, name: string, value: B.Node): void {
 function looksSecret(text: string): boolean {
   if (text.length < 16 || /\s/.test(text)) return false;
   if (/^[A-Z0-9_]+$/.test(text)) return false; // an environment variable's name
+  if (/^[a-z]+(?:[A-Z][a-z]+)+$|^[a-z]+(?:[_-][a-z]+)+$/.test(text))
+    return false; // a field's name
   if (/^(\/|\.{1,2}\/|~\/)/.test(text)) return false; // a file path
   if (/^__(Host|Secure)-/.test(text)) return false; // a cookie's name
   if (/:\/\//.test(text) || PLACEHOLDER.test(text)) return false;

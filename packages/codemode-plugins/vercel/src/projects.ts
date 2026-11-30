@@ -16,7 +16,7 @@ export function registerProjectActions(rl: CodemodePluginAPI) {
     inputSchema: t.Object({
       ...LIST_INPUT_SCHEMA,
       search: t.Optional(t.String({ description: "Search by project name" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const opts = (input ?? {}) as Record<string, unknown>;
       return api(ctx, "/v10/projects", { query: opts });
@@ -36,7 +36,7 @@ export function registerProjectActions(rl: CodemodePluginAPI) {
       ...TEAM_INPUT_SCHEMA,
       projectIdOrName: t.String({ description: "Project ID or name" }),
       limit: t.Optional(t.Number({ description: "Maximum number of domains" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { projectIdOrName, ...query } = input as Record<string, unknown>;
       return api(ctx, `/v9/projects/${pathSegment(projectIdOrName)}/domains`, {

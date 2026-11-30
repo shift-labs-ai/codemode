@@ -100,7 +100,7 @@ export function bindGetAction(rl: CodemodePluginAPI) {
       inputSchema: t.Object({
         id: t.String({ description: "Resource ID, name, or URL" }),
         ...TEAM_INPUT_SCHEMA,
-      }),
+      }, { additionalProperties: false }),
       async execute(input, ctx) {
         const { id, ...query } = input as { id: string } & Record<
           string,

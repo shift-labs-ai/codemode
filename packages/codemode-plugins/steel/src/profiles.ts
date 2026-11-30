@@ -15,7 +15,7 @@ export function registerProfileActions(rl: CodemodePluginAPI) {
   rl.registerAction("profile.list", {
     access: "read",
     description: "List Steel browser profiles.",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "/v1/profiles");
     },
@@ -24,7 +24,7 @@ export function registerProfileActions(rl: CodemodePluginAPI) {
   rl.registerAction("profile.get", {
     access: "read",
     description: "Get a Steel profile by ID.",
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, `/v1/profiles/${pathSegment((input as { id: string }).id)}`);
     },
@@ -36,7 +36,7 @@ export function registerProfileActions(rl: CodemodePluginAPI) {
     inputSchema: t.Object({
       timeout: t.Optional(t.Number({ description: "Temporary session timeout in milliseconds" })),
       inactivityTimeout: t.Optional(t.Number({ description: "Temporary session inactivity timeout in milliseconds" })),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const session = await api(ctx, "/v1/sessions", {
         method: "POST",
@@ -54,7 +54,7 @@ export function registerProfileActions(rl: CodemodePluginAPI) {
   rl.registerAction("profile.update", {
     access: "write",
     description: "Update profile metadata/settings used by later sessions.",
-    inputSchema: t.Object({ id: t.String(), userAgent: t.Optional(t.String()), proxy: t.Optional(t.Any()), metadata: t.Optional(t.Any()) }),
+    inputSchema: t.Object({ id: t.String(), userAgent: t.Optional(t.String()), proxy: t.Optional(t.Any()), metadata: t.Optional(t.Any()) }, { additionalProperties: false }),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       return api(ctx, `/v1/profiles/${pathSegment(id)}`, { method: "PATCH", body: profileForm(body) });

@@ -3,9 +3,12 @@ import * as t from "typebox";
 import { type QueryResult, records } from "./queryResult.js";
 import { api, type Ctx, rest } from "./shared.js";
 
-const QueryInput = t.Object({
-  query: t.String({ description: "Full SOQL query" }),
-});
+const QueryInput = t.Object(
+  {
+    query: t.String({ description: "Full SOQL query" }),
+  },
+  { additionalProperties: false },
+);
 
 async function queryPage(
   ctx: Ctx,
@@ -82,12 +85,15 @@ export function registerQueryActions(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Fetch the next page from a Salesforce nextRecordsUrl returned by soql.queryPage or soql.queryAllPage",
-    inputSchema: t.Object({
-      nextRecordsUrl: t.String({
-        description:
-          "Salesforce nextRecordsUrl, e.g. /services/data/v59.0/query/01g...",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        nextRecordsUrl: t.String({
+          description:
+            "Salesforce nextRecordsUrl, e.g. /services/data/v59.0/query/01g...",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return rest(
         ctx as Ctx,

@@ -292,7 +292,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
         }),
       ),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, (session) =>
@@ -327,7 +327,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
         ),
       ),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) => {
@@ -374,7 +374,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
         }),
       ),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       const mode = args.mode === "append" ? "append" : "replace";
@@ -418,7 +418,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       target,
       element,
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) =>
@@ -440,7 +440,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       sessionId,
       key: t.String({ description: "Key or chord, e.g. Enter or Control+A." }),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) => {
@@ -460,7 +460,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       element,
       values: t.Array(t.String(), { minItems: 1 }),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       const ref = String(args.target);
@@ -486,7 +486,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       target,
       element,
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) => {
@@ -507,7 +507,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       endTarget: target,
       endElement: element,
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) => {
@@ -536,7 +536,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       target: t.Optional(target),
       element,
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       const amount = typeof args.amount === "number" ? args.amount : 600;
@@ -572,7 +572,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
         }),
       ),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) => {
@@ -600,7 +600,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       sessionId,
       url: t.String({ description: "URL to open." }),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       const url = navigableUrl(String(args.url));
@@ -624,7 +624,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       url: t.Optional(
         t.String({ description: "URL to open when action is new." }),
       ),
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       // Browser-level, not page-level: this is the one action that is not
@@ -709,7 +709,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
         }),
       ),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       const cookies = (args.cookies as Array<Record<string, unknown>>).map(
@@ -749,7 +749,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
       sessionId,
       fullPage: t.Optional(t.Boolean()),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) =>
@@ -771,7 +771,7 @@ export function registerPageActions(rl: CodemodePluginAPI) {
         t.String({ description: "Text to enter when accepting a prompt." }),
       ),
       targetId,
-    }),
+    }, { additionalProperties: false }),
     async execute(input, ctx) {
       const args = input as Record<string, unknown>;
       return withSession(ctx, args, async (session) => {

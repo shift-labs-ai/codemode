@@ -13,30 +13,35 @@ export function registerCommentActions(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create a comment on an issue. Pass parentId to nest as a reply.",
-    inputSchema: t.Object({
-      issueId: t.String({
-        description:
-          "The issue to associate the comment with. UUID or issue identifier (e.g., 'LIN-123')",
-      }),
-      body: t.String({ description: "The comment content in markdown format" }),
-      parentId: t.Optional(
-        t.String({
-          description: "The parent comment under which to nest as a reply",
-        }),
-      ),
-      doNotSubscribeToIssue: t.Optional(
-        t.Boolean({
+    inputSchema: t.Object(
+      {
+        issueId: t.String({
           description:
-            "Prevent auto-subscription to the issue the comment is created on",
+            "The issue to associate the comment with. UUID or issue identifier (e.g., 'LIN-123')",
         }),
-      ),
-      quotedText: t.Optional(
-        t.String({
-          description:
-            "The text that this comment references (inline comments)",
+        body: t.String({
+          description: "The comment content in markdown format",
         }),
-      ),
-    }),
+        parentId: t.Optional(
+          t.String({
+            description: "The parent comment under which to nest as a reply",
+          }),
+        ),
+        doNotSubscribeToIssue: t.Optional(
+          t.Boolean({
+            description:
+              "Prevent auto-subscription to the issue the comment is created on",
+          }),
+        ),
+        quotedText: t.Optional(
+          t.String({
+            description:
+              "The text that this comment references (inline comments)",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const fields = input as Record<string, unknown>;
       await assertIssueInScope(ctx, String(fields.issueId));
@@ -98,7 +103,7 @@ export function registerCommentActions(rl: CodemodePluginAPI) {
   rl.registerAction("comment.get", {
     access: "read",
     description: "Get a comment by ID.",
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const id = (input as { id: string }).id;
       await assertCommentInScope(ctx, id);
@@ -113,18 +118,23 @@ export function registerCommentActions(rl: CodemodePluginAPI) {
   rl.registerAction("comment.update", {
     access: "write",
     description: "Update a comment.",
-    inputSchema: t.Object({
-      id: t.String({ description: "The identifier of the comment to update" }),
-      body: t.Optional(
-        t.String({ description: "The comment content in markdown format" }),
-      ),
-      quotedText: t.Optional(
-        t.String({
-          description:
-            "The text that this comment references (inline comments)",
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the comment to update",
         }),
-      ),
-    }),
+        body: t.Optional(
+          t.String({ description: "The comment content in markdown format" }),
+        ),
+        quotedText: t.Optional(
+          t.String({
+            description:
+              "The text that this comment references (inline comments)",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       await assertCommentInScope(ctx, String(id));
@@ -139,7 +149,7 @@ export function registerCommentActions(rl: CodemodePluginAPI) {
   rl.registerAction("comment.delete", {
     access: "write",
     description: "Delete a comment.",
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const id = (input as { id: string }).id;
       await assertCommentInScope(ctx, id);

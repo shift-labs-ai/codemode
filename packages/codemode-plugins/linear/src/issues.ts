@@ -35,105 +35,108 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create an issue. teamId is required; title is required unless a template is applied.",
-    inputSchema: t.Object({
-      teamId: t.String({
-        description: "The identifier of the team associated with the issue",
-      }),
-      title: t.String({ description: "The title of the issue" }),
-      description: t.Optional(
-        t.String({ description: "The issue description in markdown format" }),
-      ),
-      assigneeId: t.Optional(
-        t.String({
-          description: "The identifier of the user to assign the issue to",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({
+          description: "The identifier of the team associated with the issue",
         }),
-      ),
-      priority: t.Optional(
-        t.Number({
-          description:
-            "Priority. 0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low",
-        }),
-      ),
-      stateId: t.Optional(
-        t.String({ description: "The team workflow state of the issue" }),
-      ),
-      labelIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of the issue labels associated with this ticket",
-        }),
-      ),
-      parentId: t.Optional(
-        t.String({
-          description:
-            "The identifier of the parent issue. UUID or issue identifier (e.g., 'LIN-123')",
-        }),
-      ),
-      projectId: t.Optional(
-        t.String({ description: "The project associated with the issue" }),
-      ),
-      projectMilestoneId: t.Optional(
-        t.String({
-          description: "The project milestone associated with the issue",
-        }),
-      ),
-      cycleId: t.Optional(
-        t.String({ description: "The cycle associated with the issue" }),
-      ),
-      estimate: t.Optional(
-        t.Number({
-          description: "The estimated complexity of the issue (Int)",
-        }),
-      ),
-      dueDate: t.Optional(
-        t.String({
-          description:
-            "The date at which the issue is due (TimelessDate, YYYY-MM-DD)",
-        }),
-      ),
-      subscriberIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of the users subscribing to this ticket",
-        }),
-      ),
-      templateId: t.Optional(
-        t.String({
-          description:
-            "The identifier of a template the issue should be created from",
-        }),
-      ),
-      useDefaultTemplate: t.Optional(
-        t.Boolean({
-          description:
-            "Apply the team's default template based on the user's membership",
-        }),
-      ),
-      sortOrder: t.Optional(
-        t.Number({
-          description:
-            "The position of the issue related to other issues (Float)",
-        }),
-      ),
-      subIssueSortOrder: t.Optional(
-        t.Number({
-          description:
-            "The position of the issue in its parent's sub-issue list (Float)",
-        }),
-      ),
-      releaseIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of the releases to associate with this issue",
-        }),
-      ),
-      id: t.Optional(
-        t.String({
-          description:
-            "The identifier in UUID v4 format. If none is provided, the backend will generate one",
-        }),
-      ),
-    }),
+        title: t.String({ description: "The title of the issue" }),
+        description: t.Optional(
+          t.String({ description: "The issue description in markdown format" }),
+        ),
+        assigneeId: t.Optional(
+          t.String({
+            description: "The identifier of the user to assign the issue to",
+          }),
+        ),
+        priority: t.Optional(
+          t.Number({
+            description:
+              "Priority. 0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low",
+          }),
+        ),
+        stateId: t.Optional(
+          t.String({ description: "The team workflow state of the issue" }),
+        ),
+        labelIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of the issue labels associated with this ticket",
+          }),
+        ),
+        parentId: t.Optional(
+          t.String({
+            description:
+              "The identifier of the parent issue. UUID or issue identifier (e.g., 'LIN-123')",
+          }),
+        ),
+        projectId: t.Optional(
+          t.String({ description: "The project associated with the issue" }),
+        ),
+        projectMilestoneId: t.Optional(
+          t.String({
+            description: "The project milestone associated with the issue",
+          }),
+        ),
+        cycleId: t.Optional(
+          t.String({ description: "The cycle associated with the issue" }),
+        ),
+        estimate: t.Optional(
+          t.Number({
+            description: "The estimated complexity of the issue (Int)",
+          }),
+        ),
+        dueDate: t.Optional(
+          t.String({
+            description:
+              "The date at which the issue is due (TimelessDate, YYYY-MM-DD)",
+          }),
+        ),
+        subscriberIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of the users subscribing to this ticket",
+          }),
+        ),
+        templateId: t.Optional(
+          t.String({
+            description:
+              "The identifier of a template the issue should be created from",
+          }),
+        ),
+        useDefaultTemplate: t.Optional(
+          t.Boolean({
+            description:
+              "Apply the team's default template based on the user's membership",
+          }),
+        ),
+        sortOrder: t.Optional(
+          t.Number({
+            description:
+              "The position of the issue related to other issues (Float)",
+          }),
+        ),
+        subIssueSortOrder: t.Optional(
+          t.Number({
+            description:
+              "The position of the issue in its parent's sub-issue list (Float)",
+          }),
+        ),
+        releaseIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of the releases to associate with this issue",
+          }),
+        ),
+        id: t.Optional(
+          t.String({
+            description:
+              "The identifier in UUID v4 format. If none is provided, the backend will generate one",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const fields = { ...(input as Record<string, unknown>) };
       fields.labelIds = await ensureScopeLabelsOnCreateOrReplace(
@@ -153,11 +156,14 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Get an issue by ID or identifier (e.g. 'THE-154'). labels is an array of { id, name, color }, as in issue.create and issue.update; every nested list in the plugin's results is a plain array.",
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The issue's UUID or identifier, e.g. 'THE-154'.",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The issue's UUID or identifier, e.g. 'THE-154'.",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -220,112 +226,119 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Update an issue. All fields optional; only provided fields are updated.",
-    inputSchema: t.Object({
-      id: t.String({
-        description: "The identifier of the issue to update",
-      }),
-      title: t.Optional(t.String({ description: "The issue title" })),
-      description: t.Optional(
-        t.String({ description: "The issue description in markdown format" }),
-      ),
-      assigneeId: clearable(
-        t.String(),
-        "The identifier of the user to assign the issue to",
-      ),
-      stateId: t.Optional(
-        t.String({ description: "The team workflow state of the issue" }),
-      ),
-      priority: t.Optional(
-        t.Number({
-          description:
-            "Priority. 0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low",
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description: "The identifier of the issue to update",
         }),
-      ),
-      labelIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of the issue labels associated with this ticket (replaces all)",
-        }),
-      ),
-      addedLabelIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of issue labels to be added to this issue",
-        }),
-      ),
-      removedLabelIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of issue labels to be removed from this issue",
-        }),
-      ),
-      projectId: clearable(t.String(), "The project associated with the issue"),
-      projectMilestoneId: clearable(
-        t.String(),
-        "The project milestone associated with the issue",
-      ),
-      cycleId: clearable(t.String(), "The cycle associated with the issue"),
-      parentId: clearable(
-        t.String(),
-        "The identifier of the parent issue. UUID or issue identifier (e.g., 'LIN-123')",
-      ),
-      teamId: t.Optional(
-        t.String({
-          description:
-            "The identifier of the team associated with the issue (move issue to a different team)",
-        }),
-      ),
-      estimate: clearable(
-        t.Number(),
-        "The estimated complexity of the issue (Int)",
-      ),
-      dueDate: clearable(
-        t.String(),
-        "The date at which the issue is due (TimelessDate, YYYY-MM-DD)",
-      ),
-      subscriberIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of the users subscribing to this ticket",
-        }),
-      ),
-      sortOrder: t.Optional(
-        t.Number({
-          description:
-            "The position of the issue related to other issues (Float)",
-        }),
-      ),
-      subIssueSortOrder: t.Optional(
-        t.Number({
-          description:
-            "The position of the issue in its parent's sub-issue list (Float)",
-        }),
-      ),
-      snoozedUntilAt: clearable(
-        t.String(),
-        "The time until which the issue will be snoozed in Triage view (DateTime)",
-      ),
-      releaseIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of the releases associated with this issue (replaces all)",
-        }),
-      ),
-      addedReleaseIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description: "The identifiers of releases to be added to this issue",
-        }),
-      ),
-      removedReleaseIds: t.Optional(
-        t.Array(t.Unknown(), {
-          description:
-            "The identifiers of releases to be removed from this issue",
-        }),
-      ),
-      trashed: t.Optional(
-        t.Boolean({ description: "Whether the issue has been trashed" }),
-      ),
-    }),
+        title: t.Optional(t.String({ description: "The issue title" })),
+        description: t.Optional(
+          t.String({ description: "The issue description in markdown format" }),
+        ),
+        assigneeId: clearable(
+          t.String(),
+          "The identifier of the user to assign the issue to",
+        ),
+        stateId: t.Optional(
+          t.String({ description: "The team workflow state of the issue" }),
+        ),
+        priority: t.Optional(
+          t.Number({
+            description:
+              "Priority. 0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low",
+          }),
+        ),
+        labelIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of the issue labels associated with this ticket (replaces all)",
+          }),
+        ),
+        addedLabelIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of issue labels to be added to this issue",
+          }),
+        ),
+        removedLabelIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of issue labels to be removed from this issue",
+          }),
+        ),
+        projectId: clearable(
+          t.String(),
+          "The project associated with the issue",
+        ),
+        projectMilestoneId: clearable(
+          t.String(),
+          "The project milestone associated with the issue",
+        ),
+        cycleId: clearable(t.String(), "The cycle associated with the issue"),
+        parentId: clearable(
+          t.String(),
+          "The identifier of the parent issue. UUID or issue identifier (e.g., 'LIN-123')",
+        ),
+        teamId: t.Optional(
+          t.String({
+            description:
+              "The identifier of the team associated with the issue (move issue to a different team)",
+          }),
+        ),
+        estimate: clearable(
+          t.Number(),
+          "The estimated complexity of the issue (Int)",
+        ),
+        dueDate: clearable(
+          t.String(),
+          "The date at which the issue is due (TimelessDate, YYYY-MM-DD)",
+        ),
+        subscriberIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of the users subscribing to this ticket",
+          }),
+        ),
+        sortOrder: t.Optional(
+          t.Number({
+            description:
+              "The position of the issue related to other issues (Float)",
+          }),
+        ),
+        subIssueSortOrder: t.Optional(
+          t.Number({
+            description:
+              "The position of the issue in its parent's sub-issue list (Float)",
+          }),
+        ),
+        snoozedUntilAt: clearable(
+          t.String(),
+          "The time until which the issue will be snoozed in Triage view (DateTime)",
+        ),
+        releaseIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of the releases associated with this issue (replaces all)",
+          }),
+        ),
+        addedReleaseIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of releases to be added to this issue",
+          }),
+        ),
+        removedReleaseIds: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "The identifiers of releases to be removed from this issue",
+          }),
+        ),
+        trashed: t.Optional(
+          t.Boolean({ description: "Whether the issue has been trashed" }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       await assertIssueInScope(ctx, String(id));
@@ -349,10 +362,13 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Trash (soft-delete) an issue. Pass permanentlyDelete=true to bypass 30d grace period (admin only).",
-    inputSchema: t.Object({
-      id: t.String(),
-      permanentlyDelete: t.Optional(t.Boolean()),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        permanentlyDelete: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, permanentlyDelete } = input as {
         id: string;
@@ -371,10 +387,13 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
   rl.registerAction("issue.archive", {
     access: "write",
     description: "Archive an issue.",
-    inputSchema: t.Object({
-      id: t.String(),
-      trash: t.Optional(t.Boolean()),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        trash: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, trash } = input as { id: string; trash?: boolean };
       await assertIssueInScope(ctx, id);
@@ -390,7 +409,7 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
   rl.registerAction("issue.unarchive", {
     access: "write",
     description: "Unarchive an issue.",
-    inputSchema: t.Object({ id: t.String() }),
+    inputSchema: t.Object({ id: t.String() }, { additionalProperties: false }),
     async execute(input, ctx) {
       const id = (input as { id: string }).id;
       await assertIssueInScope(ctx, id);
@@ -407,37 +426,46 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Search issues by text query using full-text and vector search. Rate-limited to 30 req/min.",
-    inputSchema: t.Object({
-      term: t.String({ description: "Search string to look for" }),
-      limit: t.Optional(
-        t.Number({
-          description: "Max results (forward pagination, default 50)",
-        }),
-      ),
-      filter: t.Optional(t.Object({}, { description: "Optional IssueFilter" })),
-      includeComments: t.Optional(
-        t.Boolean({
-          description: "Should associated comments be searched (default false)",
-        }),
-      ),
-      includeArchived: t.Optional(
-        t.Boolean({
-          description: "Should archived resources be included (default false)",
-        }),
-      ),
-      teamId: t.Optional(
-        t.String({ description: "UUID of a team to boost in search results" }),
-      ),
-      orderBy: t.Optional(
-        t.String({ description: "PaginationOrderBy: createdAt | updatedAt" }),
-      ),
-      after: t.Optional(
-        t.String({ description: "Cursor for forward pagination" }),
-      ),
-      before: t.Optional(
-        t.String({ description: "Cursor for backward pagination" }),
-      ),
-    }),
+    inputSchema: t.Object(
+      {
+        term: t.String({ description: "Search string to look for" }),
+        limit: t.Optional(
+          t.Number({
+            description: "Max results (forward pagination, default 50)",
+          }),
+        ),
+        filter: t.Optional(
+          t.Object({}, { description: "Optional IssueFilter" }),
+        ),
+        includeComments: t.Optional(
+          t.Boolean({
+            description:
+              "Should associated comments be searched (default false)",
+          }),
+        ),
+        includeArchived: t.Optional(
+          t.Boolean({
+            description:
+              "Should archived resources be included (default false)",
+          }),
+        ),
+        teamId: t.Optional(
+          t.String({
+            description: "UUID of a team to boost in search results",
+          }),
+        ),
+        orderBy: t.Optional(
+          t.String({ description: "PaginationOrderBy: createdAt | updatedAt" }),
+        ),
+        after: t.Optional(
+          t.String({ description: "Cursor for forward pagination" }),
+        ),
+        before: t.Optional(
+          t.String({ description: "Cursor for backward pagination" }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const opts = input as Record<string, unknown>;
       const data = await gql(
@@ -472,10 +500,13 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
   rl.registerAction("issue.addLabel", {
     access: "write",
     description: "Add a single label to an issue.",
-    inputSchema: t.Object({
-      id: t.String(),
-      labelId: t.String(),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        labelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, labelId } = input as {
         id: string;
@@ -494,10 +525,13 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
   rl.registerAction("issue.removeLabel", {
     access: "write",
     description: "Remove a single label from an issue.",
-    inputSchema: t.Object({
-      id: t.String(),
-      labelId: t.String(),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        labelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, labelId } = input as {
         id: string;
@@ -518,11 +552,14 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Subscribe a user to issue notifications (defaults to current user).",
-    inputSchema: t.Object({
-      id: t.String(),
-      userId: t.Optional(t.String()),
-      userEmail: t.Optional(t.String()),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        userId: t.Optional(t.String()),
+        userEmail: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, userId, userEmail } = input as Record<string, unknown>;
       await assertIssueInScope(ctx, String(id));
@@ -541,11 +578,14 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Unsubscribe a user from issue notifications (defaults to current user).",
-    inputSchema: t.Object({
-      id: t.String(),
-      userId: t.Optional(t.String()),
-      userEmail: t.Optional(t.String()),
-    }),
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        userId: t.Optional(t.String()),
+        userEmail: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, userId, userEmail } = input as Record<string, unknown>;
       await assertIssueInScope(ctx, String(id));
@@ -563,20 +603,23 @@ export function registerIssueActions(rl: CodemodePluginAPI) {
   rl.registerAction("issue.addLink", {
     access: "write",
     description: "Create a relation between two issues.",
-    inputSchema: t.Object({
-      issueId: t.String({
-        description:
-          "The identifier of the issue that is related to another issue. UUID or issue identifier (e.g., 'LIN-123')",
-      }),
-      relatedIssueId: t.String({
-        description:
-          "The identifier of the related issue. UUID or issue identifier (e.g., 'LIN-123')",
-      }),
-      type: t.String({
-        description:
-          "IssueRelationType: blocks | duplicate | related | similar",
-      }),
-    }),
+    inputSchema: t.Object(
+      {
+        issueId: t.String({
+          description:
+            "The identifier of the issue that is related to another issue. UUID or issue identifier (e.g., 'LIN-123')",
+        }),
+        relatedIssueId: t.String({
+          description:
+            "The identifier of the related issue. UUID or issue identifier (e.g., 'LIN-123')",
+        }),
+        type: t.String({
+          description:
+            "IssueRelationType: blocks | duplicate | related | similar",
+        }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const fields = input as Record<string, unknown>;
       await assertIssueInScope(ctx, String(fields.issueId));

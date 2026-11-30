@@ -30,7 +30,7 @@ export function registerUserActions(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Get the authenticated user. Use this to resolve 'me' before filtering issues by assignee.",
-    inputSchema: t.Object({}),
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       const data = await gql(ctx, `query { viewer { ${USER_FIELDS} } }`);
       return data.viewer;
@@ -41,37 +41,40 @@ export function registerUserActions(rl: CodemodePluginAPI) {
     description: withScopedNote(
       "Update a user. Use id='me' to update the authenticated user.",
     ),
-    inputSchema: t.Object({
-      id: t.String({
-        description:
-          "The identifier of the user to update. Use 'me' to reference the currently authenticated user",
-      }),
-      name: t.Optional(t.String({ description: "The name of the user" })),
-      displayName: t.Optional(
-        t.String({ description: "The display name of the user" }),
-      ),
-      description: t.Optional(
-        t.String({ description: "The user description or short bio" }),
-      ),
-      avatarUrl: t.Optional(
-        t.String({ description: "The avatar image URL of the user" }),
-      ),
-      timezone: t.Optional(
-        t.String({ description: "The local timezone of the user" }),
-      ),
-      title: t.Optional(t.String({ description: "The user's job title" })),
-      statusEmoji: t.Optional(
-        t.String({ description: "The emoji part of the user status" }),
-      ),
-      statusLabel: t.Optional(
-        t.String({ description: "The label part of the user status" }),
-      ),
-      statusUntilAt: t.Optional(
-        t.String({
-          description: "When the user status should be cleared (DateTime)",
+    inputSchema: t.Object(
+      {
+        id: t.String({
+          description:
+            "The identifier of the user to update. Use 'me' to reference the currently authenticated user",
         }),
-      ),
-    }),
+        name: t.Optional(t.String({ description: "The name of the user" })),
+        displayName: t.Optional(
+          t.String({ description: "The display name of the user" }),
+        ),
+        description: t.Optional(
+          t.String({ description: "The user description or short bio" }),
+        ),
+        avatarUrl: t.Optional(
+          t.String({ description: "The avatar image URL of the user" }),
+        ),
+        timezone: t.Optional(
+          t.String({ description: "The local timezone of the user" }),
+        ),
+        title: t.Optional(t.String({ description: "The user's job title" })),
+        statusEmoji: t.Optional(
+          t.String({ description: "The emoji part of the user status" }),
+        ),
+        statusLabel: t.Optional(
+          t.String({ description: "The label part of the user status" }),
+        ),
+        statusUntilAt: t.Optional(
+          t.String({
+            description: "When the user status should be cleared (DateTime)",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       requireUnscoped(ctx, "user.update");
       const { id, ...fields } = input as Record<string, unknown>;

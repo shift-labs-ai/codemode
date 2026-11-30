@@ -76,8 +76,8 @@ async function request(
   path: string,
   init: { method?: HttpMethod; json?: unknown } = {},
 ): Promise<unknown> {
-  const key = ctx.connection.config.apiKey;
-  if (!ctx.credentials && (typeof key !== "string" || !key.trim()))
+  // Only whether the key is there: the credential helpers place it.
+  if (!ctx.credentials && typeof ctx.connection.config.apiKey !== "string")
     throw new Error(
       "Missing FAL_KEY. Create a key at https://fal.ai/dashboard/keys.",
     );
