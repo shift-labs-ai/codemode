@@ -99,12 +99,82 @@ const AUTHORIZATION = /^authorization$/i;
 const PLACEHOLDER =
   /x{4,}|\*{3,}|example|your[_-]?|placeholder|changeme|dummy|redacted|sample|<|>|\$\{|\{\{/i;
 
-export async function readSource(
+/**
+ * A parsed source file and the names it binds, imports and exports, so
+ * that a read in one file can follow an import into another file of the
+ * same package.
+ */
+export interface SourceModule {
+  file: string;
+  /** Why the file could not be parsed; nothing else is set then. */
+  parseError?: string;
+  comments: B.Comment[];
+  nodes: B.Node[];
+  /** `const NAME = <init>` and function declarations anywhere in the file, by name. */
+  constants: Map<string, B.Node>;
+  /** Each imported name: the module it comes from and its name there (`default`, or `*` for a namespace). */
+  imports: Map<string, Binding>;
+  /** Each exported name: the local name it exports, or a name another module exports. */
+  exports: Map<string, string | Binding>;
+  /** Modules re-exported whole: `export * from "./schemas.js"`. */
+  exportsAll: string[];
+  /** The package's module a relative specifier names; set once every file is parsed. */
+  link?: (specifier: string) => SourceModule | undefined;
+}
+
+interface Binding {
+  from: string;
+  name: string;
+}
+
+/** The name a default export of an expression is kept under among the constants. */
+const DEFAULT_EXPORT = "*default*";
+
+/** The module each node was parsed from, so a name is always looked up where it is written. */
+const moduleOf = new WeakMap<B.Node, SourceModule>();
+
+export async function parseSource(
   file: string,
   text: string,
-): Promise<SourceFacts> {
-  const facts: SourceFacts = {
+): Promise<SourceModule> {
+  const module: SourceModule = {
     file,
+    comments: [],
+    nodes: [],
+    constants: new Map(),
+    imports: new Map(),
+    exports: new Map(),
+    exportsAll: [],
+  };
+  const { parse } = await import("@babel/parser");
+  let program: B.Program;
+  try {
+    let comments: B.Comment[] | null | undefined;
+    ({ program, comments } = parse(text, {
+      sourceType: "unambiguous",
+      plugins: pluginsFor(file),
+      errorRecovery: true,
+      allowReturnOutsideFunction: true,
+      allowAwaitOutsideFunction: true,
+      allowImportExportEverywhere: true,
+      allowUndeclaredExports: true,
+    }));
+    module.comments = comments ?? [];
+  } catch (error) {
+    module.parseError = (error as Error).message.split("\n")[0];
+    return module;
+  }
+  module.nodes = collect(program);
+  for (const node of module.nodes) moduleOf.set(node, module);
+  module.constants = constantsOf(module.nodes);
+  bindingsOf(module);
+  return module;
+}
+
+/** What a parsed file says; its imports are followed through `module.link`. */
+export function readSource(module: SourceModule): SourceFacts {
+  const facts: SourceFacts = {
+    file: module.file,
     imports: [],
     modules: [],
     names: [],
@@ -125,26 +195,11 @@ export async function readSource(
     capabilities: new Set(),
     allows: [],
   };
-  const { parse } = await import("@babel/parser");
-  let program: B.Program;
-  let comments: B.Comment[];
-  try {
-    let parsed: B.Comment[] | null | undefined;
-    ({ program, comments: parsed } = parse(text, {
-      sourceType: "unambiguous",
-      plugins: pluginsFor(file),
-      errorRecovery: true,
-      allowReturnOutsideFunction: true,
-      allowAwaitOutsideFunction: true,
-      allowImportExportEverywhere: true,
-      allowUndeclaredExports: true,
-    }));
-    comments = parsed ?? [];
-  } catch (error) {
-    facts.parseError = (error as Error).message.split("\n")[0];
+  if (module.parseError) {
+    facts.parseError = module.parseError;
     return facts;
   }
-  for (const comment of comments) {
+  for (const comment of module.comments) {
     const allow = ALLOW_COMMENT.exec(comment.value);
     // A reason is what makes an exemption reviewable; without one nothing is allowed.
     if (allow?.[2])
@@ -155,20 +210,19 @@ export async function readSource(
       });
   }
 
-  const nodes = collect(program);
-  const constants = constantsOf(nodes);
+  const nodes = module.nodes;
   const configAliases = aliasesOf(nodes);
   // The export first: the calls inside the plugin function are judged against its API parameter.
   for (const node of nodes) {
     if (node.type === "ExportDefaultDeclaration")
-      exportOf(facts, node.declaration as B.Node, constants);
+      exportOf(facts, node.declaration as B.Node);
     if (node.type === "ExportNamedDeclaration")
       for (const specifier of node.specifiers)
         if (
           specifier.type === "ExportSpecifier" &&
           exportedName(specifier.exported) === "default"
         )
-          exportOf(facts, specifier.local, constants);
+          exportOf(facts, specifier.local);
     // module.exports = plugin; exports.default = plugin
     if (
       node.type === "AssignmentExpression" &&
@@ -180,7 +234,7 @@ export async function readSource(
           node.left.object.type === "Identifier" &&
           node.left.object.name === "exports"))
     )
-      exportOf(facts, node.right, constants);
+      exportOf(facts, node.right);
   }
 
   for (const node of nodes) {
@@ -191,7 +245,7 @@ export async function readSource(
       case "ImportExpression":
       case "CallExpression":
       case "OptionalCallExpression":
-        callOf(facts, node, constants);
+        callOf(facts, node);
         break;
       case "MemberExpression":
       case "OptionalMemberExpression":
@@ -325,18 +379,121 @@ function constantsOf(nodes: B.Node[]): Map<string, B.Node> {
   return out;
 }
 
-/** The node a value stands for: through casts, parentheses and up to three constants. */
+/** The names a module imports and exports. */
+function bindingsOf(module: SourceModule): void {
+  for (const node of module.nodes) {
+    if (node.type === "ImportDeclaration")
+      for (const specifier of node.specifiers)
+        module.imports.set(specifier.local.name, {
+          from: node.source.value,
+          name:
+            specifier.type === "ImportSpecifier"
+              ? exportedName(specifier.imported)
+              : specifier.type === "ImportDefaultSpecifier"
+                ? "default"
+                : "*",
+        });
+    if (node.type === "ExportAllDeclaration")
+      module.exportsAll.push(node.source.value);
+    if (node.type === "ExportDefaultDeclaration") {
+      const declaration = node.declaration as B.Node;
+      if (declaration.type === "Identifier")
+        module.exports.set("default", declaration.name);
+      else {
+        module.constants.set(DEFAULT_EXPORT, declaration);
+        module.exports.set("default", DEFAULT_EXPORT);
+      }
+    }
+    if (node.type !== "ExportNamedDeclaration") continue;
+    const declaration = node.declaration;
+    if (declaration?.type === "VariableDeclaration")
+      for (const declarator of declaration.declarations)
+        if (declarator.id.type === "Identifier")
+          module.exports.set(declarator.id.name, declarator.id.name);
+    if (declaration?.type === "FunctionDeclaration" && declaration.id)
+      module.exports.set(declaration.id.name, declaration.id.name);
+    for (const specifier of node.specifiers)
+      if (specifier.type === "ExportSpecifier")
+        module.exports.set(
+          exportedName(specifier.exported),
+          node.source
+            ? { from: node.source.value, name: specifier.local.name }
+            : specifier.local.name,
+        );
+  }
+}
+
+/** How many constants and imports a read follows before it gives up, which also ends a cycle. */
+const MAX_STEPS = 8;
+
+/**
+ * The node a value stands for: through casts and parentheses, the
+ * constants of the file it is written in, imports of other files, named
+ * or through a namespace, and the properties of objects written out.
+ */
 function resolve(
   node: B.Node | null | undefined,
-  constants: Map<string, B.Node>,
-  depth = 0,
+  steps = 0,
 ): B.Node | undefined {
   if (!node) return undefined;
   const value = unwrap(node);
-  if (value.type !== "Identifier") return value;
-  return depth < 3
-    ? resolve(constants.get(value.name), constants, depth + 1)
-    : undefined;
+  const module = moduleOf.get(value);
+  if (value.type === "Identifier") {
+    if (!module || steps >= MAX_STEPS) return undefined;
+    const local = module.constants.get(value.name);
+    if (local) return resolve(local, steps + 1);
+    const imported = module.imports.get(value.name);
+    return imported
+      ? resolve(exported(module, imported, steps), steps + 1)
+      : undefined;
+  }
+  // schemas.STRICT, through `import * as schemas from "./schemas.js"`
+  if (isMember(value) && value.object.type === "Identifier" && module) {
+    const namespace = module.imports.get(value.object.name);
+    const name = propertyName(value);
+    const found =
+      namespace?.name === "*" && name && steps < MAX_STEPS
+        ? exported(module, { from: namespace.from, name }, steps)
+        : undefined;
+    if (found) return resolve(found, steps + 1);
+  }
+  // calendarSchemas.list, a property of an object the code writes out
+  if (isMember(value) && steps < MAX_STEPS) {
+    const name = propertyName(value);
+    const object = name ? resolve(value.object, steps + 1) : undefined;
+    const property =
+      object?.type === "ObjectExpression"
+        ? object.properties.find(
+            (p) => p.type === "ObjectProperty" && keyName(p) === name,
+          )
+        : undefined;
+    if (property?.type === "ObjectProperty")
+      return resolve(property.value as B.Node, steps + 1);
+  }
+  return value;
+}
+
+/** The node another module exports under a name, following re-exports. */
+function exported(
+  importer: SourceModule,
+  binding: Binding,
+  steps: number,
+): B.Node | undefined {
+  const module = importer.link?.(binding.from);
+  if (!module || steps >= MAX_STEPS) return undefined;
+  const entry = module.exports.get(binding.name);
+  if (typeof entry === "string") {
+    const local = module.constants.get(entry);
+    if (local) return local;
+    const imported = module.imports.get(entry);
+    return imported ? exported(module, imported, steps + 1) : undefined;
+  }
+  if (entry) return exported(module, entry, steps + 1);
+  for (const from of module.exportsAll) {
+    const found = exported(module, { from, name: binding.name }, steps + 1);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function keyName(node: B.ObjectProperty | B.ObjectMethod): string | undefined {
@@ -366,12 +523,8 @@ function exportedName(node: B.Identifier | B.StringLiteral): string {
  * parameter is the API it registers on), a plain object, or a value
  * computed at run time.
  */
-function exportOf(
-  facts: SourceFacts,
-  declaration: B.Node,
-  constants: Map<string, B.Node>,
-): void {
-  const value = resolve(declaration, constants) ?? declaration;
+function exportOf(facts: SourceFacts, declaration: B.Node): void {
+  const value = resolve(declaration) ?? declaration;
   switch (value.type) {
     case "FunctionDeclaration":
     case "FunctionExpression":
@@ -482,7 +635,6 @@ function importOf(facts: SourceFacts, module: string, at: number): void {
 function callOf(
   facts: SourceFacts,
   node: B.CallExpression | B.OptionalCallExpression | B.ImportExpression,
-  constants: Map<string, B.Node>,
 ): void {
   if (node.type === "ImportExpression") {
     const module = fixedString(node.source);
@@ -505,7 +657,7 @@ function callOf(
     return;
   }
   if (callee.type === "Identifier" && callee.name === "staticCredential") {
-    credentialOf(facts, node.arguments[0] as B.Node, constants);
+    credentialOf(facts, node.arguments[0] as B.Node);
     return;
   }
   // The plugin function handing its API to a helper: plugin.register(api).
@@ -530,24 +682,22 @@ function callOf(
   switch (method) {
     case "setName": {
       facts.names.push({
-        name: fixedString(resolve(args[0], constants)),
+        name: fixedString(resolve(args[0])),
         line: line(node),
       });
       return;
     }
     case "setVersion":
-      facts.version ??= fixedString(resolve(args[0], constants));
+      facts.version ??= fixedString(resolve(args[0]));
       return;
     case "setCredential":
       facts.setsCredential = true;
       return;
     case "setConnectionSchema":
-      facts.connectionFields.push(
-        ...fieldsOf(resolve(args[0], constants), constants),
-      );
+      facts.connectionFields.push(...fieldsOf(resolve(args[0])));
       return;
     case "registerAction":
-      actionOf(facts, node, args, constants);
+      actionOf(facts, node, args);
       return;
     case "set":
     case "append":
@@ -564,24 +714,19 @@ function callOf(
 }
 
 /** A `staticCredential({ local, targets })`: the fields it signs with and where it may go. */
-function credentialOf(
-  facts: SourceFacts,
-  arg: B.Node | undefined,
-  constants: Map<string, B.Node>,
-): void {
-  const spec = resolve(arg, constants);
+function credentialOf(facts: SourceFacts, arg: B.Node | undefined): void {
+  const spec = resolve(arg);
   if (spec?.type !== "ObjectExpression") return;
   for (const property of spec.properties) {
     if (property.type !== "ObjectProperty") continue;
     const key = keyName(property);
-    const value = resolve(property.value as B.Node, constants);
+    const value = resolve(property.value as B.Node);
     if (key === "local" && value?.type === "ObjectExpression")
       for (const part of value.properties)
         if (part.type === "ObjectProperty")
           facts.credentialFields.push(...fieldNamesOf(part.value as B.Node));
     if (key === "targets") {
-      if (value?.type === "ObjectExpression")
-        targetsOf(facts, value, constants);
+      if (value?.type === "ObjectExpression") targetsOf(facts, value);
       else facts.computedTargets = true;
     }
   }
@@ -607,14 +752,10 @@ function fieldNamesOf(node: B.Node): string[] {
   return out;
 }
 
-function targetsOf(
-  facts: SourceFacts,
-  targets: B.ObjectExpression,
-  constants: Map<string, B.Node>,
-): void {
+function targetsOf(facts: SourceFacts, targets: B.ObjectExpression): void {
   for (const target of targets.properties) {
     if (target.type !== "ObjectProperty") continue;
-    const value = resolve(target.value as B.Node, constants);
+    const value = resolve(target.value as B.Node);
     if (value?.type !== "ObjectExpression") {
       facts.computedTargets = true;
       continue;
@@ -622,7 +763,7 @@ function targetsOf(
     for (const field of value.properties) {
       if (field.type !== "ObjectProperty" || keyName(field) !== "baseUrl")
         continue;
-      const url = fixedString(resolve(field.value as B.Node, constants));
+      const url = fixedString(resolve(field.value as B.Node));
       if (url === undefined) facts.computedTargets = true;
       else facts.credentialTargets.push({ url, line: line(field) });
     }
@@ -630,13 +771,10 @@ function targetsOf(
 }
 
 /** The field names of a connection schema: a field map or a TypeBox / JSON Schema object. */
-function fieldsOf(
-  node: B.Node | undefined,
-  constants: Map<string, B.Node>,
-): string[] {
+function fieldsOf(node: B.Node | undefined): string[] {
   if (!node) return [];
   if (node.type === "CallExpression") {
-    const inner = resolve(node.arguments[0] as B.Node, constants);
+    const inner = resolve(node.arguments[0] as B.Node);
     return inner?.type === "ObjectExpression" ? keysOf(inner) : [];
   }
   if (node.type !== "ObjectExpression") return [];
@@ -660,10 +798,9 @@ function actionOf(
   facts: SourceFacts,
   node: B.CallExpression | B.OptionalCallExpression,
   args: B.Node[],
-  constants: Map<string, B.Node>,
 ): void {
-  const name = fixedString(resolve(args[0], constants));
-  const definition = resolve(args[1], constants);
+  const name = fixedString(resolve(args[0]));
+  const definition = resolve(args[1]);
   if (name === undefined || definition?.type !== "ObjectExpression") {
     facts.unresolvedActions++;
     return;
@@ -679,7 +816,7 @@ function actionOf(
   const access = field("access");
   const accessValue =
     access?.type === "ObjectProperty"
-      ? fixedString(resolve(access.value as B.Node, constants))
+      ? fixedString(resolve(access.value as B.Node))
       : undefined;
 
   const description = field("description");
@@ -687,7 +824,7 @@ function actionOf(
   if (!description) described = spread ? "unknown" : "missing";
   else if (description.type !== "ObjectProperty") described = "unknown";
   else {
-    const text = fixedString(resolve(description.value as B.Node, constants));
+    const text = fixedString(resolve(description.value as B.Node));
     described =
       text === undefined ? "unknown" : text.trim() ? "present" : "missing";
   }
@@ -704,31 +841,43 @@ function actionOf(
     description: described,
     input:
       input?.type === "ObjectProperty"
-        ? inputOf(resolve(input.value as B.Node, constants), constants)
+        ? inputOf(resolve(input.value as B.Node))
         : input
           ? "unknown"
           : "none",
   });
 }
 
-/** What kind of input schema a node is, and whether an object one is closed. */
-function inputOf(
-  node: B.Node | undefined,
-  constants: Map<string, B.Node>,
-): ActionFact["input"] {
+/**
+ * What kind of input schema a node is, and whether an object one is
+ * closed. A helper that returns a schema is judged by what it returns.
+ */
+function inputOf(node: B.Node | undefined, steps = 0): ActionFact["input"] {
   if (!node) return "unknown";
   if (node.type === "CallExpression") {
     // t.Object(props, options), Type.Object(...)
-    if (
-      node.callee.type === "MemberExpression" &&
-      propertyName(node.callee) === "Object"
-    ) {
-      if (!node.arguments[1]) return "open";
-      const options = resolve(node.arguments[1] as B.Node, constants);
-      if (options?.type !== "ObjectExpression") return "unknown";
-      return closedBy(options) ?? "open";
+    if (isMember(node.callee) && propertyName(node.callee) === "Object")
+      return node.arguments[1]
+        ? optionsClose(node.arguments[1] as B.Node, steps)
+        : "open";
+    // t.Union([a, b]): closed when every member is
+    if (isMember(node.callee) && propertyName(node.callee) === "Union") {
+      const members = resolve(node.arguments[0] as B.Node);
+      if (members?.type !== "ArrayExpression" || steps >= MAX_STEPS)
+        return "unknown";
+      return everyBranch(
+        members.elements.map((member) =>
+          member && member.type !== "SpreadElement"
+            ? inputOf(resolve(member), steps + 1)
+            : "unknown",
+        ),
+      );
     }
-    return "unknown";
+    // strictObject(props), queryInput(sObject)
+    const returned = returnedBy(resolve(node.callee as B.Node));
+    return returned && steps < MAX_STEPS
+      ? inputOf(resolve(returned), steps + 1)
+      : "unknown";
   }
   if (node.type !== "ObjectExpression") return "unknown";
   if (node.properties.length === 0) return "none";
@@ -751,17 +900,96 @@ function inputOf(
   return fieldMap ? "fieldMap" : "unknown";
 }
 
-/** `closed` when the options set `additionalProperties: false`, `undefined` when they do not say. */
+/** Whether `t.Object` options close it, through either branch of a condition. */
+function optionsClose(
+  node: B.Node,
+  steps: number,
+): "closed" | "open" | "unknown" {
+  const value = resolve(node);
+  if (value?.type === "ConditionalExpression" && steps < MAX_STEPS)
+    return everyBranch([
+      optionsClose(value.consequent, steps + 1),
+      optionsClose(value.alternate, steps + 1),
+    ]);
+  const options = objectOf(value);
+  return options ? (closedBy(options) ?? "open") : "unknown";
+}
+
+/** Several branches as one: open if any is, closed only if all are. */
+function everyBranch(
+  inputs: ActionFact["input"][],
+): "closed" | "open" | "unknown" {
+  if (inputs.includes("open")) return "open";
+  return inputs.length > 0 && inputs.every((input) => input === "closed")
+    ? "closed"
+    : "unknown";
+}
+
+/** The one value a function returns: an arrow's expression, or a body that is only a `return`. */
+function returnedBy(fn: B.Node | undefined): B.Node | undefined {
+  if (
+    fn?.type !== "ArrowFunctionExpression" &&
+    fn?.type !== "FunctionExpression" &&
+    fn?.type !== "FunctionDeclaration"
+  )
+    return undefined;
+  if (fn.body.type !== "BlockStatement") return fn.body;
+  const [only, ...more] = fn.body.body;
+  return only?.type === "ReturnStatement" && more.length === 0
+    ? (only.argument ?? undefined)
+    : undefined;
+}
+
+/** The object a value stands for, a helper's returned object included: `...atLeastOne(fields)`. */
+function objectOf(
+  node: B.Node | undefined,
+  steps = 0,
+): B.ObjectExpression | undefined {
+  const value = resolve(node);
+  if (value?.type === "ObjectExpression") return value;
+  if (value?.type !== "CallExpression" || steps >= MAX_STEPS) return undefined;
+  return objectOf(returnedBy(resolve(value.callee as B.Node)), steps + 1);
+}
+
+/**
+ * What options say about `additionalProperties`, the last word winning,
+ * spreads of known objects included: `closed`, `open`, `unknown` when a
+ * spread or the value cannot be read, `undefined` when they do not say.
+ */
 function closedBy(
   options: B.ObjectExpression,
-): "closed" | "unknown" | undefined {
-  if (options.properties.some((p) => p.type === "SpreadElement"))
-    return "unknown";
-  const additional = options.properties.find(
-    (p) => p.type === "ObjectProperty" && keyName(p) === "additionalProperties",
-  ) as B.ObjectProperty | undefined;
-  if (!additional) return undefined;
-  return falseLiteral(additional.value as B.Node) ? "closed" : undefined;
+): "closed" | "open" | "unknown" | undefined {
+  let said: "closed" | "open" | "unknown" | undefined;
+  for (const property of options.properties) {
+    if (property.type === "SpreadElement") {
+      const spread = objectOf(property.argument);
+      said = spread ? (closedBy(spread) ?? said) : "unknown";
+    } else if (
+      property.type === "ObjectProperty" &&
+      keyName(property) === "additionalProperties"
+    )
+      said = additionalOf(resolve(property.value as B.Node));
+  }
+  return said;
+}
+
+/** `additionalProperties: false` closes; `true` or a schema for the extras opens. */
+function additionalOf(
+  value: B.Node | undefined,
+): "closed" | "open" | "unknown" {
+  if (!value) return "unknown";
+  if (falseLiteral(value)) return "closed";
+  if (
+    (value.type === "BooleanLiteral" && value.value) ||
+    (value.type === "UnaryExpression" &&
+      value.operator === "!" &&
+      value.argument.type === "NumericLiteral" &&
+      value.argument.value === 0) ||
+    value.type === "ObjectExpression" ||
+    value.type === "CallExpression"
+  )
+    return "open";
+  return "unknown";
 }
 
 /** `false`, or `!1` as minifiers write it. */

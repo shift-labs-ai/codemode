@@ -1,4 +1,13 @@
-import { join, posix, relative, resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import {
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { bundledPluginNames } from "../packages/manager.js";
 import { readPackageManifest } from "../packages/manifest.js";
 import { accessProblem, writeVerbOf } from "./access.js";
@@ -8,11 +17,18 @@ import {
   type PackageJson,
   packageFiles,
   readJson,
+  SOURCE_FILE,
   textOf,
 } from "./files.js";
 import { isLoginName } from "./names.js";
 import { secretsIn } from "./secrets.js";
-import { type LintAllow, readSource, type SourceFacts } from "./source.js";
+import {
+  type LintAllow,
+  parseSource,
+  readSource,
+  type SourceFacts,
+  type SourceModule,
+} from "./source.js";
 
 /** `info` says what was not checked; it never fails a package. */
 export type LintLevel = "error" | "warning" | "info";
@@ -199,7 +215,7 @@ export async function lintPackage(
       });
   }
 
-  const sources = new Map<string, SourceFacts>();
+  const modules = new Map<string, SourceModule>();
   for (const file of files) {
     const text = textOf(file);
     if (text === undefined) continue;
@@ -212,8 +228,12 @@ export async function lintPackage(
         message: `Remove ${hit.what} from ${file.path}; a login belongs in a connection field the user fills`,
       });
     if (file.source && !file.test && !file.hidden)
-      sources.set(file.path, await readSource(file.path, text));
+      modules.set(file.path, await parseSource(file.path, text));
   }
+  // Every file is parsed before any is read, so a read can follow an import.
+  await linkModules(dir, modules);
+  const sources = new Map<string, SourceFacts>();
+  for (const [path, module] of modules) sources.set(path, readSource(module));
 
   const entries = manifest.pluginPaths.map((path) =>
     relative(dir, path).split("\\").join("/"),
@@ -310,6 +330,14 @@ function checkPlugin(
   if (unresolved)
     unreadable.push(
       `${count(unresolved, "action")} registered by computed code`,
+    );
+  const unread = actions.filter((a) => a.input === "unknown");
+  if (unread.length)
+    unreadable.push(
+      `the input of ${count(unread.length, "action")}, which code builds (${unread
+        .slice(0, 3)
+        .map((a) => a.name)
+        .join(", ")}${unread.length > 3 ? ", …" : ""})`,
     );
   if (objectForm) unreadable.push("the actions of its object export");
   if (delegated)
@@ -579,22 +607,96 @@ function attribute(
   return owners;
 }
 
-/** A relative import as the file it names, the way TypeScript and Node find it. */
-function resolveImport(
-  from: string,
-  specifier: string,
-  sources: Map<string, SourceFacts>,
-): string | undefined {
-  const base = posix.normalize(posix.join(posix.dirname(from), specifier));
+/** The files a relative import may name, the way TypeScript and Node find them. */
+function importCandidates(base: string): string[] {
   const stem = base.replace(/\.(c|m)?js$/, "");
-  const candidates = [
+  return [
     base,
     ...[".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".jsx"].map(
       (ext) => stem + ext,
     ),
     ...["ts", "js", "mjs", "cjs"].map((ext) => `${base}/index.${ext}`),
   ];
-  return candidates.find((candidate) => sources.has(candidate));
+}
+
+/** A relative import as the package file it names. */
+function resolveImport(
+  from: string,
+  specifier: string,
+  sources: ReadonlyMap<string, unknown>,
+): string | undefined {
+  const base = posix.normalize(posix.join(posix.dirname(from), specifier));
+  return importCandidates(base).find((candidate) => sources.has(candidate));
+}
+
+/** The most files outside the package that resolving its imports reads. */
+const MAX_OUTSIDE_FILES = 500;
+
+/**
+ * Give every module the means to follow its relative imports: to the
+ * package's own files, and to source files outside it, such as a
+ * monorepo's shared folder. Files outside are read only so names resolve;
+ * they are never checked or reported as the package's code.
+ */
+async function linkModules(
+  dir: string,
+  modules: Map<string, SourceModule>,
+): Promise<void> {
+  const outside = new Map<string, SourceModule>();
+  const absolute = (module: SourceModule) =>
+    isAbsolute(module.file) ? module.file : join(dir, module.file);
+  const inPackage = (path: string) =>
+    path === dir || path.startsWith(dir + sep);
+  const find = (module: SourceModule, specifier: string) => {
+    if (!specifier.startsWith(".")) return undefined;
+    if (!isAbsolute(module.file)) {
+      const inside = resolveImport(module.file, specifier, modules);
+      if (inside !== undefined) return modules.get(inside);
+    }
+    const base = resolve(dirname(absolute(module)), specifier);
+    for (const candidate of importCandidates(base)) {
+      const found = outside.get(candidate);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const specifiers = (module: SourceModule) => [
+    ...[...module.imports.values()].map((binding) => binding.from),
+    ...[...module.exports.values()].flatMap((entry) =>
+      typeof entry === "string" ? [] : [entry.from],
+    ),
+    ...module.exportsAll,
+  ];
+
+  const queue = [...modules.values()];
+  while (queue.length && outside.size < MAX_OUTSIDE_FILES) {
+    const module = queue.pop() as SourceModule;
+    for (const specifier of specifiers(module)) {
+      if (!specifier.startsWith(".") || find(module, specifier)) continue;
+      const base = resolve(dirname(absolute(module)), specifier);
+      const path = importCandidates(base).find(
+        (candidate) =>
+          !inPackage(candidate) &&
+          SOURCE_FILE.test(candidate) &&
+          existsSync(candidate) &&
+          statSync(candidate).isFile(),
+      );
+      if (path === undefined) continue;
+      const text = textOf({
+        path,
+        absolute: path,
+        source: true,
+        test: false,
+        hidden: false,
+      });
+      if (text === undefined) continue;
+      const found = await parseSource(path, text);
+      outside.set(path, found);
+      queue.push(found);
+    }
+  }
+  for (const module of [...modules.values(), ...outside.values()])
+    module.link = (specifier) => find(module, specifier);
 }
 
 /**

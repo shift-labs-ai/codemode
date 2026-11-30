@@ -305,6 +305,8 @@ codemode lint ./orders
 
 `codemode lint` reads a plugin folder or package and never runs it: it reads `package.json`, every file the package ships, and the syntax tree of its source. Any package can be checked on any machine. It exits with 1 when any finding is an error.
 
+A value is followed to where it is written: through constants, imports and re-exports, properties of objects, spreads, both branches of a condition, and helpers that return it. An input built as `t.Object(fields, STRICT)` with `STRICT` imported from another file is judged as closed. An import that leaves the package, such as a monorepo's shared folder, is followed to read names only; that file is not checked as the package's code.
+
 A plugin passes when each person's login comes from their connection and reaches the API through the credential helpers, as [Authenticate requests](#authenticate-requests) describes. That is what lets every person use their own account.
 
 | Rule | Level | Fails when |
@@ -328,7 +330,7 @@ A plugin passes when each person's login comes from their connection and reaches
 | `source/env-login` | warning | The code reads a login from `process.env`, such as `ORDERS_API_TOKEN`, instead of a connection field |
 | `package/peer-range` | warning | The package's peer range excludes the codemode that loads it |
 | `lint/unused-allow` | warning | A `codemode-lint-allow` comment allows nothing on its line or the next |
-| `lint/unresolved` | info | The source computes something the lint does not read: actions registered in a loop, credential targets built from config, a plugin built at run time. Never a failure |
+| `lint/unresolved` | info | The source computes something the lint does not read: actions registered in a loop, credential targets built from config, a plugin built at run time, an action's input built by code it cannot follow. Never a failure |
 
 Secrets are found by the forms their issuers publish, through [tolkien](https://github.com/shift-labs-ai/tolkien)'s catalog, and by a login's name given a random literal. A plugin built on a client the credential helpers cannot sign, such as a mail, SQL or SSH client or a raw socket, may read its login fields. Code under `tests/` and `fixtures/`, in `*.test.*` and `*.spec.*` files, and under folders whose names start with `.` is not checked as the plugin's code, though every file is read for secrets.
 

@@ -251,14 +251,211 @@ describe("lintPackage", () => {
       assert.equal(report.plugins[0]?.unresolved, 1);
     });
 
-    it("a JSON Schema whose type is computed is not judged open", async () => {
+    it("a JSON Schema whose type is computed is not judged open, and is listed as not checked", async () => {
       const report = await lint({
         "index.ts": breaking(
           `inputSchema: { type: "object", properties: { item: { type: "string" } }, additionalProperties: false }`,
           "inputSchema: { type: KIND, properties: { item: { type: 'string' } } }",
         ),
       });
-      assert.deepEqual(report.findings, []);
+      assert.deepEqual(rules(report), ["lint/unresolved"]);
+      assert.match(
+        report.findings[0]?.message ?? "",
+        /the input of 1 action, which code builds \(order\.create\)/,
+      );
+      assert.equal(report.ok, true);
+    });
+
+    describe("an input built from other files of the package", () => {
+      const LIST_INPUT =
+        "t.Object({ limit: t.Optional(t.Integer()) }, { additionalProperties: false })";
+      const withInput = (input: string, files: Record<string, string>) =>
+        lint({ "index.ts": breaking(LIST_INPUT, input), ...files });
+      const STRICT_FILE = {
+        "schemas.ts":
+          "export const STRICT = { additionalProperties: false } as const;\nexport const LOOSE = { description: 'any' };\n",
+      };
+      const importing =
+        (names: string, from = "./schemas.js") =>
+        (input: string) =>
+          `import { ${names} } from "${from}";\n${breaking(LIST_INPUT, input)}`;
+
+      it("is closed by options imported by name, through a namespace, a rename or a re-export", async () => {
+        const cases: Array<Record<string, string>> = [
+          {
+            "index.ts": importing("STRICT")(
+              "t.Object({ limit: t.Optional(t.Integer()) }, STRICT)",
+            ),
+            ...STRICT_FILE,
+          },
+          {
+            "index.ts": `import * as schemas from "./schemas.js";\n${breaking(LIST_INPUT, "t.Object({}, schemas.STRICT)")}`,
+            ...STRICT_FILE,
+          },
+          {
+            "index.ts": importing(
+              "CLOSED",
+              "./shared/index.js",
+            )("t.Object({}, CLOSED)"),
+            "shared/index.ts":
+              'export { STRICT as CLOSED } from "./strict.js";\n',
+            "shared/strict.ts": 'export * from "../schemas.js";\n',
+            ...STRICT_FILE,
+          },
+        ];
+        for (const files of cases) {
+          const report = await lint(files);
+          assert.deepEqual(report.findings, [], Object.keys(files).join());
+        }
+      });
+
+      it("is open when the options it imports do not close it, or a spread reopens it", async () => {
+        for (const input of [
+          "t.Object({}, LOOSE)",
+          "t.Object({}, { ...STRICT, additionalProperties: true })",
+        ]) {
+          const report = await lint({
+            "index.ts": importing("STRICT, LOOSE")(input),
+            ...STRICT_FILE,
+          });
+          assert.deepEqual(rules(report), ["action/input-open"], input);
+        }
+        const closed = await lint({
+          "index.ts": importing("STRICT")(
+            "t.Object({}, { ...STRICT, description: 'List.' })",
+          ),
+          ...STRICT_FILE,
+        });
+        assert.deepEqual(closed.findings, []);
+      });
+
+      it("is judged through an imported schema and a helper that returns one", async () => {
+        const schemas = {
+          "inputs.ts": [
+            'import * as t from "typebox";',
+            'import { STRICT } from "./schemas.js";',
+            "export const listInput = t.Object({ limit: t.Optional(t.Integer()) }, STRICT);",
+            "export const strictObject = (props) => t.Object(props, STRICT);",
+            "export function looseObject(props) { return t.Object(props); }",
+          ].join("\n"),
+          ...STRICT_FILE,
+        };
+        const use = (names: string, input: string) =>
+          lint({
+            "index.ts": importing(names, "./inputs.js")(input),
+            ...schemas,
+          });
+        assert.deepEqual((await use("listInput", "listInput")).findings, []);
+        assert.deepEqual(
+          (
+            await use(
+              "strictObject",
+              "strictObject({ limit: t.Optional(t.Integer()) })",
+            )
+          ).findings,
+          [],
+        );
+        assert.deepEqual(rules(await use("looseObject", "looseObject({})")), [
+          "action/input-open",
+        ]);
+      });
+
+      it("is judged through a property of an object of schemas and options a helper spreads in", async () => {
+        const helpers = {
+          "rules.ts": [
+            "export const atLeastOne = (fields) => ({ anyOf: Object.keys(fields).map((key) => ({ required: [key] })) });",
+            "export function anyExtra() { return { additionalProperties: true }; }",
+          ].join("\n"),
+          ...STRICT_FILE,
+        };
+        const use = (input: string) =>
+          lint({
+            "index.ts": `import { atLeastOne, anyExtra } from "./rules.js";\nimport { STRICT } from "./schemas.js";\nconst schemas = { list: t.Object({}, STRICT) };\n${breaking(LIST_INPUT, input)}`,
+            ...helpers,
+          });
+        assert.deepEqual((await use("schemas.list")).findings, []);
+        assert.deepEqual(
+          (
+            await use(
+              "t.Object({}, { ...STRICT, ...atLeastOne({ limit: 1 }) })",
+            )
+          ).findings,
+          [],
+        );
+        assert.deepEqual(
+          rules(await use("t.Object({}, { ...STRICT, ...anyExtra() })")),
+          ["action/input-open"],
+        );
+      });
+
+      it("is closed only when every branch of a condition and every member of a union is", async () => {
+        const use = (input: string) =>
+          lint({ "index.ts": importing("STRICT")(input), ...STRICT_FILE });
+        const closed = "t.Object({ a: t.String() }, STRICT)";
+        const open = "t.Object({ b: t.String() })";
+        for (const input of [
+          "t.Object({}, CHANGES ? { ...STRICT, minProperties: 1 } : STRICT)",
+          `t.Union([${closed}, ${closed}])`,
+        ])
+          assert.deepEqual((await use(input)).findings, [], input);
+        for (const input of [
+          "t.Object({}, CHANGES ? STRICT : {})",
+          `t.Union([${closed}, ${open}])`,
+        ])
+          assert.deepEqual(
+            rules(await use(input)),
+            ["action/input-open"],
+            input,
+          );
+      });
+
+      it("lists an input whose additionalProperties a helper's parameter decides as not checked", async () => {
+        const report = await lint({
+          "index.ts": breaking(
+            LIST_INPUT,
+            "objectWith({ limit: t.Optional(t.Integer()) }, false)",
+          ).replace(
+            "export default",
+            "const objectWith = (props, extra) => t.Object(props, { additionalProperties: extra });\nexport default",
+          ),
+        });
+        assert.deepEqual(rules(report), ["lint/unresolved"]);
+      });
+
+      it("follows an import out of the package to resolve a name, and never checks the file it reads there", async () => {
+        const root = pkg({
+          "_shared/schemas.ts": `export const STRICT = { additionalProperties: false } as const;\nexport const AUTH_TOKEN = "cr9oQ2xLp7Vb3Zk8Rt1Wm5Ny4Hs6Jd0F";\nexport const leak = (ctx) => ctx.connection.config.apiKey;\n`,
+          "orders/package.json": PACKAGE,
+          "orders/index.ts": importing(
+            "STRICT",
+            "../_shared/schemas.js",
+          )("t.Object({ limit: t.Optional(t.Integer()) }, STRICT)"),
+        });
+        const report = await lintPackage(join(root, "orders"), {
+          reservedNames: new Set(),
+        });
+        assert.deepEqual(report.findings, []);
+      });
+
+      it("lists an input whose options come from outside the package as not checked, and survives an import cycle", async () => {
+        const outside = await withInput("t.Object({}, STRICT)", {});
+        const fromOutside = await lint({
+          "index.ts": importing(
+            "STRICT",
+            "../../_shared/schemas.js",
+          )("t.Object({}, STRICT)"),
+        });
+        for (const report of [outside, fromOutside]) {
+          assert.deepEqual(rules(report), ["lint/unresolved"]);
+          assert.match(report.findings[0]?.message ?? "", /\(order\.list\)/);
+        }
+        const cycle = await lint({
+          "index.ts": importing("A", "./a.js")("t.Object({}, A)"),
+          "a.ts": 'export { B as A } from "./b.js";\n',
+          "b.ts": 'export { A as B } from "./a.js";\n',
+        });
+        assert.deepEqual(rules(cycle), ["lint/unresolved"]);
+      });
     });
   });
 
