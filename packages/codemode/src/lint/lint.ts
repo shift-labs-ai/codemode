@@ -1,25 +1,21 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
-import { Create } from "typebox/value";
-import {
-  bundledPluginNames,
-  type PluginReport,
-  reportPlugin,
-} from "../packages/manager.js";
+import { join, posix, relative, resolve } from "node:path";
+import { bundledPluginNames } from "../packages/manager.js";
 import { readPackageManifest } from "../packages/manifest.js";
-import { loadPluginFromPath } from "../plugin/loader.js";
+import { accessProblem, writeVerbOf } from "./access.js";
 import {
-  connectionFields,
-  isTypedInputSchema,
-  legacyFields,
-} from "../plugin/schema.js";
-import type { ActionContext, PluginDef } from "../plugin/types.js";
-import { accessProblem } from "./access.js";
-import { checkFiles, type PackageJson, readJson } from "./files.js";
-import { STAND_IN_HOST, type StandInRecord, startStandIn } from "./stand-in.js";
+  executableKind,
+  installScripts,
+  type PackageJson,
+  packageFiles,
+  readJson,
+  textOf,
+} from "./files.js";
+import { isLoginName } from "./names.js";
+import { secretsIn } from "./secrets.js";
+import { readSource, type SourceFacts } from "./source.js";
 
-export type LintLevel = "error" | "warning";
+/** `info` says what was not checked; it never fails a package. */
+export type LintLevel = "error" | "warning" | "info";
 
 /** One thing `lintPackage` found. `rule` is stable; `message` says what to do. */
 export interface LintFinding {
@@ -35,13 +31,27 @@ export interface LintFinding {
   /** A file relative to the package, with its line when one is known. */
   file?: string;
   line?: number;
+  /** Every place the finding was seen, when there is more than one. */
+  locations?: Array<{ file: string; line?: number }>;
 }
 
-/** What one plugin of the package declares, as `codemode install` reports it, and where it sent. */
-export type LintedPlugin = PluginReport & {
-  /** Every host its requests went to while it was linted, and every host its credential is declared for. */
+/** What one plugin of the package declares, as read from its source. */
+export interface LintedPlugin {
+  name: string;
+  version?: string;
+  /** Its entry module, relative to the package. */
+  file: string;
+  /** Actions read from the source; `unresolved` more are registered by computed code. */
+  actions: number;
+  read: number;
+  write: number;
+  unspecified: number;
+  unresolved: number;
+  /** Credential target base URLs written in the source. */
   hosts: string[];
-};
+  /** What its code can do beyond calling APIs through codemode. */
+  capabilities: string[];
+}
 
 export interface LintReport {
   /** No finding is an error. */
@@ -52,59 +62,83 @@ export interface LintReport {
 
 export interface LintOptions {
   /**
-   * Names a plugin cannot take. Default: the bundled plugins' names, which
-   * select their connections and so their credentials.
+   * Names a plugin cannot take silently. Default: the bundled plugins'
+   * names, which select their connections and so their credentials.
    */
   reservedNames?: ReadonlySet<string>;
-  /** How long one action may run before the lint moves on. Default 3 s. */
-  actionTimeoutMs?: number;
 }
 
-/** A header that carries a login, whatever its value. */
-const CREDENTIAL_HEADER =
-  /^(authorization|proxy-authorization|cookie|x-api-key|api-key|x-auth-token|x-access-token)$/i;
-/** A connection field that holds a secret by its name. */
-const SECRET_FIELD =
-  /(key|token|secret|password|passwd|passphrase|cookie|session|credential)s?$/i;
-/** A connection field that holds an address by its name. */
-const ADDRESS_FIELD = /(url|uri|host|hostname|domain|endpoint|origin|server)$/i;
-/**
- * Environment variables that only locate the operating system's own
- * programs. A shell plugin reads them to find its shell; they hold no
- * configuration and no secret.
- */
-const OS_LOCATIONS = new Set([
-  "SystemRoot",
-  "windir",
-  "ComSpec",
-  "ProgramFiles",
-  "ProgramFiles(x86)",
-  "ProgramW6432",
-  "PATH",
-  "Path",
-  "PATHEXT",
+/** Where each finding's remedy is written down. */
+const DOCS = "https://github.com/shift-labs-ai/codemode/blob/main/docs/";
+const LINKS = {
+  credentials: `${DOCS}credentials.md`,
+  shell: `${DOCS}plugins.md#run-a-shell-command`,
+  tools: `${DOCS}tools.md`,
+  actions: `${DOCS}plugins.md#define-actions`,
+  connection: `${DOCS}plugins.md#declare-a-connection`,
+  packages: `${DOCS}packages.md#declare-dependencies`,
+} as const;
+/** Fields an OAuth or password login keeps, besides what `local` names. */
+const SIGNER_FIELDS = new Set([
+  "accessToken",
+  "refreshToken",
+  "clientSecret",
+  "password",
 ]);
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 /**
- * Methods a read never sends. POST is not among them: searches, GraphQL
- * queries and logins read with it.
+ * Clients of protocols the credential helpers do not sign (raw sockets, mail,
+ * databases, directories, shells, browsers): a plugin built on one has to hand its
+ * login to it, so reading the login field is not held against it.
  */
-const WRITE_METHODS = new Set(["PUT", "PATCH", "DELETE"]);
+const NON_HTTP_CLIENTS = new Set([
+  // Raw sockets: mail and other protocols spoken by hand.
+  "net",
+  "tls",
+  "nodemailer",
+  "imapflow",
+  "imap",
+  "imap-simple",
+  "node-imap",
+  "mssql",
+  "tedious",
+  "pg",
+  "pg-promise",
+  "postgres",
+  "mysql",
+  "mysql2",
+  "mongodb",
+  "mongoose",
+  "oracledb",
+  "redis",
+  "ioredis",
+  "amqplib",
+  "kafkajs",
+  "ldapjs",
+  "ssh2",
+  "ssh2-sftp-client",
+  "node-ssh",
+  "ftp",
+  "basic-ftp",
+  "puppeteer",
+  "puppeteer-core",
+  "playwright",
+  "playwright-core",
+]);
+
+/** A module's package: `mssql/msnodesqlv8` → `mssql`, `@scope/pkg/x` → `@scope/pkg`. */
+function packageOf(module: string): string {
+  const parts = module.replace(/^node:/, "").split("/");
+  return module.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
 
 /**
  * Check a plugin package against what a plugin must be to run for other
- * people: its files, what it registers when it loads, and what its actions
- * send when they run.
- *
- * Loading and running execute the package's code with this process's
- * permissions. A request through `fetch` or the credential helpers answers
- * `{}` and leaves the machine through neither; `node:http`, sockets and
- * child processes are not stood in for, and reach what they address. The
- * code runs in a temporary working directory, removed afterwards, so a file
- * it writes by a relative path goes there; nothing else on the machine is
- * fenced. The run replaces `globalThis.fetch`, `process.env` and the
- * working directory while it lasts, so a host runs it in a process of its
- * own (`codemode lint --json`), and lints a package it does not trust only
- * where that code may run.
+ * people, by reading it: its package.json, every file it ships, and the
+ * syntax tree of its source. No code of the package is loaded or run, so
+ * any package can be checked anywhere. What the source computes at run
+ * time (actions registered in a loop, targets built from config) is not
+ * read, and the report says so with an `info` finding.
  */
 export async function lintPackage(
   packageDir: string,
@@ -114,10 +148,15 @@ export async function lintPackage(
   const findings: LintFinding[] = [];
   const add = (finding: LintFinding) => findings.push(finding);
   const reserved = options.reservedNames ?? bundledPluginNames();
-
-  // ── files ──────────────────────────────────────────────
   const pkg = readJson(join(dir, "package.json"));
-  checkFiles(dir, pkg, add);
+
+  for (const script of installScripts(pkg))
+    add({
+      rule: "package/install-script",
+      level: "error",
+      file: "package.json",
+      message: `Remove the "${script}" script: codemode never runs install scripts, so the package must work without it`,
+    });
 
   let manifest: ReturnType<typeof readPackageManifest>;
   try {
@@ -131,7 +170,7 @@ export async function lintPackage(
       rule: "package/host-module-dependency",
       level: "error",
       file: "package.json",
-      message: `Move ${module} from dependencies to peerDependencies with "*": codemode supplies it`,
+      message: `Move ${module} from dependencies to peerDependencies with "*": codemode supplies it (${LINKS.packages})`,
     });
   for (const peer of manifest.unsatisfiedPeers)
     add({
@@ -141,67 +180,413 @@ export async function lintPackage(
       message: `${peer.module} ${peer.range} excludes the ${peer.version} that loads it`,
     });
 
-  // ── load and run ───────────────────────────────────────
-  const scratchDir = mkdtempSync(join(tmpdir(), "codemode-lint-"));
-  const callerDir = process.cwd();
-  let standIn: ReturnType<typeof startStandIn> | undefined;
-  const plugins: LintedPlugin[] = [];
-  try {
-    process.chdir(scratchDir);
-    standIn = startStandIn(dir);
-    for (const path of manifest.pluginPaths) {
-      standIn.record.requests.length = 0;
-      standIn.record.envReads.clear();
-      const file = relative(dir, path) || path;
-      let plugin: PluginDef;
-      try {
-        plugin = await loadPluginFromPath(path, {
-          defaultName: null,
-          diskCache: false,
-        });
-      } catch (error) {
-        add({
-          rule: "load/failed",
-          level: "error",
-          file,
-          message: messageOf(error),
-        });
-        continue;
-      }
-      const connection = standInConnection(plugin);
-      const reported = reportPlugin(plugin, connection.config);
-      checkDeclarations(plugin, reported, reserved, add);
-      const notRun = await runActions(plugin, connection.config, standIn, {
-        outputDir: scratchDir,
-        timeoutMs: options.actionTimeoutMs ?? 3_000,
+  const files = packageFiles(dir);
+  for (const file of files) {
+    const kind = executableKind(file);
+    if (kind)
+      add({
+        rule: "package/executable",
+        level: "error",
+        file: file.path,
+        message: `${file.path} is ${kind}: declare the program under codemode.tools, so it is downloaded, pinned by its SHA-256 and installed once (${LINKS.tools})`,
       });
-      if (notRun.length > 0)
-        add({
-          plugin: plugin.name,
-          actions: notRun,
-          rule: "run/not-run",
-          level: "warning",
-          message:
-            "Not run, so what it sends is unchecked: no input could be made for its schema; give each string with a pattern or format a default",
-        });
-      plugins.push({
-        ...reported,
-        hosts: checkRequests(
-          plugin,
-          reported,
-          connection.secrets,
-          standIn.record,
-          add,
-        ),
-      });
-      checkEnvReads(plugin.name, standIn.record, add);
-    }
-  } finally {
-    standIn?.stop();
-    process.chdir(callerDir);
-    rmSync(scratchDir, { recursive: true, force: true });
   }
+
+  const sources = new Map<string, SourceFacts>();
+  for (const file of files) {
+    const text = textOf(file);
+    if (text === undefined) continue;
+    for (const hit of await secretsIn(text))
+      add({
+        rule: "source/secret",
+        level: "error",
+        file: file.path,
+        line: hit.line,
+        message: `Remove ${hit.what} from ${file.path}; a login belongs in a connection field the user fills`,
+      });
+    if (file.source && !file.test && !file.hidden)
+      sources.set(file.path, await readSource(file.path, text));
+  }
+
+  const entries = manifest.pluginPaths.map((path) =>
+    relative(dir, path).split("\\").join("/"),
+  );
+  const owners = attribute(entries, sources);
+  const plugins: LintedPlugin[] = [];
+  for (const entry of entries) {
+    const own = [...sources.values()].filter((facts) =>
+      owners.get(facts.file)?.has(entry),
+    );
+    plugins.push(checkPlugin(entry, own, reserved, add));
+  }
+  // Source no plugin reaches is still the package's.
+  const loose = [...sources.values()].filter(
+    (facts) => !owners.get(facts.file)?.size,
+  );
+  if (loose.length)
+    checkSource(undefined, loose, credentialFieldsOf(loose), add);
+
   return report(findings, plugins, allowances(pkg));
+}
+
+/** One plugin: its declarations, its actions, and the source rules over its files. */
+function checkPlugin(
+  entry: string,
+  facts: SourceFacts[],
+  reserved: ReadonlySet<string>,
+  add: (finding: LintFinding) => void,
+): LintedPlugin {
+  const module = facts.find((f) => f.file === entry);
+  const computed = module?.exportForm === "computed";
+  const objectForm = module?.exportForm === "object";
+  const declared = [
+    ...new Set([
+      ...facts.flatMap((f) => f.names.map((n) => n.name)),
+      ...(objectForm ? [module?.objectName] : []),
+    ]),
+  ];
+  const literal = declared.filter((name): name is string => name !== undefined);
+  const name = literal[0] ?? entry;
+  const at = { plugin: name };
+  const unreadable: string[] = [];
+  if (computed)
+    unreadable.push("the plugin, which its code builds at run time");
+
+  if (literal.length === 0 && declared.length === 0 && !computed)
+    add({
+      ...at,
+      rule: "plugin/name",
+      level: "error",
+      file: entry,
+      message:
+        "Declare the plugin's name with setName: a packaged plugin is never named after its file",
+    });
+  else if (literal.length === 0) unreadable.push("its name");
+  for (const value of literal)
+    if (!IDENTIFIER.test(value))
+      add({
+        ...at,
+        rule: "plugin/name",
+        level: "error",
+        file: entry,
+        message: `"${value}" cannot be a plugin name: use a JavaScript identifier, camelCase`,
+      });
+  if (literal.some((value) => reserved.has(value)))
+    add({
+      ...at,
+      rule: "name/reserved",
+      level: "warning",
+      message: `"${name}" is a bundled plugin's name: this plugin replaces it and receives the accounts connected for it`,
+    });
+
+  const actions = facts.flatMap((f) =>
+    f.actions.map((action) => ({ ...action, file: f.file })),
+  );
+  const unresolved = facts.reduce((sum, f) => sum + f.unresolvedActions, 0);
+  const delegated = actions.length === 0 && facts.some((f) => f.delegates);
+  if (
+    actions.length === 0 &&
+    unresolved === 0 &&
+    !objectForm &&
+    !computed &&
+    !delegated
+  )
+    add({
+      ...at,
+      rule: "plugin/no-actions",
+      level: "error",
+      message: "Register at least one action",
+    });
+  if (unresolved)
+    unreadable.push(
+      `${unresolved} action${unresolved === 1 ? "" : "s"} registered by computed code`,
+    );
+  if (objectForm) unreadable.push("the actions of its object export");
+  if (delegated)
+    unreadable.push("actions registered by a helper it hands its API to");
+
+  for (const action of actions) {
+    const here = {
+      ...at,
+      actions: [action.name],
+      file: action.file,
+      line: action.line,
+    };
+    if (action.access === undefined)
+      add({
+        ...here,
+        rule: "action/access",
+        level: "error",
+        message: `Declare access: "read" or "write" (${LINKS.actions})`,
+      });
+    else if (action.access !== "computed") {
+      const label = {
+        name: action.name,
+        access: action.access as "read" | "write",
+      };
+      if (accessProblem(label)?.kind === "undeclared")
+        add({
+          ...here,
+          rule: "action/access",
+          level: "error",
+          message: `Declare access as "read" or "write", not "${action.access}"`,
+        });
+      const verb = writeVerbOf(label);
+      if (verb)
+        add({
+          ...here,
+          rule: "action/access-verb",
+          level: "warning",
+          message: `"${verb}" usually changes something: label the action "write", or rename it if it only reads`,
+        });
+    }
+    if (action.description === "missing")
+      add({
+        ...here,
+        rule: "action/description",
+        level: "error",
+        message: "Describe what the action does, in one sentence",
+      });
+    if (action.input === "open")
+      add({
+        ...here,
+        rule: "action/input-open",
+        level: "error",
+        message:
+          "Set additionalProperties: false on the input, so a misspelled field fails instead of being ignored",
+      });
+    if (action.input === "fieldMap")
+      add({
+        ...here,
+        rule: "action/input-schema",
+        level: "warning",
+        message: `Describe the input with a JSON Schema (TypeBox or written out): runline validates it before the action runs, and never validates a field map (${LINKS.actions})`,
+      });
+  }
+
+  if (facts.some((f) => f.computedTargets))
+    unreadable.push("credential targets built from config");
+  const parseErrors = facts.filter((f) => f.parseError);
+  for (const f of parseErrors) unreadable.push(`${f.file} (${f.parseError})`);
+  if (unreadable.length)
+    add({
+      ...at,
+      rule: "lint/unresolved",
+      level: "info",
+      message: `Not checked, because the source computes it: ${unreadable.join("; ")}`,
+    });
+
+  checkSource(name, facts, credentialFieldsOf(facts), add);
+
+  const read = actions.filter((a) => a.access === "read").length;
+  const write = actions.filter((a) => a.access === "write").length;
+  return {
+    name,
+    version: facts.find((f) => f.version)?.version,
+    file: entry,
+    actions: actions.length,
+    read,
+    write,
+    unspecified: actions.length - read - write,
+    unresolved,
+    hosts: [
+      ...new Set(
+        facts.flatMap((f) => f.credentialTargets.map((t) => hostOf(t.url))),
+      ),
+    ].sort(),
+    capabilities: [
+      ...new Set(
+        facts.flatMap((f) => [
+          ...f.capabilities,
+          ...(f.subprocess.length ? ["subprocess"] : []),
+        ]),
+      ),
+    ].sort(),
+  };
+}
+
+/**
+ * The connection fields that hold the plugin's login: those its declared
+ * credential names, or, with none declared, every field whose name is a
+ * login's.
+ */
+function credentialFieldsOf(facts: SourceFacts[]): {
+  declared: boolean;
+  fields: Set<string>;
+} {
+  if (facts.some((f) => f.setsCredential))
+    return {
+      declared: true,
+      fields: new Set([
+        ...facts.flatMap((f) => f.credentialFields),
+        ...SIGNER_FIELDS,
+      ]),
+    };
+  const names = facts.flatMap((f) => [
+    ...f.connectionFields,
+    ...f.configReads.map((r) => r.field),
+  ]);
+  return { declared: false, fields: new Set(names.filter(isLoginName)) };
+}
+
+/** The rules over what the source does with logins, programs and TLS. */
+function checkSource(
+  plugin: string | undefined,
+  facts: SourceFacts[],
+  login: { declared: boolean; fields: Set<string> },
+  add: (finding: LintFinding) => void,
+): void {
+  const at = plugin ? { plugin } : {};
+  const where = (file: string, line: number) => ({ file, line });
+
+  const headers = facts.flatMap((f) =>
+    f.authHeaders.map((line) => where(f.file, line)),
+  );
+  const nonHttp = facts.some((f) =>
+    f.modules.some((m) => NON_HTTP_CLIENTS.has(packageOf(m))),
+  );
+  const reads = facts.flatMap((f) =>
+    f.configReads
+      .filter((r) => !nonHttp && login.fields.has(r.field))
+      .map((r) => ({ ...where(f.file, r.line), field: r.field })),
+  );
+  if (headers.length || reads.length) {
+    const evidence = [
+      headers.length
+        ? `builds the Authorization header (${count(headers.length, "place")})`
+        : "",
+      reads.length
+        ? `reads ${[...new Set(reads.map((r) => r.field))].join(", ")} from the connection (${count(reads.length, "place")})`
+        : "",
+    ].filter(Boolean);
+    const locations = [
+      ...headers,
+      ...reads.map(({ file, line }) => ({ file, line })),
+    ];
+    add({
+      ...at,
+      rule: "credential/by-hand",
+      level: "error",
+      ...locations[0],
+      locations,
+      message: `Handles its login by hand: ${evidence.join(", and ")}. ${login.declared ? "Send" : "Declare the credential and send"} every request through the credential helpers, which place the secret (${LINKS.credentials})`,
+    });
+  }
+
+  for (const f of facts)
+    for (const target of f.credentialTargets)
+      if (!/^(https|wss):\/\//.test(target.url))
+        add({
+          ...at,
+          rule: "credential/insecure-target",
+          level: "error",
+          file: f.file,
+          line: target.line,
+          message: `The credential is declared for ${target.url}; send it over https or wss only`,
+        });
+
+  const env = facts.flatMap((f) =>
+    f.envLogins.map((e) => ({ ...where(f.file, e.line), name: e.name })),
+  );
+  if (env.length)
+    add({
+      ...at,
+      rule: "source/env-login",
+      level: "warning",
+      ...env[0],
+      locations: env.map(({ file, line }) => ({ file, line })),
+      message: `Reads ${[...new Set(env.map((e) => `process.env.${e.name}`))].join(", ")}: take each login from a connection field, which an account fills for each person (\`env\` on the field still reads the variable) (${LINKS.connection})`,
+    });
+
+  const spawns = facts.flatMap((f) =>
+    f.subprocess.map((s) => ({ ...where(f.file, s.line), module: s.module })),
+  );
+  if (spawns.length)
+    add({
+      ...at,
+      rule: "source/subprocess",
+      level: "error",
+      ...spawns[0],
+      locations: spawns.map(({ file, line }) => ({ file, line })),
+      message: `Starts programs through ${[...new Set(spawns.map((s) => s.module))].join(", ")}: use runShell or shellRunAction from @shiftlabs/codemode/utils/cli, which bound, abort and clean up the process (${LINKS.shell})`,
+    });
+
+  for (const f of facts)
+    for (const line of f.tlsDisabled)
+      add({
+        ...at,
+        rule: "source/tls-disabled",
+        level: "error",
+        file: f.file,
+        line,
+        message:
+          "Keep TLS certificate verification on: turned off, every request this plugin sends can be read and changed in transit",
+      });
+
+  for (const f of facts)
+    for (const literal of f.secretLiterals)
+      add({
+        ...at,
+        rule: "source/secret",
+        level: "error",
+        file: f.file,
+        line: literal.line,
+        message: `Remove the secret assigned to ${literal.name}; a login belongs in a connection field the user fills`,
+      });
+}
+
+/**
+ * Which plugin each source file belongs to. A package of one plugin owns
+ * all its source; a package of several follows each entry's relative
+ * imports.
+ */
+function attribute(
+  entries: string[],
+  sources: Map<string, SourceFacts>,
+): Map<string, Set<string>> {
+  const owners = new Map<string, Set<string>>();
+  const own = (file: string, entry: string) => {
+    const set = owners.get(file) ?? new Set();
+    set.add(entry);
+    owners.set(file, set);
+  };
+  if (entries.length === 1) {
+    for (const file of sources.keys()) own(file, entries[0]);
+    return owners;
+  }
+  for (const entry of entries) {
+    const queue = [entry];
+    const seen = new Set<string>();
+    while (queue.length) {
+      const file = queue.pop() as string;
+      if (seen.has(file) || !sources.has(file)) continue;
+      seen.add(file);
+      own(file, entry);
+      for (const specifier of sources.get(file)?.imports ?? []) {
+        const target = resolveImport(file, specifier, sources);
+        if (target) queue.push(target);
+      }
+    }
+  }
+  return owners;
+}
+
+/** A relative import as the file it names, the way TypeScript and Node find it. */
+function resolveImport(
+  from: string,
+  specifier: string,
+  sources: Map<string, SourceFacts>,
+): string | undefined {
+  const base = posix.normalize(posix.join(posix.dirname(from), specifier));
+  const stem = base.replace(/\.(c|m)?js$/, "");
+  const candidates = [
+    base,
+    ...[".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".jsx"].map(
+      (ext) => stem + ext,
+    ),
+    ...["ts", "js", "mjs", "cjs"].map((ext) => `${base}/index.${ext}`),
+  ];
+  return candidates.find((candidate) => sources.has(candidate));
 }
 
 /**
@@ -228,7 +613,8 @@ function report(
         ...new Set([...(existing.actions ?? []), ...finding.actions]),
       ];
     else if (!existing) {
-      const reason = allowed.get(finding.rule);
+      const reason =
+        finding.level === "error" ? allowed.get(finding.rule) : undefined;
       merged.set(
         key,
         reason === undefined
@@ -238,11 +624,7 @@ function report(
     }
   }
   const all = [...merged.values()];
-  return {
-    ok: !all.some((f) => f.level === "error"),
-    findings: all,
-    plugins,
-  };
+  return { ok: !all.some((f) => f.level === "error"), findings: all, plugins };
 }
 
 /**
@@ -260,322 +642,8 @@ function allowances(pkg: PackageJson | undefined): Map<string, string> {
   return allowed;
 }
 
-/** What a plugin says about itself once loaded. */
-function checkDeclarations(
-  plugin: PluginDef,
-  reported: PluginReport,
-  reserved: ReadonlySet<string>,
-  add: (finding: LintFinding) => void,
-): void {
-  const at = { plugin: plugin.name };
-  if (reserved.has(plugin.name))
-    add({
-      ...at,
-      rule: "name/reserved",
-      level: "error",
-      message: `Rename the plugin: "${plugin.name}" is a bundled plugin's name`,
-    });
-  if (plugin.actions.length === 0)
-    add({
-      ...at,
-      rule: "plugin/no-actions",
-      level: "error",
-      message: "Register at least one action",
-    });
-
-  for (const action of plugin.actions) {
-    const here = { ...at, actions: [action.name] };
-    const access = accessProblem(action);
-    if (access?.kind === "undeclared")
-      add({
-        ...here,
-        rule: "action/access",
-        level: "error",
-        message: 'Declare access: "read" or "write"',
-      });
-    else if (access?.kind === "mutating-read")
-      add({
-        ...here,
-        rule: "action/access-verb",
-        level: "error",
-        message: `"${access.verb}" changes something, so access must be "write"`,
-      });
-    if (!action.description?.trim())
-      add({
-        ...here,
-        rule: "action/description",
-        level: "error",
-        message: "Describe what the action does, in one sentence",
-      });
-    if (isTypedInputSchema(action.inputSchema)) {
-      const schema = action.inputSchema as {
-        type?: unknown;
-        additionalProperties?: unknown;
-      };
-      if (schema.type === "object" && schema.additionalProperties !== false)
-        add({
-          ...here,
-          rule: "action/input-open",
-          level: "error",
-          message:
-            "Set additionalProperties: false on the input, so a misspelled field fails instead of being ignored",
-        });
-    } else if (action.inputSchema)
-      add({
-        ...here,
-        rule: "action/input-legacy",
-        level: "warning",
-        message: "Write the input as a TypeBox object",
-      });
-  }
-
-  for (const url of reported.credential?.targets ?? [])
-    if (!/^(https|wss):\/\//.test(url))
-      add({
-        ...at,
-        rule: "credential/insecure-target",
-        level: "error",
-        message: `The credential is declared for ${url}; send it over https or wss only`,
-      });
-  if (reported.credentialNote)
-    add({
-      ...at,
-      rule: "credential/unresolved",
-      level: "warning",
-      message:
-        "The credential chooses its targets from connection config the stand-in values do not satisfy, so they are not checked for https or wss",
-    });
-  const secrets = Object.keys(
-    connectionFields(plugin.connectionConfigSchema),
-  ).filter((f) => SECRET_FIELD.test(f));
-  if (secrets.length > 0 && !plugin.credential && !plugin.oauth)
-    add({
-      ...at,
-      rule: "credential/undeclared",
-      level: "warning",
-      message: `${secrets.join(", ")} look like secrets, but the plugin declares no credential; declare one and send through credentialJson`,
-    });
-}
-
-/**
- * A connection config the actions can run with: an address for each
- * address field, a value no real secret has for each secret field, and a
- * plain value for the rest. A credential that resolves says which fields
- * are its secret; otherwise a field is a secret by its name.
- */
-function standInConnection(plugin: PluginDef): {
-  config: Record<string, unknown>;
-  secrets: Map<string, string>;
-} {
-  const fields = connectionFields(plugin.connectionConfigSchema);
-  const build = (isSecret: (name: string) => boolean) => {
-    const config: Record<string, unknown> = {};
-    const secrets = new Map<string, string>();
-    for (const [name, field] of Object.entries(fields)) {
-      if (ADDRESS_FIELD.test(name)) config[name] = `https://${STAND_IN_HOST}`;
-      else if (isSecret(name)) {
-        const sentinel = `codemode-lint-secret-${name}`;
-        config[name] = sentinel;
-        secrets.set(sentinel, name);
-      } else config[name] = standInValue(field);
-    }
-    return { config, secrets };
-  };
-  const byName = build((name) => SECRET_FIELD.test(name));
-  const declared = declaredSecretFields(plugin, byName.config);
-  return declared ? build((name) => declared.has(name)) : byName;
-}
-
-async function runActions(
-  plugin: PluginDef,
-  config: Record<string, unknown>,
-  standIn: ReturnType<typeof startStandIn>,
-  { outputDir, timeoutMs }: { outputDir: string; timeoutMs: number },
-): Promise<string[]> {
-  const notRun: string[] = [];
-  for (const action of plugin.actions) {
-    const input = inputFor(action.inputSchema);
-    if (input === undefined) {
-      notRun.push(action.name);
-      continue;
-    }
-    const controller = new AbortController();
-    const ctx: ActionContext = {
-      connection: {
-        name: plugin.name,
-        plugin: plugin.name,
-        config: { ...config },
-      },
-      credentials: standIn.broker(action.name),
-      signal: controller.signal,
-      outputDir,
-      log: { info() {}, warn() {}, error() {} },
-      async updateConnection() {},
-    };
-    standIn.running(action.name);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      // An action answering the stand-in `{}` may fail on its shape; only what it sent is judged.
-      await Promise.race([
-        Promise.resolve().then(() => action.execute(input, ctx)),
-        new Promise((resolve) => {
-          timer = setTimeout(resolve, timeoutMs);
-        }),
-      ]).catch(() => undefined);
-    } finally {
-      clearTimeout(timer);
-      controller.abort();
-      standIn.running(undefined);
-    }
-  }
-  return notRun;
-}
-
-/**
- * What a plugin's requests did with its secrets and its labels. Answers
- * every host they went to, with the hosts its credential is declared for.
- */
-function checkRequests(
-  plugin: PluginDef,
-  reported: PluginReport,
-  secrets: Map<string, string>,
-  record: StandInRecord,
-  add: (finding: LintFinding) => void,
-): string[] {
-  const hosts = new Set((reported.credential?.targets ?? []).map(hostOf));
-  const readsSending = new Set<string>();
-  for (const request of record.requests) {
-    const at = {
-      plugin: plugin.name,
-      ...(request.action ? { actions: [request.action] } : {}),
-    };
-    if (request.via === "fetch") hosts.add(hostOf(request.to));
-    const text = [
-      request.to,
-      request.path ?? "",
-      ...Object.values(request.headers),
-      request.body,
-    ].join("\n");
-    for (const [sentinel, field] of secrets)
-      if (text.includes(sentinel))
-        add({
-          ...at,
-          rule: "run/secret-outside-credential",
-          level: "error",
-          message: `Sends the connection's ${field} by hand; declare it in the credential and send through credentialJson, which places it`,
-        });
-    if (request.via === "fetch")
-      for (const header of Object.keys(request.headers))
-        if (CREDENTIAL_HEADER.test(header))
-          add({
-            ...at,
-            rule: "run/secret-outside-credential",
-            level: "error",
-            message: `Sends the ${header.toLowerCase()} header around the credential layer; declare the credential and send through credentialJson`,
-          });
-    const action = plugin.actions.find((a) => a.name === request.action);
-    if (
-      action?.access === "read" &&
-      WRITE_METHODS.has(request.method.toUpperCase())
-    )
-      readsSending.add(action.name);
-  }
-  if (readsSending.size > 0)
-    add({
-      plugin: plugin.name,
-      rule: "run/read-sends-write",
-      level: "warning",
-      message: `${[...readsSending].join(", ")} ${readsSending.size === 1 ? "is" : "are"} labelled read but send PUT, PATCH or DELETE; label each write`,
-    });
-  return [...hosts]
-    .map((host) =>
-      host === STAND_IN_HOST ? "(a host from the connection)" : host,
-    )
-    .filter(Boolean)
-    .sort();
-}
-
-/** The environment variables a plugin's own code read while it loaded and ran. */
-function checkEnvReads(
-  plugin: string,
-  record: StandInRecord,
-  add: (finding: LintFinding) => void,
-): void {
-  for (const [action, read] of record.envReads) {
-    const keys = [...read].filter((key) => !OS_LOCATIONS.has(key));
-    if (keys.length === 0) continue;
-    add({
-      plugin,
-      rule: "run/env-read",
-      level: "error",
-      ...(action ? { actions: [action] } : {}),
-      message: keys.includes("*")
-        ? "Stop reading the whole environment; take configuration from connection fields"
-        : `Stop reading ${keys.map((k) => `process.env.${k}`).join(", ")}; take each from a connection field (\`env: "NAME"\` on the field supplies it)`,
-    });
-  }
-}
-
-/** A valid input for a schema, or undefined when none can be made. */
-function inputFor(
-  schema: PluginDef["actions"][number]["inputSchema"],
-): unknown {
-  if (!schema) return {};
-  if (isTypedInputSchema(schema)) {
-    try {
-      return Create(schema);
-    } catch {
-      return undefined;
-    }
-  }
-  const input: Record<string, unknown> = {};
-  for (const [name, field] of Object.entries(legacyFields(schema)))
-    if (field.required) input[name] = standInValue(field);
-  return input;
-}
-
-/** A value of a field's type, or its default, for a field the lint fills. */
-function standInValue(field: { type?: string; default?: unknown }): unknown {
-  if (field.default !== undefined) return field.default;
-  switch (field.type) {
-    case "number":
-      return 1;
-    case "boolean":
-      return false;
-    case "array":
-      return [];
-    case "object":
-      return {};
-    default:
-      return "codemode-lint";
-  }
-}
-
-/** The fields a resolved credential names as its secret, or undefined when none resolves. */
-function declaredSecretFields(
-  plugin: PluginDef,
-  config: Record<string, unknown>,
-): Set<string> | undefined {
-  const selection = selectionOf(plugin, config);
-  if (!selection) return undefined;
-  const fields = new Set<string>();
-  const collect = (value: unknown) => {
-    if (!value || typeof value !== "object") return;
-    const field = (value as { field?: unknown }).field;
-    if (typeof field === "string") fields.add(field);
-    for (const nested of Object.values(value)) collect(nested);
-  };
-  collect(selection.localSecret);
-  return fields;
-}
-
-function selectionOf(plugin: PluginDef, config: Record<string, unknown>) {
-  try {
-    return plugin.credential?.(config);
-  } catch {
-    // A declaration that needs other config to choose its method.
-    return undefined;
-  }
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 function hostOf(url: string): string {

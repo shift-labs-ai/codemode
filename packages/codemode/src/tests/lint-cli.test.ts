@@ -83,7 +83,7 @@ describe("codemode lint", () => {
   it("exits 1 on an error, and --json prints the report with the finding", async () => {
     const { code, stdout } = await codemode([
       "lint",
-      write("return process.env.SHOP_TOKEN;"),
+      write("return ctx.connection.config.token;"),
       "--json",
     ]);
     assert.equal(code, 1);
@@ -94,29 +94,30 @@ describe("codemode lint", () => {
         f.rule,
         f.plugin,
       ]),
-      [["run/env-read", "shop"]],
+      [["credential/by-hand", "shop"]],
     );
   });
 
-  it("exits 0 on warnings alone, and prints each with the actions it names", async () => {
+  it("exits 0 on warnings alone, and prints each with where it was found", async () => {
     const { code, stdout } = await codemode([
       "lint",
-      write(
-        "return [];",
-        't.Object({ sku: t.String({ pattern: "^sku_" }) }, { additionalProperties: false })',
-      ),
+      write("return process.env.SHOP_TOKEN;"),
     ]);
     assert.equal(code, 0, stdout);
-    assert.match(stdout, /▲ run\/not-run shop Not run, .* \(item\.list\)/);
+    assert.match(
+      stdout,
+      /▲ source\/env-login index\.ts:\d+ Reads process\.env\.SHOP_TOKEN/,
+    );
     assert.match(stdout, /✓ no errors, 1 warning$/m);
   });
 
-  it("returns when an action leaves work holding the process open", async () => {
-    // The action is cut at the 3 s action timeout; the interval it left
-    // would keep the process alive until killed if the command did not exit.
+  it("reads a plugin whose code would never return, without running it", async () => {
     const { code, stdout } = await codemode([
       "lint",
-      write("setInterval(() => {}, 1_000); await new Promise(() => {});"),
+      write("return [];").replace(
+        "export default",
+        "await new Promise(() => {}); setInterval(() => {}, 1_000);\nexport default",
+      ),
     ]);
     assert.equal(code, 0, stdout);
   });

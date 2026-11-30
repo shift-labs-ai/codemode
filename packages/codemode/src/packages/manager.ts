@@ -152,11 +152,7 @@ export interface PluginReport {
     /** Base URLs the selected method signs for. */
     targets: string[];
   };
-  /**
-   * Set, in place of `credential`, when the declaration cannot choose its
-   * method with the config it was reported with: it needs connection
-   * config that config lacks.
-   */
+  /** Set when the credential's type depends on connection config. */
   credentialNote?: string;
   /** The programs the plugin declares, and where each is downloaded from. */
   binaries?: Array<{ name: string } & BinarySummary>;
@@ -1598,15 +1594,7 @@ function reservedProblem(plugin: string, source: string): PackageProblem {
   };
 }
 
-/**
- * What a plugin declares: its actions by access, and the hosts its
- * credential signs for when chosen with `config`. `inspect` reads it with
- * no config, `codemode lint` with its stand-in connection.
- */
-export function reportPlugin(
-  plugin: PluginDef,
-  config: Record<string, unknown> = {},
-): PluginReport {
+function reportPlugin(plugin: PluginDef): PluginReport {
   const access = plugin.actions.map((a) => a.access);
   const report: PluginReport = {
     name: plugin.name,
@@ -1623,8 +1611,8 @@ export function reportPlugin(
     }));
   if (plugin.credential) {
     try {
-      // A declaration that needs connection config to choose its targets throws without it.
-      const selection = plugin.credential(config);
+      // Declarations that need connection config to choose targets throw on {}.
+      const selection = plugin.credential({});
       const targets = selection.type.methods[selection.method]?.targets ?? {};
       report.credential = {
         type: selection.type.id,

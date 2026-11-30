@@ -163,7 +163,7 @@ See [Plugins](plugins.md) for how plugins load.
 - `plugin remove <source>`<br>
   Removes a package from the project, or from `~/.codemode` when the project does not have it.
 - `lint [dir]`<br>
-  Checks a plugin folder or package: its files, what it registers, and what its actions send through `fetch` and the credential helpers, which answer from a stand-in. It runs the package's code. The default is the working directory. Exits with 1 when any finding is an error; `--json` prints the report. See [Check a plugin](plugins.md#check-a-plugin).
+  Checks a plugin folder or package by reading it, never running it: its `package.json`, every file it ships, and the syntax tree of its source. The default is the working directory. Exits with 1 when any finding is an error; `--json` prints the report. See [Check a plugin](plugins.md#check-a-plugin).
 
 ## Projects
 

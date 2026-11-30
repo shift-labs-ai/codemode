@@ -303,48 +303,47 @@ Check a plugin before other people use it:
 codemode lint ./orders
 ```
 
-`codemode lint` checks a plugin folder or package in three passes, and exits with 1 when any finding is an error:
+`codemode lint` reads a plugin folder or package and never runs it: it reads `package.json`, every file the package ships, and the syntax tree of its source. Any package can be checked on any machine. It exits with 1 when any finding is an error.
 
-1. It reads the files: no install script, no secret written in the code, no `Authorization` header built from a variable, and `@shiftlabs/codemode` and `typebox` as peers.
-2. It loads the plugin and reads what it registered: every action has `access`, a verb that changes something is `write`, every action has a description, and every input is closed.
-3. It runs every action once, with a stand-in value in each connection field. A request through `fetch` or the credential helpers goes to a stand-in that answers `{}`. It reports a secret sent around the credential layer and an environment variable the plugin's own code reads, and names every action it could not run.
-
-A plugin passes when each person's secret comes from their connection and reaches the API through the credential helpers, as [Authenticate requests](#authenticate-requests) describes. That is what lets every person use their own account.
+A plugin passes when each person's login comes from their connection and reaches the API through the credential helpers, as [Authenticate requests](#authenticate-requests) describes. That is what lets every person use their own account.
 
 | Rule | Level | Fails when |
 |---|---|---|
-| `load/failed` | error | The plugin does not load: a missing entry point, a name that cannot be a variable |
-| `name/reserved` | error | The plugin takes a bundled plugin's name |
+| `load/failed` | error | No plugin entry point is found, or `package.json` cannot be read |
+| `plugin/name` | error | The plugin declares no name, or a name that is not a JavaScript identifier |
 | `plugin/no-actions` | error | It registers no action |
-| `action/access`, `action/access-verb` | error | An action declares no `access`, or a verb that changes something is labelled `read` |
+| `action/access` | error | An action declares no `access` |
 | `action/description` | error | An action has no description |
-| `action/input-open` | error | An input object does not set `additionalProperties: false` |
+| `action/input-open` | error | A JSON Schema input object does not set `additionalProperties: false` |
+| `credential/by-hand` | error | The code builds an `Authorization` header, or reads a login field of `ctx.connection.config`, instead of sending through the [credential helpers](credentials.md). Every place is listed |
 | `credential/insecure-target` | error | The credential is declared for a host that is not `https` or `wss` |
+| `source/secret` | error | A key, token, private key or session is written in a file of the package, data files included |
+| `source/subprocess` | error | The code starts programs through `child_process` instead of [`runShell` or `shellRunAction`](#run-a-shell-command) |
+| `source/tls-disabled` | error | The code turns TLS certificate verification off |
+| `package/executable` | error | The package ships a program or native module instead of declaring it under [`codemode.tools`](tools.md) |
 | `package/install-script`, `package/host-module-dependency` | error | `package.json` has an install script, or lists codemode or typebox as a dependency |
-| `source/secret-literal` | error | A key, token or private key is written in the code |
-| `source/auth-header` | error | The code builds an `Authorization` header from a variable |
-| `run/secret-outside-credential` | error | An action sends a connection's secret, or a login header such as `Authorization`, `Cookie` or `X-API-Key`, outside the credential helpers |
-| `run/env-read` | error | The plugin's own code reads `process.env`. Variables that only locate the operating system's programs, such as `PATH` and `SystemRoot`, are allowed |
-| `action/input-legacy` | warning | An input uses the legacy field map instead of TypeBox |
-| `credential/undeclared` | warning | A connection field looks like a secret, and the plugin declares no credential |
-| `credential/unresolved` | warning | The credential chooses its targets from connection config the stand-in values do not satisfy, so the targets are not checked |
-| `run/not-run` | warning | No input could be made for an action's schema, such as a string with a `pattern` or `format` and no default, so what it sends is not checked |
-| `run/read-sends-write` | warning | A `read` action sends PUT, PATCH or DELETE |
+| `name/reserved` | warning | The plugin takes a bundled plugin's name, so it replaces that plugin and receives the accounts connected for it |
+| `action/input-schema` | warning | An input is written as a field map: describe it with a JSON Schema, which runline validates before the action runs |
+| `action/access-verb` | warning | A `read` action's name starts with a verb that changes something, such as `trash` or `create` |
+| `source/env-login` | warning | The code reads a login from `process.env`, such as `ORDERS_API_TOKEN`, instead of a connection field |
 | `package/peer-range` | warning | The package's peer range excludes the codemode that loads it |
+| `lint/unresolved` | info | The source computes something the lint does not read: actions registered in a loop, credential targets built from config, a plugin built at run time. Never a failure |
 
-Each finding names its rule, the plugin, the actions or the file and line, and what to change. `--json` prints the report, which also lists, for each plugin, what `codemode install` shows (its actions by access and its credential's targets) and every host it sends to.
+Secrets are found by the forms their issuers publish, through [tolkien](https://github.com/shift-labs-ai/tolkien)'s catalog, and by a login's name given a random literal. A plugin built on a client the credential helpers cannot sign, such as a mail, SQL or SSH client or a raw socket, may read its login fields. Code under `tests/`, in `*.test.*` files and under folders whose names start with `.` is not checked as the plugin's code, though every file is read for secrets.
+
+Each finding names its rule, the plugin, the file and line, and what to change. `--json` prints the report, which also lists, for each plugin, its actions by access, the hosts its credential is declared for, and what its code can do beyond calling APIs: start programs, open raw sockets, `eval`.
 
 A package that must break a rule says why in its `package.json`. The finding is then a warning that carries the reason:
 
 ```json
 {
   "codemode": {
-    "lint": { "allow": { "run/env-read": "a shell passes its environment on" } }
+    "lint": { "allow": { "credential/by-hand": "the bank's login needs a one-time code" } }
   }
 }
 ```
 
-Linting runs the plugin's code with your permissions. Only `fetch` and the credential helpers are stand-ins: `node:http`, sockets and child processes reach what they address, and nothing else on the machine is fenced. Lint a package you do not trust only where its code may run. `lintPackage(dir)` is the same check as a library call. It replaces `globalThis.fetch`, `process.env` and the working directory while it runs, so a host calls it in a process of its own.
+`lintPackage(dir)` is the same check as a library call.
 
 ## Share a plugin
 
