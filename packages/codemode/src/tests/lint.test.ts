@@ -621,6 +621,46 @@ describe("lintPackage", () => {
       );
     });
 
+    it("an inline allowance covers a finding only where every place has one, needs a reason, and is reported when it allows nothing", async () => {
+      const header = (lines: string[]) =>
+        lint({ "index.ts": actionDoing(lines.join("\n")) });
+      const allowed = await header([
+        "// codemode-lint-allow credential/by-hand: Wolt's step-up login needs the one-time token",
+        "const h = {}; h.Authorization = 'Bearer ' + input.t;",
+      ]);
+      assert.deepEqual(
+        allowed.findings.map((f) => [f.rule, f.level, f.allowed]),
+        [
+          [
+            "credential/by-hand",
+            "warning",
+            "Wolt's step-up login needs the one-time token",
+          ],
+        ],
+      );
+      assert.equal(allowed.ok, true);
+      // A second place without its own comment keeps the finding an error.
+      const partly = await header([
+        "// codemode-lint-allow credential/by-hand: step-up login",
+        "const h = {}; h.Authorization = 'Bearer ' + input.t;",
+        "const g = {}; g.Authorization = 'Bearer ' + input.u;",
+      ]);
+      assert.equal(partly.ok, false);
+      // No reason, no allowance.
+      const blank = await header([
+        "// codemode-lint-allow credential/by-hand:",
+        "const h = {}; h.Authorization = 'Bearer ' + input.t;",
+      ]);
+      assert.equal(blank.ok, false);
+      // A comment with nothing to allow is a warning to remove it.
+      const stale = await header([
+        "// codemode-lint-allow credential/by-hand: once needed",
+        "return [];",
+      ]);
+      assert.deepEqual(rules(stale), ["lint/unused-allow"]);
+      assert.equal(stale.ok, true);
+    });
+
     it("a rule the package allows, with a reason, is a warning that says why; a blank reason allows nothing", async () => {
       const allow = (reason: string) =>
         lintPackage(

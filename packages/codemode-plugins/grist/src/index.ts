@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { gristCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -57,15 +58,14 @@ export default function grist(rl: CodemodePluginAPI) {
   rl.registerAction("record.create", {
     access: "write",
     description: "Create records in a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Document ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      records: {
-        type: "array",
-        required: true,
-        description: "Array of {fields: {col: value}} objects",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Document ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        records: t.Array(t.Unknown(), { description: "Array of {fields: {col: value}} objects" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, records } = input as Record<string, unknown>;
       return apiRequest(
@@ -80,21 +80,16 @@ export default function grist(rl: CodemodePluginAPI) {
   rl.registerAction("record.list", {
     access: "read",
     description: "List records from a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Document ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-      sort: {
-        type: "string",
-        required: false,
-        description: "Sort columns (e.g. 'Name,-Age')",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Document ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        sort: t.Optional(t.String({ description: "Sort columns (e.g. 'Name,-Age')" })),
+        filter: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Filter as {column: [values]}" })),
       },
-      filter: {
-        type: "object",
-        required: false,
-        description: "Filter as {column: [values]}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, limit, sort, filter } = (input ?? {}) as Record<
         string,
@@ -118,15 +113,14 @@ export default function grist(rl: CodemodePluginAPI) {
   rl.registerAction("record.update", {
     access: "write",
     description: "Update records in a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Document ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      records: {
-        type: "array",
-        required: true,
-        description: "Array of {id, fields: {col: value}} objects",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Document ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        records: t.Array(t.Unknown(), { description: "Array of {id, fields: {col: value}} objects" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, records } = input as Record<string, unknown>;
       return apiRequest(
@@ -141,15 +135,14 @@ export default function grist(rl: CodemodePluginAPI) {
   rl.registerAction("record.delete", {
     access: "write",
     description: "Delete records from a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Document ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowIds: {
-        type: "array",
-        required: true,
-        description: "Array of row IDs to delete",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Document ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        rowIds: t.Array(t.Unknown(), { description: "Array of row IDs to delete" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, rowIds } = input as Record<string, unknown>;
       return apiRequest(

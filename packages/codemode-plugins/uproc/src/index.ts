@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { uprocCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function uproc(rl: CodemodePluginAPI) {
   rl.setName("uproc");
@@ -23,23 +24,14 @@ export default function uproc(rl: CodemodePluginAPI) {
   rl.registerAction("process.run", {
     access: "write",
     description: "Run a uProc data processor tool",
-    inputSchema: {
-      processor: {
-        type: "string",
-        required: true,
-        description: "Processor key (e.g. get-email-from-name-and-domain)",
+    inputSchema: t.Object(
+      {
+        processor: t.String({ description: "Processor key (e.g. get-email-from-name-and-domain)" }),
+        params: t.Record(t.String(), t.Unknown(), { description: "Processor parameters as key-value pairs" }),
+        dataWebhook: t.Optional(t.String({ description: "URL for async callback" })),
       },
-      params: {
-        type: "object",
-        required: true,
-        description: "Processor parameters as key-value pairs",
-      },
-      dataWebhook: {
-        type: "string",
-        required: false,
-        description: "URL for async callback",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

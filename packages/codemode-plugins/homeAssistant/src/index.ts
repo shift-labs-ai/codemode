@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { homeAssistantCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** One Home Assistant call: every endpoint is a path beneath /api/. */
 function ha(
@@ -86,23 +87,14 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("service.call", {
     access: "write",
     description: "Call a service",
-    inputSchema: {
-      domain: {
-        type: "string",
-        required: true,
-        description: "Service domain (e.g. light, switch)",
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Service domain (e.g. light, switch)" }),
+        service: t.String({ description: "Service name (e.g. turn_on)" }),
+        serviceData: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Service data (e.g. {entity_id: 'light.kitchen'})" })),
       },
-      service: {
-        type: "string",
-        required: true,
-        description: "Service name (e.g. turn_on)",
-      },
-      serviceData: {
-        type: "object",
-        required: false,
-        description: "Service data (e.g. {entity_id: 'light.kitchen'})",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain, service, serviceData } = input as Record<string, unknown>;
       return ha(
@@ -125,13 +117,12 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("state.get", {
     access: "read",
     description: "Get state of an entity",
-    inputSchema: {
-      entityId: {
-        type: "string",
-        required: true,
-        description: "Entity ID (e.g. light.kitchen)",
+    inputSchema: t.Object(
+      {
+        entityId: t.String({ description: "Entity ID (e.g. light.kitchen)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return ha(
         ctx,
@@ -144,15 +135,14 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("state.set", {
     access: "write",
     description: "Set/update state of an entity",
-    inputSchema: {
-      entityId: { type: "string", required: true, description: "Entity ID" },
-      state: { type: "string", required: true, description: "New state value" },
-      attributes: {
-        type: "object",
-        required: false,
-        description: "State attributes",
+    inputSchema: t.Object(
+      {
+        entityId: t.String({ description: "Entity ID" }),
+        state: t.String({ description: "New state value" }),
+        attributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "State attributes" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { entityId, state, attributes } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { state };
@@ -172,10 +162,13 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("event.fire", {
     access: "write",
     description: "Fire an event",
-    inputSchema: {
-      eventType: { type: "string", required: true, description: "Event type" },
-      eventData: { type: "object", required: false, description: "Event data" },
-    },
+    inputSchema: t.Object(
+      {
+        eventType: t.String({ description: "Event type" }),
+        eventData: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Event data" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventType, eventData } = input as Record<string, unknown>;
       return ha(
@@ -198,23 +191,14 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("log.getLogbook", {
     access: "read",
     description: "Get logbook entries",
-    inputSchema: {
-      entityId: {
-        type: "string",
-        required: false,
-        description: "Filter by entity ID",
+    inputSchema: t.Object(
+      {
+        entityId: t.Optional(t.String({ description: "Filter by entity ID" })),
+        startTime: t.Optional(t.String({ description: "Start time (ISO 8601)" })),
+        endTime: t.Optional(t.String({ description: "End time (ISO 8601)" })),
       },
-      startTime: {
-        type: "string",
-        required: false,
-        description: "Start time (ISO 8601)",
-      },
-      endTime: {
-        type: "string",
-        required: false,
-        description: "End time (ISO 8601)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { entityId, startTime, endTime } = (input ?? {}) as Record<
         string,
@@ -232,13 +216,12 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("template.render", {
     access: "read",
     description: "Render a Jinja2 template",
-    inputSchema: {
-      template: {
-        type: "string",
-        required: true,
-        description: "Jinja2 template string",
+    inputSchema: t.Object(
+      {
+        template: t.String({ description: "Jinja2 template string" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       // /api/template answers the rendered value as plain text, not JSON.
       const res = await credentialOk(
@@ -259,19 +242,14 @@ export default function homeAssistant(rl: CodemodePluginAPI) {
   rl.registerAction("history.get", {
     access: "read",
     description: "Get state history for entities",
-    inputSchema: {
-      entityIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated entity IDs",
+    inputSchema: t.Object(
+      {
+        entityIds: t.Optional(t.String({ description: "Comma-separated entity IDs" })),
+        startTime: t.Optional(t.String({ description: "Start time (ISO 8601)" })),
+        endTime: t.Optional(t.String({ description: "End time" })),
       },
-      startTime: {
-        type: "string",
-        required: false,
-        description: "Start time (ISO 8601)",
-      },
-      endTime: { type: "string", required: false, description: "End time" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { entityIds, startTime, endTime } = (input ?? {}) as Record<
         string,

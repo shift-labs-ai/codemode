@@ -14,6 +14,7 @@ import {
   credentialJson,
   imageDataUrl,
 } from "@shiftlabs/codemode";
+import * as t from "typebox";
 import {
   mediaDir,
   readImageInput,
@@ -64,29 +65,22 @@ export default function xai(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Generate an image with xAI Grok Imagine (Aurora). Writes the JPEG(s) to disk and returns their file `path`s (plus any revised prompt) — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Detailed description of the image",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({ description: "Detailed description of the image" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        aspectRatio: t.Optional(
+          t.String({
+            description:
+              "1:1 | 16:9 | 9:16 | 4:3 | 3:4 | 3:2 | 2:3 | 2:1 | 1:2 | 21:9 | 20:9 | 9:20 | 19.5:9 | 9:19.5 | 5:2 | auto (default: auto)",
+          }),
+        ),
+        n: t.Optional(
+          t.Number({ description: "Number of images (default: 1, max: 10)" }),
+        ),
       },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      aspectRatio: {
-        type: "string",
-        required: false,
-        description:
-          "1:1 | 16:9 | 9:16 | 4:3 | 3:4 | 3:2 | 2:3 | 2:1 | 1:2 | 21:9 | 20:9 | 9:20 | 19.5:9 | 9:19.5 | 5:2 | auto (default: auto)",
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of images (default: 1, max: 10)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as CreateInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {
@@ -127,33 +121,24 @@ export default function xai(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Edit a local image with xAI Grok Imagine: give the file path and describe the change. Sends the image as a data URI to /v1/images/edits (JSON, not multipart), writes the edited image(s) to disk, and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Instruction describing the edit to apply",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({
+          description: "Instruction describing the edit to apply",
+        }),
+        imagePath: t.String({ description: "Path to the source image file" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({ description: `Edit-capable model (default: ${MODEL})` }),
+        ),
+        n: t.Optional(
+          t.Number({
+            description: "Number of edited variants (default: 1, max: 10)",
+          }),
+        ),
       },
-      imagePath: {
-        type: "string",
-        required: true,
-        description: "Path to the source image file",
-      },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `Edit-capable model (default: ${MODEL})`,
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of edited variants (default: 1, max: 10)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as EditInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {

@@ -8,6 +8,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { bambooHrCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -57,42 +58,21 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employee.create", {
     access: "write",
     description: "Create a new employee",
-    inputSchema: {
-      firstName: { type: "string", required: true, description: "First name" },
-      lastName: { type: "string", required: true, description: "Last name" },
-      department: {
-        type: "string",
-        required: false,
-        description: "Department",
+    inputSchema: t.Object(
+      {
+        firstName: t.String({ description: "First name" }),
+        lastName: t.String({ description: "Last name" }),
+        department: t.Optional(t.String({ description: "Department" })),
+        division: t.Optional(t.String({ description: "Division" })),
+        employeeNumber: t.Optional(t.String({ description: "Employee number" })),
+        gender: t.Optional(t.String({ description: "Gender (Male/Female)" })),
+        hireDate: t.Optional(t.String({ description: "Hire date (YYYY-MM-DD)" })),
+        location: t.Optional(t.String({ description: "Location" })),
+        mobilePhone: t.Optional(t.String({ description: "Mobile phone" })),
+        preferredName: t.Optional(t.String({ description: "Preferred name" })),
       },
-      division: { type: "string", required: false, description: "Division" },
-      employeeNumber: {
-        type: "string",
-        required: false,
-        description: "Employee number",
-      },
-      gender: {
-        type: "string",
-        required: false,
-        description: "Gender (Male/Female)",
-      },
-      hireDate: {
-        type: "string",
-        required: false,
-        description: "Hire date (YYYY-MM-DD)",
-      },
-      location: { type: "string", required: false, description: "Location" },
-      mobilePhone: {
-        type: "string",
-        required: false,
-        description: "Mobile phone",
-      },
-      preferredName: {
-        type: "string",
-        required: false,
-        description: "Preferred name",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const body = input as Record<string, unknown>;
       const res = await credentialOk(ctx, bambooHrCredential, "bambooHr", {
@@ -110,18 +90,13 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employee.get", {
     access: "read",
     description: "Get an employee by ID",
-    inputSchema: {
-      employeeId: {
-        type: "string",
-        required: true,
-        description: "Employee ID",
+    inputSchema: t.Object(
+      {
+        employeeId: t.String({ description: "Employee ID" }),
+        fields: t.Optional(t.String({ description: "Comma-separated field names (default: all)" })),
       },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated field names (default: all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { employeeId, fields } = input as {
         employeeId: string;
@@ -152,13 +127,12 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employee.list", {
     access: "read",
     description: "List all employees (directory)",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(
@@ -175,33 +149,20 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employee.update", {
     access: "write",
     description: "Update an employee",
-    inputSchema: {
-      employeeId: {
-        type: "string",
-        required: true,
-        description: "Employee ID",
+    inputSchema: t.Object(
+      {
+        employeeId: t.String({ description: "Employee ID" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        department: t.Optional(t.String({ description: "Department" })),
+        division: t.Optional(t.String({ description: "Division" })),
+        gender: t.Optional(t.String({ description: "Gender" })),
+        hireDate: t.Optional(t.String({ description: "Hire date (YYYY-MM-DD)" })),
+        location: t.Optional(t.String({ description: "Location" })),
+        mobilePhone: t.Optional(t.String({ description: "Mobile phone" })),
       },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      department: {
-        type: "string",
-        required: false,
-        description: "Department",
-      },
-      division: { type: "string", required: false, description: "Division" },
-      gender: { type: "string", required: false, description: "Gender" },
-      hireDate: {
-        type: "string",
-        required: false,
-        description: "Hire date (YYYY-MM-DD)",
-      },
-      location: { type: "string", required: false, description: "Location" },
-      mobilePhone: {
-        type: "string",
-        required: false,
-        description: "Mobile phone",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { employeeId, ...fields } = input as Record<string, unknown>;
       await apiRequest(
@@ -219,18 +180,13 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employeeDocument.list", {
     access: "read",
     description: "List documents for an employee",
-    inputSchema: {
-      employeeId: {
-        type: "string",
-        required: true,
-        description: "Employee ID",
+    inputSchema: t.Object(
+      {
+        employeeId: t.String({ description: "Employee ID" }),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { employeeId, limit } = input as {
         employeeId: string;
@@ -257,14 +213,13 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employeeDocument.delete", {
     access: "write",
     description: "Delete an employee document",
-    inputSchema: {
-      employeeId: {
-        type: "string",
-        required: true,
-        description: "Employee ID",
+    inputSchema: t.Object(
+      {
+        employeeId: t.String({ description: "Employee ID" }),
+        fileId: t.String({ description: "File ID" }),
       },
-      fileId: { type: "string", required: true, description: "File ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { employeeId, fileId } = input as {
         employeeId: string;
@@ -282,19 +237,14 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("employeeDocument.update", {
     access: "write",
     description: "Update an employee document's metadata",
-    inputSchema: {
-      employeeId: {
-        type: "string",
-        required: true,
-        description: "Employee ID",
+    inputSchema: t.Object(
+      {
+        employeeId: t.String({ description: "Employee ID" }),
+        fileId: t.String({ description: "File ID" }),
+        shareWithEmployee: t.Optional(t.Boolean({ description: "Share file with employee" })),
       },
-      fileId: { type: "string", required: true, description: "File ID" },
-      shareWithEmployee: {
-        type: "boolean",
-        required: false,
-        description: "Share file with employee",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { employeeId, fileId, shareWithEmployee } = input as Record<
         string,
@@ -317,13 +267,12 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List company files",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(ctx, "GET", "files/view")) as Record<
@@ -345,9 +294,12 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a company file",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-    },
+    inputSchema: t.Object(
+      {
+        fileId: t.String({ description: "File ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId } = input as { fileId: string };
       await apiRequest(ctx, "DELETE", `files/${pathSegment(fileId)}`);
@@ -358,14 +310,13 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("file.update", {
     access: "write",
     description: "Update a company file's metadata",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-      shareWithEmployee: {
-        type: "boolean",
-        required: false,
-        description: "Share with employees",
+    inputSchema: t.Object(
+      {
+        fileId: t.String({ description: "File ID" }),
+        shareWithEmployee: t.Optional(t.Boolean({ description: "Share with employees" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId, shareWithEmployee } = input as Record<string, unknown>;
       await apiRequest(ctx, "POST", `files/${pathSegment(fileId)}`, {
@@ -380,15 +331,13 @@ export default function bambooHr(rl: CodemodePluginAPI) {
   rl.registerAction("companyReport.get", {
     access: "read",
     description: "Get a company report",
-    inputSchema: {
-      reportId: { type: "string", required: true, description: "Report ID" },
-      format: {
-        type: "string",
-        required: false,
-        description:
-          "Format: JSON (default, parsed), CSV or XML (returned as text)",
+    inputSchema: t.Object(
+      {
+        reportId: t.String({ description: "Report ID" }),
+        format: t.Optional(t.String({ description: "Format: JSON (default, parsed), CSV or XML (returned as text)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { reportId, format = "JSON" } = input as {
         reportId: string;

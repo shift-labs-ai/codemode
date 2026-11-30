@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { hubspotCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -48,13 +49,12 @@ export default function hubspot(rl: CodemodePluginAPI) {
     rl.registerAction(`${resource}.create`, {
       access: "write",
       description: `Create a ${resource}`,
-      inputSchema: {
-        properties: {
-          type: "object",
-          required: true,
-          description: "Properties as key-value pairs",
+      inputSchema: t.Object(
+        {
+          properties: t.Record(t.String(), t.Unknown(), { description: "Properties as key-value pairs" }),
         },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         return apiRequest(ctx, "POST", `crm/v3/objects/${objectType}`, {
           properties: (input as { properties: Record<string, unknown> })
@@ -65,14 +65,13 @@ export default function hubspot(rl: CodemodePluginAPI) {
     rl.registerAction(`${resource}.get`, {
       access: "read",
       description: `Get a ${resource}`,
-      inputSchema: {
-        id: { type: "string", required: true, description: `${resource} ID` },
-        properties: {
-          type: "array",
-          required: false,
-          description: "Properties to return",
+      inputSchema: t.Object(
+        {
+          id: t.String({ description: `${resource} ID` }),
+          properties: t.Optional(t.Array(t.Unknown(), { description: "Properties to return" })),
         },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const { id, properties } = input as Record<string, unknown>;
         const qs: Record<string, unknown> = {};
@@ -90,23 +89,14 @@ export default function hubspot(rl: CodemodePluginAPI) {
     rl.registerAction(`${resource}.list`, {
       access: "read",
       description: `List ${resource}s`,
-      inputSchema: {
-        limit: {
-          type: "number",
-          required: false,
-          description: "Max results (max 100)",
+      inputSchema: t.Object(
+        {
+          limit: t.Optional(t.Number({ description: "Max results (max 100)" })),
+          after: t.Optional(t.String({ description: "Pagination cursor" })),
+          properties: t.Optional(t.Array(t.Unknown(), { description: "Properties to return" })),
         },
-        after: {
-          type: "string",
-          required: false,
-          description: "Pagination cursor",
-        },
-        properties: {
-          type: "array",
-          required: false,
-          description: "Properties to return",
-        },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const { limit, after, properties } = (input ?? {}) as Record<
           string,
@@ -129,14 +119,13 @@ export default function hubspot(rl: CodemodePluginAPI) {
     rl.registerAction(`${resource}.update`, {
       access: "write",
       description: `Update a ${resource}`,
-      inputSchema: {
-        id: { type: "string", required: true, description: `${resource} ID` },
-        properties: {
-          type: "object",
-          required: true,
-          description: "Properties to update",
+      inputSchema: t.Object(
+        {
+          id: t.String({ description: `${resource} ID` }),
+          properties: t.Record(t.String(), t.Unknown(), { description: "Properties to update" }),
         },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const { id, properties } = input as {
           id: string;
@@ -153,9 +142,12 @@ export default function hubspot(rl: CodemodePluginAPI) {
     rl.registerAction(`${resource}.delete`, {
       access: "write",
       description: `Delete a ${resource}`,
-      inputSchema: {
-        id: { type: "string", required: true, description: `${resource} ID` },
-      },
+      inputSchema: t.Object(
+        {
+          id: t.String({ description: `${resource} ID` }),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         await apiRequest(
           ctx,
@@ -168,21 +160,15 @@ export default function hubspot(rl: CodemodePluginAPI) {
     rl.registerAction(`${resource}.search`, {
       access: "read",
       description: `Search ${resource}s`,
-      inputSchema: {
-        filterGroups: {
-          type: "array",
-          required: true,
-          description:
-            "Filter groups [{filters: [{propertyName, operator, value}]}]",
+      inputSchema: t.Object(
+        {
+          filterGroups: t.Array(t.Unknown(), { description: "Filter groups [{filters: [{propertyName, operator, value}]}]" }),
+          properties: t.Optional(t.Array(t.Unknown(), { description: "Properties to return" })),
+          limit: t.Optional(t.Number({ description: "Max results" })),
+          after: t.Optional(t.String({ description: "Pagination" })),
         },
-        properties: {
-          type: "array",
-          required: false,
-          description: "Properties to return",
-        },
-        limit: { type: "number", required: false, description: "Max results" },
-        after: { type: "string", required: false, description: "Pagination" },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const { filterGroups, properties, limit, after } = input as Record<
           string,
@@ -212,14 +198,13 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.addContacts", {
     access: "write",
     description: "Add contacts to a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactIds: {
-        type: "array",
-        required: true,
-        description: "Array of contact IDs",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactIds: t.Array(t.Unknown(), { description: "Array of contact IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, contactIds } = input as {
         listId: string;
@@ -239,14 +224,13 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.removeContacts", {
     access: "write",
     description: "Remove contacts from a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactIds: {
-        type: "array",
-        required: true,
-        description: "Array of contact IDs",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactIds: t.Array(t.Unknown(), { description: "Array of contact IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, contactIds } = input as {
         listId: string;
@@ -266,23 +250,14 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("engagement.create", {
     access: "write",
     description: "Create an engagement (note, email, task, meeting, call)",
-    inputSchema: {
-      type: {
-        type: "string",
-        required: true,
-        description: "NOTE, EMAIL, TASK, MEETING, CALL",
+    inputSchema: t.Object(
+      {
+        type: t.String({ description: "NOTE, EMAIL, TASK, MEETING, CALL" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Engagement metadata" }),
+        associations: t.Optional(t.Record(t.String(), t.Unknown(), { description: "{contactIds, companyIds, dealIds, ticketIds}" })),
       },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Engagement metadata",
-      },
-      associations: {
-        type: "object",
-        required: false,
-        description: "{contactIds, companyIds, dealIds, ticketIds}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { type, properties, associations } = input as Record<
         string,
@@ -299,13 +274,12 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("engagement.get", {
     access: "read",
     description: "Get an engagement",
-    inputSchema: {
-      engagementId: {
-        type: "string",
-        required: true,
-        description: "Engagement ID",
+    inputSchema: t.Object(
+      {
+        engagementId: t.String({ description: "Engagement ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -318,10 +292,13 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("engagement.list", {
     access: "read",
     description: "List engagements",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      offset: { type: "number", required: false, description: "Offset" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        offset: t.Optional(t.Number({ description: "Offset" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, offset } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -340,13 +317,12 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("engagement.delete", {
     access: "write",
     description: "Delete an engagement",
-    inputSchema: {
-      engagementId: {
-        type: "string",
-        required: true,
-        description: "Engagement ID",
+    inputSchema: t.Object(
+      {
+        engagementId: t.String({ description: "Engagement ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -362,24 +338,15 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("form.submit", {
     access: "write",
     description: "Submit a HubSpot form",
-    inputSchema: {
-      portalId: {
-        type: "string",
-        required: true,
-        description: "Portal (Hub) ID",
+    inputSchema: t.Object(
+      {
+        portalId: t.String({ description: "Portal (Hub) ID" }),
+        formId: t.String({ description: "Form GUID" }),
+        fields: t.Array(t.Unknown(), { description: "Array of {name, value} objects" }),
+        context: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Submission context (hutk, pageUri, pageName)" })),
       },
-      formId: { type: "string", required: true, description: "Form GUID" },
-      fields: {
-        type: "array",
-        required: true,
-        description: "Array of {name, value} objects",
-      },
-      context: {
-        type: "object",
-        required: false,
-        description: "Submission context (hutk, pageUri, pageName)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { portalId, formId, fields, context } = input as Record<
         string,
@@ -399,9 +366,12 @@ export default function hubspot(rl: CodemodePluginAPI) {
   rl.registerAction("form.getFields", {
     access: "read",
     description: "Get form fields",
-    inputSchema: {
-      formId: { type: "string", required: true, description: "Form GUID" },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String({ description: "Form GUID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { bannerbearCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -42,40 +43,17 @@ export default function bannerbear(rl: CodemodePluginAPI) {
   rl.registerAction("image.create", {
     access: "write",
     description: "Create an image from a template",
-    inputSchema: {
-      templateId: {
-        type: "string",
-        required: true,
-        description: "Template UID",
+    inputSchema: t.Object(
+      {
+        templateId: t.String({ description: "Template UID" }),
+        modifications: t.Optional(t.Array(t.Unknown(), { description: "Array of modification objects (name, text, color, image_url, etc.)" })),
+        webhookUrl: t.Optional(t.String({ description: "Webhook URL to notify on completion" })),
+        metadata: t.Optional(t.String({ description: "Custom metadata string" })),
+        waitForImage: t.Optional(t.Boolean({ description: "Wait for image to finish processing (polls until complete)" })),
+        maxTries: t.Optional(t.Number({ description: "Max poll attempts when waiting (default: 3)" })),
       },
-      modifications: {
-        type: "array",
-        required: false,
-        description:
-          "Array of modification objects (name, text, color, image_url, etc.)",
-      },
-      webhookUrl: {
-        type: "string",
-        required: false,
-        description: "Webhook URL to notify on completion",
-      },
-      metadata: {
-        type: "string",
-        required: false,
-        description: "Custom metadata string",
-      },
-      waitForImage: {
-        type: "boolean",
-        required: false,
-        description:
-          "Wait for image to finish processing (polls until complete)",
-      },
-      maxTries: {
-        type: "number",
-        required: false,
-        description: "Max poll attempts when waiting (default: 3)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         templateId,
@@ -122,9 +100,12 @@ export default function bannerbear(rl: CodemodePluginAPI) {
   rl.registerAction("image.get", {
     access: "read",
     description: "Get an image by ID",
-    inputSchema: {
-      imageId: { type: "string", required: true, description: "Image UID" },
-    },
+    inputSchema: t.Object(
+      {
+        imageId: t.String({ description: "Image UID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { imageId } = input as { imageId: string };
       return apiRequest(ctx, "GET", `images/${pathSegment(imageId)}`);
@@ -136,13 +117,12 @@ export default function bannerbear(rl: CodemodePluginAPI) {
   rl.registerAction("template.get", {
     access: "read",
     description: "Get a template by ID",
-    inputSchema: {
-      templateId: {
-        type: "string",
-        required: true,
-        description: "Template UID",
+    inputSchema: t.Object(
+      {
+        templateId: t.String({ description: "Template UID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { templateId } = input as { templateId: string };
       return apiRequest(ctx, "GET", `templates/${pathSegment(templateId)}`);

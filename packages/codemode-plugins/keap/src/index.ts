@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { keapCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -46,35 +47,16 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("company.create", {
     access: "write",
     description: "Create a company",
-    inputSchema: {
-      companyName: {
-        type: "string",
-        required: true,
-        description: "Company name",
+    inputSchema: t.Object(
+      {
+        companyName: t.String({ description: "Company name" }),
+        address: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Address object (line1, line2, locality, region, zip_code, country_code)" })),
+        phone: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Phone object (number, field, type)" })),
+        fax: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Fax object (number, type)" })),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Additional company fields (email_address, website, notes, etc.)" })),
       },
-      address: {
-        type: "object",
-        required: false,
-        description:
-          "Address object (line1, line2, locality, region, zip_code, country_code)",
-      },
-      phone: {
-        type: "object",
-        required: false,
-        description: "Phone object (number, field, type)",
-      },
-      fax: {
-        type: "object",
-        required: false,
-        description: "Fax object (number, type)",
-      },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "Additional company fields (email_address, website, notes, etc.)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyName, address, phone, fax, additionalFields } =
         input as Record<string, unknown>;
@@ -90,19 +72,14 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("company.list", {
     access: "read",
     description: "List companies",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default 50)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default 50)" })),
+        offset: t.Optional(t.Number()),
+        optionalProperties: t.Optional(t.String({ description: "Comma-separated optional fields to include" })),
       },
-      offset: { type: "number", required: false },
-      optionalProperties: {
-        type: "string",
-        required: false,
-        description: "Comma-separated optional fields to include",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, offset, optionalProperties } = (input ?? {}) as Record<
         string,
@@ -128,49 +105,20 @@ export default function keap(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create or update a contact (PUT). Duplicate matching is controlled by duplicate_option.",
-    inputSchema: {
-      duplicateOption: {
-        type: "string",
-        required: true,
-        description:
-          "How to handle duplicates: 'Email', 'EmailAndName', 'EmailAndNameAndCompany'",
+    inputSchema: t.Object(
+      {
+        duplicateOption: t.String({ description: "How to handle duplicates: 'Email', 'EmailAndName', 'EmailAndNameAndCompany'" }),
+        emailAddresses: t.Optional(t.Array(t.Unknown(), { description: "Array of {email, field} objects (field: EMAIL1, EMAIL2, EMAIL3)" })),
+        givenName: t.Optional(t.String()),
+        familyName: t.Optional(t.String()),
+        phoneNumbers: t.Optional(t.Array(t.Unknown(), { description: "Array of {number, field, type} objects" })),
+        addresses: t.Optional(t.Array(t.Unknown(), { description: "Array of address objects (line1, line2, locality, region, zip_code, country_code, field)" })),
+        faxNumbers: t.Optional(t.Array(t.Unknown(), { description: "Array of {number, type} objects" })),
+        socialAccounts: t.Optional(t.Array(t.Unknown(), { description: "Array of {name, type} objects" })),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Additional fields: contact_type, job_title, lead_source_id, middle_name, opt_in_reason, owner_id, preferred_locale, preferred_name, source_type, spouse_name, time_zone, website, anniversary, company (as {id: number}), origin (as {ip_address: string})" })),
       },
-      emailAddresses: {
-        type: "array",
-        required: false,
-        description:
-          "Array of {email, field} objects (field: EMAIL1, EMAIL2, EMAIL3)",
-      },
-      givenName: { type: "string", required: false },
-      familyName: { type: "string", required: false },
-      phoneNumbers: {
-        type: "array",
-        required: false,
-        description: "Array of {number, field, type} objects",
-      },
-      addresses: {
-        type: "array",
-        required: false,
-        description:
-          "Array of address objects (line1, line2, locality, region, zip_code, country_code, field)",
-      },
-      faxNumbers: {
-        type: "array",
-        required: false,
-        description: "Array of {number, type} objects",
-      },
-      socialAccounts: {
-        type: "array",
-        required: false,
-        description: "Array of {name, type} objects",
-      },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "Additional fields: contact_type, job_title, lead_source_id, middle_name, opt_in_reason, owner_id, preferred_locale, preferred_name, source_type, spouse_name, time_zone, website, anniversary, company (as {id: number}), origin (as {ip_address: string})",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         duplicateOption,
@@ -201,14 +149,13 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "number", required: true },
-      optionalProperties: {
-        type: "string",
-        required: false,
-        description: "Comma-separated optional fields",
+    inputSchema: t.Object(
+      {
+        contactId: t.Number(),
+        optionalProperties: t.Optional(t.String({ description: "Comma-separated optional fields" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, optionalProperties } = input as Record<
         string,
@@ -229,20 +176,19 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      email: { type: "string", required: false },
-      givenName: { type: "string", required: false },
-      familyName: { type: "string", required: false },
-      order: { type: "string", required: false },
-      orderDirection: {
-        type: "string",
-        required: false,
-        description: "ASCENDING or DESCENDING",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        email: t.Optional(t.String()),
+        givenName: t.Optional(t.String()),
+        familyName: t.Optional(t.String()),
+        order: t.Optional(t.String()),
+        orderDirection: t.Optional(t.String({ description: "ASCENDING or DESCENDING" })),
+        since: t.Optional(t.String({ description: "ISO date" })),
+        until: t.Optional(t.String({ description: "ISO date" })),
       },
-      since: { type: "string", required: false, description: "ISO date" },
-      until: { type: "string", required: false, description: "ISO date" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -268,7 +214,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: { contactId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        contactId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -283,21 +234,16 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactNote.create", {
     access: "write",
     description: "Create a note on a contact",
-    inputSchema: {
-      userId: {
-        type: "number",
-        required: true,
-        description: "Keap user ID who is creating the note",
+    inputSchema: t.Object(
+      {
+        userId: t.Number({ description: "Keap user ID who is creating the note" }),
+        contactId: t.Number(),
+        body: t.Optional(t.String({ description: "Note body text" })),
+        title: t.Optional(t.String()),
+        type: t.Optional(t.String({ description: "Appointment, Call, Email, Fax, Letter, Other" })),
       },
-      contactId: { type: "number", required: true },
-      body: { type: "string", required: false, description: "Note body text" },
-      title: { type: "string", required: false },
-      type: {
-        type: "string",
-        required: false,
-        description: "Appointment, Call, Email, Fax, Letter, Other",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         userId,
@@ -320,7 +266,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactNote.get", {
     access: "read",
     description: "Get a note",
-    inputSchema: { noteId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        noteId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -333,19 +284,14 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactNote.list", {
     access: "read",
     description: "List notes (optionally filtered by contact_id, user_id)",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      contactId: {
-        type: "number",
-        required: false,
-        description: "Filter by contact",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        contactId: t.Optional(t.Number({ description: "Filter by contact" })),
+        userId: t.Optional(t.Number({ description: "Filter by user" })),
       },
-      userId: {
-        type: "number",
-        required: false,
-        description: "Filter by user",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -366,12 +312,15 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactNote.update", {
     access: "write",
     description: "Update a note",
-    inputSchema: {
-      noteId: { type: "number", required: true },
-      body: { type: "string", required: false },
-      title: { type: "string", required: false },
-      type: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        noteId: t.Number(),
+        body: t.Optional(t.String()),
+        title: t.Optional(t.String()),
+        type: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { noteId, body: b, title, type } = input as Record<string, unknown>;
       const bd: Record<string, unknown> = {};
@@ -385,7 +334,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactNote.delete", {
     access: "write",
     description: "Delete a note",
-    inputSchema: { noteId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        noteId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -400,14 +354,13 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactTag.add", {
     access: "write",
     description: "Apply tags to a contact",
-    inputSchema: {
-      contactId: { type: "number", required: true },
-      tagIds: {
-        type: "array",
-        required: true,
-        description: "Array of tag IDs to apply",
+    inputSchema: t.Object(
+      {
+        contactId: t.Number(),
+        tagIds: t.Array(t.Unknown(), { description: "Array of tag IDs to apply" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, tagIds } = input as Record<string, unknown>;
       return apiRequest(
@@ -424,14 +377,13 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactTag.remove", {
     access: "write",
     description: "Remove tags from a contact",
-    inputSchema: {
-      contactId: { type: "number", required: true },
-      tagIds: {
-        type: "string",
-        required: true,
-        description: "Comma-separated tag IDs to remove",
+    inputSchema: t.Object(
+      {
+        contactId: t.Number(),
+        tagIds: t.String({ description: "Comma-separated tag IDs to remove" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, tagIds } = input as Record<string, unknown>;
       await apiRequest(
@@ -448,10 +400,13 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("contactTag.list", {
     access: "read",
     description: "List tags on a contact",
-    inputSchema: {
-      contactId: { type: "number", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.Number(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, limit } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -471,29 +426,18 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("order.create", {
     access: "write",
     description: "Create an order",
-    inputSchema: {
-      contactId: { type: "number", required: true },
-      orderDate: { type: "string", required: true, description: "ISO date" },
-      orderTitle: { type: "string", required: true },
-      orderType: {
-        type: "string",
-        required: true,
-        description: "Online, Offline, etc.",
+    inputSchema: t.Object(
+      {
+        contactId: t.Number(),
+        orderDate: t.String({ description: "ISO date" }),
+        orderTitle: t.String(),
+        orderType: t.String({ description: "Online, Offline, etc." }),
+        orderItems: t.Array(t.Unknown(), { description: "Array of order item objects (product_id, quantity, price, etc.)" }),
+        shippingAddress: t.Optional(t.Record(t.String(), t.Unknown())),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "promo_codes (array), lead_affiliate_id, sale_affiliate_id, etc." })),
       },
-      orderItems: {
-        type: "array",
-        required: true,
-        description:
-          "Array of order item objects (product_id, quantity, price, etc.)",
-      },
-      shippingAddress: { type: "object", required: false },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "promo_codes (array), lead_affiliate_id, sale_affiliate_id, etc.",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         contactId,
@@ -520,7 +464,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("order.get", {
     access: "read",
     description: "Get an order",
-    inputSchema: { orderId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -533,12 +482,15 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("order.list", {
     access: "read",
     description: "List orders",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      contactId: { type: "number", required: false },
-      since: { type: "string", required: false },
-      until: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        contactId: t.Optional(t.Number()),
+        since: t.Optional(t.String()),
+        until: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -560,7 +512,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("order.delete", {
     access: "write",
     description: "Delete an order",
-    inputSchema: { orderId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -575,14 +532,13 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("product.create", {
     access: "write",
     description: "Create a product",
-    inputSchema: {
-      productName: { type: "string", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description: "product_price, product_desc, sku, etc.",
+    inputSchema: t.Object(
+      {
+        productName: t.String(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "product_price, product_desc, sku, etc." })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { productName, additionalFields } = input as Record<
         string,
@@ -597,7 +553,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("product.get", {
     access: "read",
     description: "Get a product",
-    inputSchema: { productId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        productId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -610,7 +571,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("product.list", {
     access: "read",
     description: "List products",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -629,7 +595,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("product.delete", {
     access: "write",
     description: "Delete a product",
-    inputSchema: { productId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        productId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -644,16 +615,14 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("email.createRecord", {
     access: "write",
     description: "Create an email record (log a sent email)",
-    inputSchema: {
-      sentFromAddress: { type: "string", required: true },
-      sentToAddress: { type: "string", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "subject, sent_date, received_date, headers, html_content, plain_content, etc.",
+    inputSchema: t.Object(
+      {
+        sentFromAddress: t.String(),
+        sentToAddress: t.String(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "subject, sent_date, received_date, headers, html_content, plain_content, etc." })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sentFromAddress, sentToAddress, additionalFields } =
         input as Record<string, unknown>;
@@ -669,7 +638,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("email.delete", {
     access: "write",
     description: "Delete an email record",
-    inputSchema: { emailRecordId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        emailRecordId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -683,12 +657,15 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("email.list", {
     access: "read",
     description: "List email records",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      contactId: { type: "number", required: false },
-      email: { type: "string", required: false },
-      sinceDate: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        contactId: t.Optional(t.Number()),
+        email: t.Optional(t.String()),
+        sinceDate: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -710,26 +687,17 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("email.send", {
     access: "write",
     description: "Queue an email to be sent",
-    inputSchema: {
-      userId: {
-        type: "number",
-        required: true,
-        description: "Keap user ID sending the email",
+    inputSchema: t.Object(
+      {
+        userId: t.Number({ description: "Keap user ID sending the email" }),
+        contactIds: t.Array(t.Unknown(), { description: "Array of contact IDs to send to" }),
+        subject: t.String(),
+        htmlContent: t.Optional(t.String()),
+        plainContent: t.Optional(t.String()),
+        attachments: t.Optional(t.Array(t.Unknown(), { description: "Array of {file_data, file_name} objects" })),
       },
-      contactIds: {
-        type: "array",
-        required: true,
-        description: "Array of contact IDs to send to",
-      },
-      subject: { type: "string", required: true },
-      htmlContent: { type: "string", required: false },
-      plainContent: { type: "string", required: false },
-      attachments: {
-        type: "array",
-        required: false,
-        description: "Array of {file_data, file_name} objects",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         userId,
@@ -756,7 +724,12 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file",
-    inputSchema: { fileId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        fileId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -770,26 +743,16 @@ export default function keap(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List files",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      permission: {
-        type: "string",
-        required: false,
-        description: "USER, COMPANY",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        permission: t.Optional(t.String({ description: "USER, COMPANY" })),
+        type: t.Optional(t.String({ description: "Application, Image, Fax, Attachment, Ticket, Contact, Digital Product, Import, Hidden, Webform, Styled Cart, Logo, Resampled, Template Thumbnail, Funnel" })),
+        viewable: t.Optional(t.String({ description: "PUBLIC, PRIVATE, BOTH" })),
+        contactId: t.Optional(t.Number()),
       },
-      type: {
-        type: "string",
-        required: false,
-        description:
-          "Application, Image, Fax, Attachment, Ticket, Contact, Digital Product, Import, Hidden, Webform, Styled Cart, Logo, Resampled, Template Thumbnail, Funnel",
-      },
-      viewable: {
-        type: "string",
-        required: false,
-        description: "PUBLIC, PRIVATE, BOTH",
-      },
-      contactId: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};

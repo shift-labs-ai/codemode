@@ -8,6 +8,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { netlifyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -68,9 +69,12 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("deploy.cancel", {
     access: "write",
     description: "Cancel a deployment",
-    inputSchema: {
-      deployId: { type: "string", required: true, description: "Deploy ID" },
-    },
+    inputSchema: t.Object(
+      {
+        deployId: t.String({ description: "Deploy ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { deployId } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", `deploys/${pathSegment(deployId)}/cancel`);
@@ -80,15 +84,14 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("deploy.create", {
     access: "write",
     description: "Create a new deployment for a site",
-    inputSchema: {
-      siteId: { type: "string", required: true, description: "Site ID" },
-      branch: {
-        type: "string",
-        required: false,
-        description: "Branch to deploy",
+    inputSchema: t.Object(
+      {
+        siteId: t.String({ description: "Site ID" }),
+        branch: t.Optional(t.String({ description: "Branch to deploy" })),
+        title: t.Optional(t.String({ description: "Deploy title" })),
       },
-      title: { type: "string", required: false, description: "Deploy title" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { siteId, branch, title } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -108,10 +111,13 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("deploy.get", {
     access: "read",
     description: "Get a deployment",
-    inputSchema: {
-      siteId: { type: "string", required: true, description: "Site ID" },
-      deployId: { type: "string", required: true, description: "Deploy ID" },
-    },
+    inputSchema: t.Object(
+      {
+        siteId: t.String({ description: "Site ID" }),
+        deployId: t.String({ description: "Deploy ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { siteId, deployId } = input as Record<string, unknown>;
       return apiRequest(
@@ -125,14 +131,13 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("deploy.list", {
     access: "read",
     description: "List deployments for a site",
-    inputSchema: {
-      siteId: { type: "string", required: true, description: "Site ID" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default all)",
+    inputSchema: t.Object(
+      {
+        siteId: t.String({ description: "Site ID" }),
+        limit: t.Optional(t.Number({ description: "Max results (default all)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { siteId, limit } = input as Record<string, unknown>;
       if (limit) {
@@ -155,9 +160,12 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("site.delete", {
     access: "write",
     description: "Delete a site",
-    inputSchema: {
-      siteId: { type: "string", required: true, description: "Site ID" },
-    },
+    inputSchema: t.Object(
+      {
+        siteId: t.String({ description: "Site ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { siteId } = input as Record<string, unknown>;
       return apiRequest(ctx, "DELETE", `sites/${pathSegment(siteId)}`);
@@ -167,9 +175,12 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("site.get", {
     access: "read",
     description: "Get a site",
-    inputSchema: {
-      siteId: { type: "string", required: true, description: "Site ID" },
-    },
+    inputSchema: t.Object(
+      {
+        siteId: t.String({ description: "Site ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { siteId } = input as Record<string, unknown>;
       return apiRequest(ctx, "GET", `sites/${pathSegment(siteId)}`);
@@ -179,13 +190,12 @@ export default function netlify(rl: CodemodePluginAPI) {
   rl.registerAction("site.list", {
     access: "read",
     description: "List all sites",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default all)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default all)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const limit = (input as Record<string, unknown>)?.limit;
       if (limit) {

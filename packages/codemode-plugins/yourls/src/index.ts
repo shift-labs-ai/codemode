@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { yourlsCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -42,15 +43,14 @@ export default function yourls(rl: CodemodePluginAPI) {
   rl.registerAction("url.shorten", {
     access: "write",
     description: "Shorten a URL",
-    inputSchema: {
-      url: { type: "string", required: true },
-      keyword: {
-        type: "string",
-        required: false,
-        description: "Custom short URL keyword",
+    inputSchema: t.Object(
+      {
+        url: t.String(),
+        keyword: t.Optional(t.String({ description: "Custom short URL keyword" })),
+        title: t.Optional(t.String()),
       },
-      title: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { action: "shorturl", url: p.url };
@@ -63,7 +63,12 @@ export default function yourls(rl: CodemodePluginAPI) {
   rl.registerAction("url.expand", {
     access: "read",
     description: "Expand a short URL to its original",
-    inputSchema: { shortUrl: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        shortUrl: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, {
         action: "expand",
@@ -75,7 +80,12 @@ export default function yourls(rl: CodemodePluginAPI) {
   rl.registerAction("url.stats", {
     access: "read",
     description: "Get stats for a short URL",
-    inputSchema: { shortUrl: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        shortUrl: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, {
         action: "url-stats",

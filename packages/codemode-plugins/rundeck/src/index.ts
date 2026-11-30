@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { rundeckCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -46,19 +47,14 @@ export default function rundeck(rl: CodemodePluginAPI) {
   rl.registerAction("job.execute", {
     access: "write",
     description: "Execute a Rundeck job",
-    inputSchema: {
-      jobId: { type: "string", required: true },
-      arguments: {
-        type: "object",
-        required: false,
-        description: "Array of {name, value} argument pairs",
+    inputSchema: t.Object(
+      {
+        jobId: t.String(),
+        arguments: t.Optional(t.Array(t.Unknown(), { description: "Array of {name, value} argument pairs" })),
+        filter: t.Optional(t.String({ description: "Node filter string" })),
       },
-      filter: {
-        type: "string",
-        required: false,
-        description: "Node filter string",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       let argString = "";
@@ -85,7 +81,12 @@ export default function rundeck(rl: CodemodePluginAPI) {
   rl.registerAction("job.getMetadata", {
     access: "read",
     description: "Get metadata for a Rundeck job",
-    inputSchema: { jobId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        jobId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { jobId } = input as Record<string, unknown>;
       return apiRequest(ctx, "GET", `18/job/${pathSegment(jobId)}/info`);

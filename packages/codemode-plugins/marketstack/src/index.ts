@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { marketstackCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -63,40 +64,19 @@ export default function marketstack(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Get end-of-day stock market closing data. Must specify exactly one of: latest, specificDate, or dateFrom+dateTo.",
-    inputSchema: {
-      symbols: {
-        type: "string",
-        required: true,
-        description: "Comma-separated stock symbols (e.g. AAPL,MSFT)",
+    inputSchema: t.Object(
+      {
+        symbols: t.String({ description: "Comma-separated stock symbols (e.g. AAPL,MSFT)" }),
+        latest: t.Optional(t.Boolean({ description: "Get latest EOD data" })),
+        specificDate: t.Optional(t.String({ description: "Specific date (YYYY-MM-DD)" })),
+        dateFrom: t.Optional(t.String({ description: "Start date (YYYY-MM-DD)" })),
+        dateTo: t.Optional(t.String({ description: "End date (YYYY-MM-DD)" })),
+        sort: t.Optional(t.String({ description: "ASC or DESC" })),
+        exchange: t.Optional(t.String({ description: "Filter by exchange MIC" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      latest: {
-        type: "boolean",
-        required: false,
-        description: "Get latest EOD data",
-      },
-      specificDate: {
-        type: "string",
-        required: false,
-        description: "Specific date (YYYY-MM-DD)",
-      },
-      dateFrom: {
-        type: "string",
-        required: false,
-        description: "Start date (YYYY-MM-DD)",
-      },
-      dateTo: {
-        type: "string",
-        required: false,
-        description: "End date (YYYY-MM-DD)",
-      },
-      sort: { type: "string", required: false, description: "ASC or DESC" },
-      exchange: {
-        type: "string",
-        required: false,
-        description: "Filter by exchange MIC",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { symbols: p.symbols };
@@ -127,13 +107,12 @@ export default function marketstack(rl: CodemodePluginAPI) {
   rl.registerAction("exchange.get", {
     access: "read",
     description: "Get details about a stock exchange",
-    inputSchema: {
-      exchange: {
-        type: "string",
-        required: true,
-        description: "Exchange MIC code (e.g. XNAS)",
+    inputSchema: t.Object(
+      {
+        exchange: t.String({ description: "Exchange MIC code (e.g. XNAS)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -147,13 +126,12 @@ export default function marketstack(rl: CodemodePluginAPI) {
   rl.registerAction("ticker.get", {
     access: "read",
     description: "Get details about a stock ticker symbol",
-    inputSchema: {
-      symbol: {
-        type: "string",
-        required: true,
-        description: "Ticker symbol (e.g. AAPL)",
+    inputSchema: t.Object(
+      {
+        symbol: t.String({ description: "Ticker symbol (e.g. AAPL)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,

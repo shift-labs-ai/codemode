@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { kobotoolboxCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -82,9 +83,12 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("form.get", {
     access: "read",
     description: "Get a form (asset) by ID",
-    inputSchema: {
-      formId: { type: "string", required: true, description: "Form/asset UID" },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String({ description: "Form/asset UID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -97,24 +101,15 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("form.list", {
     access: "read",
     description: "List all forms/assets",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      filter: {
-        type: "string",
-        required: false,
-        description: "Search query (q parameter)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        filter: t.Optional(t.String({ description: "Search query (q parameter)" })),
+        ordering: t.Optional(t.String({ description: "Field to sort by" })),
+        descending: t.Optional(t.Boolean({ description: "Sort descending" })),
       },
-      ordering: {
-        type: "string",
-        required: false,
-        description: "Field to sort by",
-      },
-      descending: {
-        type: "boolean",
-        required: false,
-        description: "Sort descending",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -131,7 +126,12 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("form.redeploy", {
     access: "write",
     description: "Redeploy a form",
-    inputSchema: { formId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -146,15 +146,14 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("submission.get", {
     access: "read",
     description: "Get a submission by ID",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      submissionId: { type: "string", required: true },
-      fields: {
-        type: "array",
-        required: false,
-        description: "Fields to include",
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        submissionId: t.String(),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Fields to include" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, submissionId, fields } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -172,21 +171,16 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("submission.list", {
     access: "read",
     description: "List submissions for a form",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      query: {
-        type: "string",
-        required: false,
-        description: "JSON filter query",
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        limit: t.Optional(t.Number()),
+        query: t.Optional(t.String({ description: "JSON filter query" })),
+        sort: t.Optional(t.String({ description: "Sort JSON" })),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Fields to include" })),
       },
-      sort: { type: "string", required: false, description: "Sort JSON" },
-      fields: {
-        type: "array",
-        required: false,
-        description: "Fields to include",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -212,10 +206,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("submission.delete", {
     access: "write",
     description: "Delete a submission",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      submissionId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        submissionId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, submissionId } = input as Record<string, unknown>;
       await apiRequest(
@@ -230,10 +227,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("submission.getValidation", {
     access: "read",
     description: "Get the validation status of a submission",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      submissionId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        submissionId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, submissionId } = input as Record<string, unknown>;
       return apiRequest(
@@ -247,16 +247,14 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("submission.setValidation", {
     access: "write",
     description: "Set the validation status of a submission",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      submissionId: { type: "string", required: true },
-      validationStatus: {
-        type: "string",
-        required: true,
-        description:
-          "validation_status_not_approved, validation_status_approved, validation_status_on_hold",
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        submissionId: t.String(),
+        validationStatus: t.String({ description: "validation_status_not_approved, validation_status_approved, validation_status_on_hold" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, submissionId, validationStatus } = input as Record<
         string,
@@ -276,10 +274,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("hook.get", {
     access: "read",
     description: "Get a hook by ID",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      hookId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        hookId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, hookId } = input as Record<string, unknown>;
       return apiRequest(
@@ -293,10 +294,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("hook.list", {
     access: "read",
     description: "List hooks for a form",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, limit } = input as Record<string, unknown>;
       if (limit)
@@ -314,10 +318,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("hook.retryAll", {
     access: "write",
     description: "Retry all failed attempts for a hook",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      hookId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        hookId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, hookId } = input as Record<string, unknown>;
       return apiRequest(
@@ -331,25 +338,16 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("hook.getLogs", {
     access: "read",
     description: "Get logs for a hook",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      hookId: { type: "string", required: true },
-      startDate: {
-        type: "string",
-        required: false,
-        description: "Start date filter",
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        hookId: t.String(),
+        startDate: t.Optional(t.String({ description: "Start date filter" })),
+        endDate: t.Optional(t.String({ description: "End date filter" })),
+        status: t.Optional(t.Number({ description: "HTTP status code filter" })),
       },
-      endDate: {
-        type: "string",
-        required: false,
-        description: "End date filter",
-      },
-      status: {
-        type: "number",
-        required: false,
-        description: "HTTP status code filter",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, hookId, startDate, endDate, status } = input as Record<
         string,
@@ -372,11 +370,14 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("hook.retryOne", {
     access: "write",
     description: "Retry a single failed hook log entry",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      hookId: { type: "string", required: true },
-      logId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        hookId: t.String(),
+        logId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, hookId, logId } = input as Record<string, unknown>;
       return apiRequest(
@@ -392,7 +393,12 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List media files for a form",
-    inputSchema: { formId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return paginate(
         ctx,
@@ -405,10 +411,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get a file's metadata",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      fileId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        fileId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, fileId } = input as Record<string, unknown>;
       return apiRequest(
@@ -422,10 +431,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      fileId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        fileId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, fileId } = input as Record<string, unknown>;
       return apiRequest(
@@ -439,14 +451,13 @@ export default function kobotoolbox(rl: CodemodePluginAPI) {
   rl.registerAction("file.createFromUrl", {
     access: "write",
     description: "Create a file from a URL (redirect-based media)",
-    inputSchema: {
-      formId: { type: "string", required: true },
-      redirectUrl: {
-        type: "string",
-        required: true,
-        description: "URL of the file",
+    inputSchema: t.Object(
+      {
+        formId: t.String(),
+        redirectUrl: t.String({ description: "URL of the file" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, redirectUrl } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", `assets/${pathSegment(formId)}/files/`, {

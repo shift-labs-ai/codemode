@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { cockpitCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -48,18 +49,13 @@ export default function cockpit(rl: CodemodePluginAPI) {
   rl.registerAction("collection.create", {
     access: "write",
     description: "Create an entry in a collection",
-    inputSchema: {
-      collection: {
-        type: "string",
-        required: true,
-        description: "Collection name",
+    inputSchema: t.Object(
+      {
+        collection: t.String({ description: "Collection name" }),
+        data: t.Record(t.String(), t.Unknown(), { description: "Entry data as key-value pairs" }),
       },
-      data: {
-        type: "object",
-        required: true,
-        description: "Entry data as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collection, data } = input as {
         collection: string;
@@ -79,36 +75,19 @@ export default function cockpit(rl: CodemodePluginAPI) {
   rl.registerAction("collection.list", {
     access: "read",
     description: "List entries in a collection",
-    inputSchema: {
-      collection: {
-        type: "string",
-        required: true,
-        description: "Collection name",
+    inputSchema: t.Object(
+      {
+        collection: t.String({ description: "Collection name" }),
+        filter: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Filter object" })),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Array of field names to return" })),
+        sort: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Sort object (e.g. {fieldName: 1})" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        skip: t.Optional(t.Number({ description: "Number to skip" })),
+        populate: t.Optional(t.Boolean({ description: "Populate linked entries" })),
+        language: t.Optional(t.String({ description: "Language code" })),
       },
-      filter: { type: "object", required: false, description: "Filter object" },
-      fields: {
-        type: "array",
-        required: false,
-        description: "Array of field names to return",
-      },
-      sort: {
-        type: "object",
-        required: false,
-        description: "Sort object (e.g. {fieldName: 1})",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-      skip: { type: "number", required: false, description: "Number to skip" },
-      populate: {
-        type: "boolean",
-        required: false,
-        description: "Populate linked entries",
-      },
-      language: {
-        type: "string",
-        required: false,
-        description: "Language code",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         collection,
@@ -144,15 +123,14 @@ export default function cockpit(rl: CodemodePluginAPI) {
   rl.registerAction("collection.update", {
     access: "write",
     description: "Update an entry in a collection",
-    inputSchema: {
-      collection: {
-        type: "string",
-        required: true,
-        description: "Collection name",
+    inputSchema: t.Object(
+      {
+        collection: t.String({ description: "Collection name" }),
+        id: t.String({ description: "Entry _id" }),
+        data: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-      id: { type: "string", required: true, description: "Entry _id" },
-      data: { type: "object", required: true, description: "Fields to update" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collection, id, data } = input as {
         collection: string;
@@ -175,14 +153,13 @@ export default function cockpit(rl: CodemodePluginAPI) {
   rl.registerAction("form.submit", {
     access: "write",
     description: "Submit a form",
-    inputSchema: {
-      form: { type: "string", required: true, description: "Form name" },
-      data: {
-        type: "object",
-        required: true,
-        description: "Form data as key-value pairs",
+    inputSchema: t.Object(
+      {
+        form: t.String({ description: "Form name" }),
+        data: t.Record(t.String(), t.Unknown(), { description: "Form data as key-value pairs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { form, data } = input as {
         form: string;
@@ -199,13 +176,12 @@ export default function cockpit(rl: CodemodePluginAPI) {
   rl.registerAction("singleton.get", {
     access: "read",
     description: "Get a singleton's data",
-    inputSchema: {
-      singleton: {
-        type: "string",
-        required: true,
-        description: "Singleton name",
+    inputSchema: t.Object(
+      {
+        singleton: t.String({ description: "Singleton name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { singleton } = input as { singleton: string };
       return apiRequest(ctx, "GET", `singletons/get/${pathSegment(singleton)}`);

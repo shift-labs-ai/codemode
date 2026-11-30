@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { harvestCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function hv(
   ctx: ActionContext,
@@ -51,13 +52,12 @@ function registerCrud(
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      properties: {
-        type: "object",
-        required: true,
-        description: `${resource} data`,
+    inputSchema: t.Object(
+      {
+        properties: t.Record(t.String(), t.Unknown(), { description: `${resource} data` }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return hv(
         ctx,
@@ -70,9 +70,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return hv(
         ctx,
@@ -84,10 +87,13 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${resource}s`,
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -99,14 +105,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, properties } = input as {
         id: number;
@@ -118,9 +123,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await hv(
         ctx,
@@ -175,36 +183,19 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.create", {
     access: "write",
     description: "Create a time entry",
-    inputSchema: {
-      projectId: { type: "number", required: true, description: "Project ID" },
-      taskId: { type: "number", required: true, description: "Task ID" },
-      spentDate: {
-        type: "string",
-        required: true,
-        description: "Date (YYYY-MM-DD)",
+    inputSchema: t.Object(
+      {
+        projectId: t.Number({ description: "Project ID" }),
+        taskId: t.Number({ description: "Task ID" }),
+        spentDate: t.String({ description: "Date (YYYY-MM-DD)" }),
+        hours: t.Optional(t.Number({ description: "Hours (for duration-based)" })),
+        startedTime: t.Optional(t.String({ description: "Start time HH:MM (for start/end)" })),
+        endedTime: t.Optional(t.String({ description: "End time HH:MM" })),
+        notes: t.Optional(t.String({ description: "Notes" })),
+        userId: t.Optional(t.Number({ description: "User ID (admin only)" })),
       },
-      hours: {
-        type: "number",
-        required: false,
-        description: "Hours (for duration-based)",
-      },
-      startedTime: {
-        type: "string",
-        required: false,
-        description: "Start time HH:MM (for start/end)",
-      },
-      endedTime: {
-        type: "string",
-        required: false,
-        description: "End time HH:MM",
-      },
-      notes: { type: "string", required: false, description: "Notes" },
-      userId: {
-        type: "number",
-        required: false,
-        description: "User ID (admin only)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         projectId,
@@ -233,9 +224,12 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.get", {
     access: "read",
     description: "Get a time entry",
-    inputSchema: {
-      id: { type: "number", required: true, description: "Time entry ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: "Time entry ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return hv(
         ctx,
@@ -248,30 +242,17 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.list", {
     access: "read",
     description: "List time entries",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page" },
-      from: {
-        type: "string",
-        required: false,
-        description: "From date (YYYY-MM-DD)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page" })),
+        from: t.Optional(t.String({ description: "From date (YYYY-MM-DD)" })),
+        to: t.Optional(t.String({ description: "To date (YYYY-MM-DD)" })),
+        userId: t.Optional(t.Number({ description: "Filter by user" })),
+        projectId: t.Optional(t.Number({ description: "Filter by project" })),
       },
-      to: {
-        type: "string",
-        required: false,
-        description: "To date (YYYY-MM-DD)",
-      },
-      userId: {
-        type: "number",
-        required: false,
-        description: "Filter by user",
-      },
-      projectId: {
-        type: "number",
-        required: false,
-        description: "Filter by project",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page, from, to, userId, projectId } = (input ??
         {}) as Record<string, unknown>;
@@ -292,14 +273,13 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.update", {
     access: "write",
     description: "Update a time entry",
-    inputSchema: {
-      id: { type: "number", required: true, description: "Time entry ID" },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: "Time entry ID" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, properties } = input as {
         id: number;
@@ -312,9 +292,12 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.delete", {
     access: "write",
     description: "Delete a time entry",
-    inputSchema: {
-      id: { type: "number", required: true, description: "Time entry ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: "Time entry ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await hv(
         ctx,
@@ -328,9 +311,12 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.restart", {
     access: "write",
     description: "Restart a stopped time entry",
-    inputSchema: {
-      id: { type: "number", required: true, description: "Time entry ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: "Time entry ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return hv(
         ctx,
@@ -343,9 +329,12 @@ export default function harvest(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.stop", {
     access: "write",
     description: "Stop a running time entry",
-    inputSchema: {
-      id: { type: "number", required: true, description: "Time entry ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: "Time entry ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return hv(
         ctx,

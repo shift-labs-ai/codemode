@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { clearbitCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -35,54 +36,21 @@ export default function clearbit(rl: CodemodePluginAPI) {
   rl.registerAction("person.enrich", {
     access: "read",
     description: "Look up a person by email address",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Email address" },
-      givenName: {
-        type: "string",
-        required: false,
-        description: "First name hint",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email address" }),
+        givenName: t.Optional(t.String({ description: "First name hint" })),
+        familyName: t.Optional(t.String({ description: "Last name hint" })),
+        ipAddress: t.Optional(t.String({ description: "IP address hint" })),
+        location: t.Optional(t.String({ description: "Location hint" })),
+        company: t.Optional(t.String({ description: "Company name hint" })),
+        companyDomain: t.Optional(t.String({ description: "Company domain hint" })),
+        linkedin: t.Optional(t.String({ description: "LinkedIn URL hint" })),
+        twitter: t.Optional(t.String({ description: "Twitter handle hint" })),
+        facebook: t.Optional(t.String({ description: "Facebook URL hint" })),
       },
-      familyName: {
-        type: "string",
-        required: false,
-        description: "Last name hint",
-      },
-      ipAddress: {
-        type: "string",
-        required: false,
-        description: "IP address hint",
-      },
-      location: {
-        type: "string",
-        required: false,
-        description: "Location hint",
-      },
-      company: {
-        type: "string",
-        required: false,
-        description: "Company name hint",
-      },
-      companyDomain: {
-        type: "string",
-        required: false,
-        description: "Company domain hint",
-      },
-      linkedin: {
-        type: "string",
-        required: false,
-        description: "LinkedIn URL hint",
-      },
-      twitter: {
-        type: "string",
-        required: false,
-        description: "Twitter handle hint",
-      },
-      facebook: {
-        type: "string",
-        required: false,
-        description: "Facebook URL hint",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         email,
@@ -113,29 +81,16 @@ export default function clearbit(rl: CodemodePluginAPI) {
   rl.registerAction("company.enrich", {
     access: "read",
     description: "Look up a company by domain",
-    inputSchema: {
-      domain: { type: "string", required: true, description: "Company domain" },
-      companyName: {
-        type: "string",
-        required: false,
-        description: "Company name hint",
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Company domain" }),
+        companyName: t.Optional(t.String({ description: "Company name hint" })),
+        linkedin: t.Optional(t.String({ description: "LinkedIn URL hint" })),
+        twitter: t.Optional(t.String({ description: "Twitter handle hint" })),
+        facebook: t.Optional(t.String({ description: "Facebook URL hint" })),
       },
-      linkedin: {
-        type: "string",
-        required: false,
-        description: "LinkedIn URL hint",
-      },
-      twitter: {
-        type: "string",
-        required: false,
-        description: "Twitter handle hint",
-      },
-      facebook: {
-        type: "string",
-        required: false,
-        description: "Facebook URL hint",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain, companyName, linkedin, twitter, facebook } = (input ??
         {}) as Record<string, unknown>;
@@ -151,13 +106,12 @@ export default function clearbit(rl: CodemodePluginAPI) {
   rl.registerAction("company.autocomplete", {
     access: "read",
     description: "Autocomplete company names",
-    inputSchema: {
-      name: {
-        type: "string",
-        required: true,
-        description: "Partial company name",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Partial company name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name } = input as { name: string };
       return apiRequest(ctx, "autocomplete", "companies/suggest", {

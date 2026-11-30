@@ -6,6 +6,8 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { copperCredential } from "./credentials.js";
+import * as t from "typebox";
+import type { TSchema } from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -55,46 +57,44 @@ function registerCrud(
   endpoint: string,
   idParam: string,
   nameRequired: boolean,
-  extraCreateFields?: Record<
-    string,
-    { type: string; required: boolean; description: string }
-  >,
+  extraCreateFields: Record<string, TSchema> = {},
 ) {
+  /** Copper's other fields for the resource, which the API takes as they are. */
+  const fields = (purpose: string) =>
+    t.Record(t.String(), t.Unknown(), {
+      description: `${purpose} Copper ${resource} fields by their API names, sent as given`,
+    });
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      ...(nameRequired
-        ? {
-            name: {
-              type: "string",
-              required: true,
-              description: `${resource} name`,
-            },
-          }
-        : {}),
-      ...extraCreateFields,
-    },
+    inputSchema: t.Object(
+      {
+        ...(nameRequired
+          ? { name: t.String({ description: `${resource} name` }) }
+          : {}),
+        ...extraCreateFields,
+        fields: t.Optional(fields("Other")),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
-      return apiRequest(
-        ctx,
-        "POST",
-        endpoint,
-        (input ?? {}) as Record<string, unknown>,
-      );
+      const { fields: other, ...declared } = input as Record<string, unknown>;
+      return apiRequest(ctx, "POST", endpoint, {
+        ...(other as Record<string, unknown> | undefined),
+        ...declared,
+      });
     },
   });
 
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: {
-      [idParam]: {
-        type: "string",
-        required: true,
-        description: `${resource} ID`,
+    inputSchema: t.Object(
+      {
+        [idParam]: t.String({ description: `${resource} ID` }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -107,9 +107,12 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `Search/list ${resource}s`,
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       return searchAll(ctx, `${endpoint}/search`, undefined, limit);
@@ -119,29 +122,36 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      [idParam]: {
-        type: "string",
-        required: true,
-        description: `${resource} ID`,
+    inputSchema: t.Object(
+      {
+        [idParam]: t.String({ description: `${resource} ID` }),
+        fields: fields("The"),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
-      const { [idParam]: id, ...body } = input as Record<string, unknown>;
-      return apiRequest(ctx, "PUT", `${endpoint}/${pathSegment(id)}`, body);
+      const { [idParam]: id, fields: changes } = input as Record<
+        string,
+        unknown
+      >;
+      return apiRequest(
+        ctx,
+        "PUT",
+        `${endpoint}/${pathSegment(id)}`,
+        changes as Record<string, unknown>,
+      );
     },
   });
 
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: {
-      [idParam]: {
-        type: "string",
-        required: true,
-        description: `${resource} ID`,
+    inputSchema: t.Object(
+      {
+        [idParam]: t.String({ description: `${resource} ID` }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -176,16 +186,8 @@ export default function copper(rl: CodemodePluginAPI) {
   registerCrud(rl, "company", "companies", "companyId", true);
   registerCrud(rl, "lead", "leads", "leadId", true);
   registerCrud(rl, "opportunity", "opportunities", "opportunityId", true, {
-    customerSourceId: {
-      type: "string",
-      required: true,
-      description: "Customer source ID",
-    },
-    primaryContactId: {
-      type: "string",
-      required: true,
-      description: "Primary contact ID",
-    },
+    customerSourceId: t.String({ description: "Customer source ID" }),
+    primaryContactId: t.String({ description: "Primary contact ID" }),
   });
   registerCrud(rl, "person", "people", "personId", true);
   registerCrud(rl, "project", "projects", "projectId", true);
@@ -195,9 +197,12 @@ export default function copper(rl: CodemodePluginAPI) {
   rl.registerAction("customerSource.list", {
     access: "read",
     description: "List customer sources",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(
         ctx,
@@ -213,9 +218,12 @@ export default function copper(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       return searchAll(ctx, "users/search", undefined, limit);

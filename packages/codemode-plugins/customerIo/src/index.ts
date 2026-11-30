@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { customerIoCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Customer.io call on the Track or App API. */
 async function apiRequest(
@@ -70,13 +71,12 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.get", {
     access: "read",
     description: "Get a campaign by ID",
-    inputSchema: {
-      campaignId: {
-        type: "number",
-        required: true,
-        description: "Campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.Number({ description: "Campaign ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId } = input as { campaignId: number };
       const data = (await apiRequest(
@@ -104,28 +104,15 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.getMetrics", {
     access: "read",
     description: "Get campaign metrics",
-    inputSchema: {
-      campaignId: {
-        type: "number",
-        required: true,
-        description: "Campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.Number({ description: "Campaign ID" }),
+        period: t.Optional(t.String({ description: "Period: days (default), weeks, months" })),
+        steps: t.Optional(t.Number({ description: "Number of steps/periods" })),
+        type: t.Optional(t.String({ description: "Metric type: email, webhook, push, slack, urbanAirship" })),
       },
-      period: {
-        type: "string",
-        required: false,
-        description: "Period: days (default), weeks, months",
-      },
-      steps: {
-        type: "number",
-        required: false,
-        description: "Number of steps/periods",
-      },
-      type: {
-        type: "string",
-        required: false,
-        description: "Metric type: email, webhook, push, slack, urbanAirship",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, period, steps, type } = (input ?? {}) as Record<
         string,
@@ -152,24 +139,15 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("customer.upsert", {
     access: "write",
     description: "Create or update a customer",
-    inputSchema: {
-      id: {
-        type: "string",
-        required: true,
-        description: "Customer ID (your internal ID)",
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Customer ID (your internal ID)" }),
+        email: t.Optional(t.String({ description: "Email address" })),
+        createdAt: t.Optional(t.String({ description: "Created at (ISO 8601)" })),
+        attributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom attributes as key-value pairs" })),
       },
-      email: { type: "string", required: false, description: "Email address" },
-      createdAt: {
-        type: "string",
-        required: false,
-        description: "Created at (ISO 8601)",
-      },
-      attributes: {
-        type: "object",
-        required: false,
-        description: "Custom attributes as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, email, createdAt, attributes } = input as Record<
         string,
@@ -196,9 +174,12 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("customer.delete", {
     access: "write",
     description: "Delete a customer",
-    inputSchema: {
-      id: { type: "string", required: true, description: "Customer ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Customer ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id } = input as { id: string };
       await apiRequest(ctx, "track", "DELETE", `customers/${pathSegment(id)}`);
@@ -211,24 +192,15 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("event.track", {
     access: "write",
     description: "Track an event for a customer",
-    inputSchema: {
-      customerId: {
-        type: "string",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.String({ description: "Customer ID" }),
+        eventName: t.String({ description: "Event name" }),
+        type: t.Optional(t.String({ description: "Event type (e.g. page)" })),
+        data: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom event attributes" })),
       },
-      eventName: { type: "string", required: true, description: "Event name" },
-      type: {
-        type: "string",
-        required: false,
-        description: "Event type (e.g. page)",
-      },
-      data: {
-        type: "object",
-        required: false,
-        description: "Custom event attributes",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { customerId, eventName, type, data } = input as Record<
         string,
@@ -253,14 +225,13 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("event.trackAnonymous", {
     access: "write",
     description: "Track an anonymous event (not tied to a customer)",
-    inputSchema: {
-      eventName: { type: "string", required: true, description: "Event name" },
-      data: {
-        type: "object",
-        required: false,
-        description: "Custom event attributes",
+    inputSchema: t.Object(
+      {
+        eventName: t.String({ description: "Event name" }),
+        data: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom event attributes" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventName, data } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name: eventName };
@@ -275,14 +246,13 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("segment.addCustomers", {
     access: "write",
     description: "Add customers to a manual segment",
-    inputSchema: {
-      segmentId: { type: "number", required: true, description: "Segment ID" },
-      customerIds: {
-        type: "array",
-        required: true,
-        description: "Array of customer IDs",
+    inputSchema: t.Object(
+      {
+        segmentId: t.Number({ description: "Segment ID" }),
+        customerIds: t.Array(t.Unknown(), { description: "Array of customer IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { segmentId, customerIds } = input as {
         segmentId: number;
@@ -304,14 +274,13 @@ export default function customerIo(rl: CodemodePluginAPI) {
   rl.registerAction("segment.removeCustomers", {
     access: "write",
     description: "Remove customers from a manual segment",
-    inputSchema: {
-      segmentId: { type: "number", required: true, description: "Segment ID" },
-      customerIds: {
-        type: "array",
-        required: true,
-        description: "Array of customer IDs",
+    inputSchema: t.Object(
+      {
+        segmentId: t.Number({ description: "Segment ID" }),
+        customerIds: t.Array(t.Unknown(), { description: "Array of customer IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { segmentId, customerIds } = input as {
         segmentId: number;

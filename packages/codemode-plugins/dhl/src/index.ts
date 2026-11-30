@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { dhlCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function dhl(rl: CodemodePluginAPI) {
   rl.setName("dhl");
@@ -18,18 +19,13 @@ export default function dhl(rl: CodemodePluginAPI) {
   rl.registerAction("shipment.track", {
     access: "read",
     description: "Get tracking details for a shipment",
-    inputSchema: {
-      trackingNumber: {
-        type: "string",
-        required: true,
-        description: "DHL tracking number",
+    inputSchema: t.Object(
+      {
+        trackingNumber: t.String({ description: "DHL tracking number" }),
+        recipientPostalCode: t.Optional(t.String({ description: "Recipient postal code for more detailed info" })),
       },
-      recipientPostalCode: {
-        type: "string",
-        required: false,
-        description: "Recipient postal code for more detailed info",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { trackingNumber, recipientPostalCode } = input as Record<
         string,

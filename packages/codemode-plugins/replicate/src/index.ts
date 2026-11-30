@@ -27,6 +27,7 @@ import {
   pathSegments,
   pathWithin,
 } from "@shiftlabs/codemode";
+import * as t from "typebox";
 import {
   mediaDir,
   readImageInput,
@@ -201,40 +202,29 @@ export default function replicate(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Generate an image via Replicate. Default model is black-forest-labs/flux-dev. Writes the image(s) to disk and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Detailed description of the image",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({ description: "Detailed description of the image" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description:
+              "Replicate model id, e.g. black-forest-labs/flux-dev (default), black-forest-labs/flux-schnell, stability-ai/stable-diffusion-3.5-large",
+          }),
+        ),
+        size: t.Optional(t.String({ description: "WxH (default: 1024x1024)" })),
+        n: t.Optional(
+          t.Number({ description: "Number of images (default: 1, max: 4)" }),
+        ),
+        timeoutMs: t.Optional(
+          t.Number({
+            description:
+              "Max ms to wait for the prediction to finish (default: 300000 = 5 minutes)",
+          }),
+        ),
       },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description:
-          "Replicate model id, e.g. black-forest-labs/flux-dev (default), black-forest-labs/flux-schnell, stability-ai/stable-diffusion-3.5-large",
-      },
-      size: {
-        type: "string",
-        required: false,
-        description: "WxH (default: 1024x1024)",
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of images (default: 1, max: 4)",
-      },
-      timeoutMs: {
-        type: "number",
-        required: false,
-        description:
-          "Max ms to wait for the prediction to finish (default: 300000 = 5 minutes)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as CreateInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {
@@ -273,42 +263,37 @@ export default function replicate(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Edit a local image via Replicate: give the file path and describe the change. Default model is black-forest-labs/flux-kontext-pro (input key `input_image`); other models may name their image input differently — override with `imageInputKey` (e.g. google/nano-banana uses `image_input`, which is sent as an array). Writes the edited image(s) to disk and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Instruction describing the edit to apply",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({
+          description: "Instruction describing the edit to apply",
+        }),
+        imagePath: t.String({
+          description:
+            "Path to the source image file (jpeg/png/gif/webp). Sent as a data URI — Replicate recommends hosted URLs for files over ~256 KB, so very large images may be rejected.",
+        }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description:
+              "Edit-capable Replicate model id, e.g. black-forest-labs/flux-kontext-pro (default), black-forest-labs/flux-kontext-max, google/nano-banana",
+          }),
+        ),
+        imageInputKey: t.Optional(
+          t.String({
+            description:
+              "Name of the model's image input field (default: input_image). Keys ending in `_input` are sent as an array.",
+          }),
+        ),
+        timeoutMs: t.Optional(
+          t.Number({
+            description:
+              "Max ms to wait for the prediction to finish (default: 300000 = 5 minutes)",
+          }),
+        ),
       },
-      imagePath: {
-        type: "string",
-        required: true,
-        description:
-          "Path to the source image file (jpeg/png/gif/webp). Sent as a data URI — Replicate recommends hosted URLs for files over ~256 KB, so very large images may be rejected.",
-      },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description:
-          "Edit-capable Replicate model id, e.g. black-forest-labs/flux-kontext-pro (default), black-forest-labs/flux-kontext-max, google/nano-banana",
-      },
-      imageInputKey: {
-        type: "string",
-        required: false,
-        description:
-          "Name of the model's image input field (default: input_image). Keys ending in `_input` are sent as an array.",
-      },
-      timeoutMs: {
-        type: "number",
-        required: false,
-        description:
-          "Max ms to wait for the prediction to finish (default: 300000 = 5 minutes)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as EditInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {

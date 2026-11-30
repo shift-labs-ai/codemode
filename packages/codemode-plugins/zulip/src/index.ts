@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { zulipCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** Zulip takes form-encoded parameters; nested values are JSON strings. */
 function zulipParams(body: Record<string, unknown>): Record<string, unknown> {
@@ -68,14 +69,13 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendPrivate", {
     access: "write",
     description: "Send a private/direct message",
-    inputSchema: {
-      to: {
-        type: "string",
-        required: true,
-        description: "Comma-separated emails",
+    inputSchema: t.Object(
+      {
+        to: t.String({ description: "Comma-separated emails" }),
+        content: t.String(),
       },
-      content: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "messages", {
@@ -89,15 +89,14 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendStream", {
     access: "write",
     description: "Send a message to a stream",
-    inputSchema: {
-      stream: {
-        type: "string",
-        required: true,
-        description: "Stream name or ID",
+    inputSchema: t.Object(
+      {
+        stream: t.String({ description: "Stream name or ID" }),
+        topic: t.String(),
+        content: t.String(),
       },
-      topic: { type: "string", required: true },
-      content: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "messages", {
@@ -112,7 +111,12 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("message.get", {
     access: "read",
     description: "Get a message by ID",
-    inputSchema: { messageId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        messageId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -125,11 +129,14 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("message.update", {
     access: "write",
     description: "Update a message",
-    inputSchema: {
-      messageId: { type: "string", required: true },
-      content: { type: "string", required: false },
-      topic: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        messageId: t.String(),
+        content: t.Optional(t.String()),
+        topic: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { messageId, ...fields } = input as Record<string, unknown>;
       return apiRequest(
@@ -144,7 +151,12 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message",
-    inputSchema: { messageId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        messageId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -159,10 +171,13 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("stream.list", {
     access: "read",
     description: "List all streams",
-    inputSchema: {
-      includePublic: { type: "boolean", required: false },
-      includeSubscribed: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        includePublic: t.Optional(t.Boolean()),
+        includeSubscribed: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -180,7 +195,7 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("stream.listSubscribed", {
     access: "read",
     description: "List subscribed streams",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       const data = (await apiRequest(
         ctx,
@@ -194,11 +209,14 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("stream.create", {
     access: "write",
     description: "Subscribe to / create a stream",
-    inputSchema: {
-      name: { type: "string", required: true },
-      description: { type: "string", required: false },
-      inviteOnly: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        description: t.Optional(t.String()),
+        inviteOnly: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -214,12 +232,15 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("stream.update", {
     access: "write",
     description: "Update a stream",
-    inputSchema: {
-      streamId: { type: "string", required: true },
-      description: { type: "string", required: false },
-      newName: { type: "string", required: false },
-      isPrivate: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        streamId: t.String(),
+        description: t.Optional(t.String()),
+        newName: t.Optional(t.String()),
+        isPrivate: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { streamId, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -234,7 +255,12 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("stream.delete", {
     access: "write",
     description: "Delete a stream",
-    inputSchema: { streamId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        streamId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -249,7 +275,12 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by ID",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -262,7 +293,7 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List all users",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       const data = (await apiRequest(ctx, "GET", "users")) as Record<
         string,
@@ -275,12 +306,15 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user",
-    inputSchema: {
-      email: { type: "string", required: true },
-      password: { type: "string", required: true },
-      fullName: { type: "string", required: true },
-      shortName: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        password: t.String(),
+        fullName: t.String(),
+        shortName: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "users", {
@@ -295,11 +329,14 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user",
-    inputSchema: {
-      userId: { type: "string", required: true },
-      fullName: { type: "string", required: false },
-      role: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+        fullName: t.Optional(t.String()),
+        role: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -312,7 +349,12 @@ export default function zulip(rl: CodemodePluginAPI) {
   rl.registerAction("user.deactivate", {
     access: "write",
     description: "Deactivate a user",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { philipsHueCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -48,7 +49,12 @@ export default function philipsHue(rl: CodemodePluginAPI) {
   rl.registerAction("light.get", {
     access: "read",
     description: "Get a light by ID",
-    inputSchema: { lightId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        lightId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { lightId } = input as Record<string, unknown>;
       return apiRequest(
@@ -62,7 +68,12 @@ export default function philipsHue(rl: CodemodePluginAPI) {
   rl.registerAction("light.list", {
     access: "read",
     description: "List all lights",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(
         ctx,
@@ -82,50 +93,21 @@ export default function philipsHue(rl: CodemodePluginAPI) {
   rl.registerAction("light.update", {
     access: "write",
     description: "Update a light's state (on/off, brightness, color, etc.)",
-    inputSchema: {
-      lightId: { type: "string", required: true },
-      on: {
-        type: "boolean",
-        required: true,
-        description: "Turn light on or off",
+    inputSchema: t.Object(
+      {
+        lightId: t.String(),
+        on: t.Boolean({ description: "Turn light on or off" }),
+        bri: t.Optional(t.Number({ description: "Brightness (1-254)" })),
+        hue: t.Optional(t.Number({ description: "Hue (0-65535)" })),
+        sat: t.Optional(t.Number({ description: "Saturation (0-254)" })),
+        ct: t.Optional(t.Number({ description: "Color temperature (153-500 mirek)" })),
+        xy: t.Optional(t.String({ description: "CIE color as 'x,y' (e.g. 0.5,0.5)" })),
+        transitiontime: t.Optional(t.Number({ description: "Transition time in seconds" })),
+        alert: t.Optional(t.String({ description: "none, select, or lselect" })),
+        effect: t.Optional(t.String({ description: "none or colorloop" })),
       },
-      bri: {
-        type: "number",
-        required: false,
-        description: "Brightness (1-254)",
-      },
-      hue: { type: "number", required: false, description: "Hue (0-65535)" },
-      sat: {
-        type: "number",
-        required: false,
-        description: "Saturation (0-254)",
-      },
-      ct: {
-        type: "number",
-        required: false,
-        description: "Color temperature (153-500 mirek)",
-      },
-      xy: {
-        type: "string",
-        required: false,
-        description: "CIE color as 'x,y' (e.g. 0.5,0.5)",
-      },
-      transitiontime: {
-        type: "number",
-        required: false,
-        description: "Transition time in seconds",
-      },
-      alert: {
-        type: "string",
-        required: false,
-        description: "none, select, or lselect",
-      },
-      effect: {
-        type: "string",
-        required: false,
-        description: "none or colorloop",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { on: p.on };
@@ -155,7 +137,12 @@ export default function philipsHue(rl: CodemodePluginAPI) {
   rl.registerAction("light.delete", {
     access: "write",
     description: "Delete a light from the bridge",
-    inputSchema: { lightId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        lightId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { lightId } = input as Record<string, unknown>;
       return apiRequest(

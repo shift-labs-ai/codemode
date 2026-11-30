@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { segmentCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -35,21 +36,16 @@ export default function segment(rl: CodemodePluginAPI) {
   rl.registerAction("identify.create", {
     access: "write",
     description: "Identify a user (tie user to traits)",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: false,
-        description: "User ID (or anonymousId will be generated)",
+    inputSchema: t.Object(
+      {
+        userId: t.Optional(t.String({ description: "User ID (or anonymousId will be generated)" })),
+        anonymousId: t.Optional(t.String()),
+        traits: t.Optional(t.Record(t.String(), t.Unknown(), { description: "User traits key-value pairs" })),
+        context: t.Optional(t.Record(t.String(), t.Unknown())),
+        integrations: t.Optional(t.Record(t.String(), t.Unknown())),
       },
-      anonymousId: { type: "string", required: false },
-      traits: {
-        type: "object",
-        required: false,
-        description: "User traits key-value pairs",
-      },
-      context: { type: "object", required: false },
-      integrations: { type: "object", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -65,18 +61,17 @@ export default function segment(rl: CodemodePluginAPI) {
   rl.registerAction("track.event", {
     access: "write",
     description: "Track an event",
-    inputSchema: {
-      event: { type: "string", required: true, description: "Event name" },
-      userId: { type: "string", required: false },
-      anonymousId: { type: "string", required: false },
-      properties: {
-        type: "object",
-        required: false,
-        description: "Event properties",
+    inputSchema: t.Object(
+      {
+        event: t.String({ description: "Event name" }),
+        userId: t.Optional(t.String()),
+        anonymousId: t.Optional(t.String()),
+        properties: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Event properties" })),
+        context: t.Optional(t.Record(t.String(), t.Unknown())),
+        integrations: t.Optional(t.Record(t.String(), t.Unknown())),
       },
-      context: { type: "object", required: false },
-      integrations: { type: "object", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { event: p.event };
@@ -92,14 +87,17 @@ export default function segment(rl: CodemodePluginAPI) {
   rl.registerAction("track.page", {
     access: "write",
     description: "Track a page view",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Page name" },
-      userId: { type: "string", required: false },
-      anonymousId: { type: "string", required: false },
-      properties: { type: "object", required: false },
-      context: { type: "object", required: false },
-      integrations: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Page name" }),
+        userId: t.Optional(t.String()),
+        anonymousId: t.Optional(t.String()),
+        properties: t.Optional(t.Record(t.String(), t.Unknown())),
+        context: t.Optional(t.Record(t.String(), t.Unknown())),
+        integrations: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name: p.name };
@@ -115,14 +113,17 @@ export default function segment(rl: CodemodePluginAPI) {
   rl.registerAction("group.add", {
     access: "write",
     description: "Associate a user with a group",
-    inputSchema: {
-      groupId: { type: "string", required: true },
-      userId: { type: "string", required: false },
-      anonymousId: { type: "string", required: false },
-      traits: { type: "object", required: false, description: "Group traits" },
-      context: { type: "object", required: false },
-      integrations: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        groupId: t.String(),
+        userId: t.Optional(t.String()),
+        anonymousId: t.Optional(t.String()),
+        traits: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Group traits" })),
+        context: t.Optional(t.Record(t.String(), t.Unknown())),
+        integrations: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { groupId: p.groupId };

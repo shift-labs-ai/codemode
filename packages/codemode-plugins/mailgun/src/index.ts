@@ -1,5 +1,6 @@
 import { credentialJson, pathSegment, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { mailgunCredential, mailgunRegion } from "./credentials.js";
+import * as t from "typebox";
 
 export default function mailgun(rl: CodemodePluginAPI) {
   rl.setName("mailgun");
@@ -32,31 +33,18 @@ export default function mailgun(rl: CodemodePluginAPI) {
   rl.registerAction("email.send", {
     access: "write",
     description: "Send an email via Mailgun",
-    inputSchema: {
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient email(s), comma-separated",
+    inputSchema: t.Object(
+      {
+        to: t.String({ description: "Recipient email(s), comma-separated" }),
+        from: t.String({ description: "Sender (e.g. 'Name <user@domain.com>')" }),
+        subject: t.String(),
+        text: t.Optional(t.String({ description: "Plain text body" })),
+        html: t.Optional(t.String({ description: "HTML body" })),
+        cc: t.Optional(t.String({ description: "CC recipients, comma-separated" })),
+        bcc: t.Optional(t.String({ description: "BCC recipients, comma-separated" })),
       },
-      from: {
-        type: "string",
-        required: true,
-        description: "Sender (e.g. 'Name <user@domain.com>')",
-      },
-      subject: { type: "string", required: true },
-      text: { type: "string", required: false, description: "Plain text body" },
-      html: { type: "string", required: false, description: "HTML body" },
-      cc: {
-        type: "string",
-        required: false,
-        description: "CC recipients, comma-separated",
-      },
-      bcc: {
-        type: "string",
-        required: false,
-        description: "BCC recipients, comma-separated",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { to, from, subject, text, html, cc, bcc } = input as Record<
         string,

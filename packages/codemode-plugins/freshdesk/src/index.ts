@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { freshdeskCredential } from "./credentials.js";
+import * as t from "typebox";
 
 const STATUS: Record<string, number> = {
   open: 2,
@@ -76,79 +77,29 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.create", {
     access: "write",
     description: "Create a ticket",
-    inputSchema: {
-      email: {
-        type: "string",
-        required: false,
-        description: "Requester email",
+    inputSchema: t.Object(
+      {
+        email: t.Optional(t.String({ description: "Requester email" })),
+        requesterId: t.Optional(t.Number({ description: "Requester user ID" })),
+        phone: t.Optional(t.String({ description: "Requester phone" })),
+        subject: t.Optional(t.String({ description: "Ticket subject" })),
+        description: t.Optional(t.String({ description: "Ticket description (HTML)" })),
+        status: t.String({ description: "open, pending, resolved, closed" }),
+        priority: t.String({ description: "low, medium, high, urgent" }),
+        source: t.Optional(t.String({ description: "email, portal, phone, chat, feedbackWidget, mobihelp, outboundEmail" })),
+        type: t.Optional(t.String({ description: "Question, Incident, Problem, Feature Request, Refund" })),
+        responderId: t.Optional(t.Number({ description: "Agent ID" })),
+        groupId: t.Optional(t.Number({ description: "Group ID" })),
+        productId: t.Optional(t.Number({ description: "Product ID" })),
+        companyId: t.Optional(t.Number({ description: "Company ID" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tags" })),
+        ccEmails: t.Optional(t.Array(t.Unknown(), { description: "CC email addresses" })),
+        dueBy: t.Optional(t.String({ description: "Due date (ISO 8601)" })),
+        frDueBy: t.Optional(t.String({ description: "First response due date" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields as key-value pairs" })),
       },
-      requesterId: {
-        type: "number",
-        required: false,
-        description: "Requester user ID",
-      },
-      phone: {
-        type: "string",
-        required: false,
-        description: "Requester phone",
-      },
-      subject: {
-        type: "string",
-        required: false,
-        description: "Ticket subject",
-      },
-      description: {
-        type: "string",
-        required: false,
-        description: "Ticket description (HTML)",
-      },
-      status: {
-        type: "string",
-        required: true,
-        description: "open, pending, resolved, closed",
-      },
-      priority: {
-        type: "string",
-        required: true,
-        description: "low, medium, high, urgent",
-      },
-      source: {
-        type: "string",
-        required: false,
-        description:
-          "email, portal, phone, chat, feedbackWidget, mobihelp, outboundEmail",
-      },
-      type: {
-        type: "string",
-        required: false,
-        description: "Question, Incident, Problem, Feature Request, Refund",
-      },
-      responderId: { type: "number", required: false, description: "Agent ID" },
-      groupId: { type: "number", required: false, description: "Group ID" },
-      productId: { type: "number", required: false, description: "Product ID" },
-      companyId: { type: "number", required: false, description: "Company ID" },
-      tags: { type: "array", required: false, description: "Tags" },
-      ccEmails: {
-        type: "array",
-        required: false,
-        description: "CC email addresses",
-      },
-      dueBy: {
-        type: "string",
-        required: false,
-        description: "Due date (ISO 8601)",
-      },
-      frDueBy: {
-        type: "string",
-        required: false,
-        description: "First response due date",
-      },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const i = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -178,9 +129,12 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.get", {
     access: "read",
     description: "Get a ticket by ID",
-    inputSchema: {
-      ticketId: { type: "string", required: true, description: "Ticket ID" },
-    },
+    inputSchema: t.Object(
+      {
+        ticketId: t.String({ description: "Ticket ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -193,48 +147,19 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.list", {
     access: "read",
     description: "List tickets",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 30)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
+        requesterId: t.Optional(t.String({ description: "Filter by requester ID" })),
+        requesterEmail: t.Optional(t.String({ description: "Filter by requester email" })),
+        companyId: t.Optional(t.String({ description: "Filter by company ID" })),
+        updatedSince: t.Optional(t.String({ description: "Filter by updated since (ISO 8601)" })),
+        orderBy: t.Optional(t.String({ description: "created_at, due_by, updated_at" })),
+        orderType: t.Optional(t.String({ description: "asc or desc" })),
+        include: t.Optional(t.String({ description: "Comma-separated: requester, company, stats, description" })),
       },
-      requesterId: {
-        type: "string",
-        required: false,
-        description: "Filter by requester ID",
-      },
-      requesterEmail: {
-        type: "string",
-        required: false,
-        description: "Filter by requester email",
-      },
-      companyId: {
-        type: "string",
-        required: false,
-        description: "Filter by company ID",
-      },
-      updatedSince: {
-        type: "string",
-        required: false,
-        description: "Filter by updated since (ISO 8601)",
-      },
-      orderBy: {
-        type: "string",
-        required: false,
-        description: "created_at, due_by, updated_at",
-      },
-      orderType: {
-        type: "string",
-        required: false,
-        description: "asc or desc",
-      },
-      include: {
-        type: "string",
-        required: false,
-        description: "Comma-separated: requester, company, stats, description",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         limit,
@@ -262,37 +187,24 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.update", {
     access: "write",
     description: "Update a ticket",
-    inputSchema: {
-      ticketId: { type: "string", required: true, description: "Ticket ID" },
-      status: {
-        type: "string",
-        required: false,
-        description: "open, pending, resolved, closed",
+    inputSchema: t.Object(
+      {
+        ticketId: t.String({ description: "Ticket ID" }),
+        status: t.Optional(t.String({ description: "open, pending, resolved, closed" })),
+        priority: t.Optional(t.String({ description: "low, medium, high, urgent" })),
+        source: t.Optional(t.String({ description: "Source" })),
+        type: t.Optional(t.String({ description: "Ticket type" })),
+        responderId: t.Optional(t.Number({ description: "Agent ID" })),
+        groupId: t.Optional(t.Number({ description: "Group ID" })),
+        productId: t.Optional(t.Number({ description: "Product ID" })),
+        companyId: t.Optional(t.Number({ description: "Company ID" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tags" })),
+        dueBy: t.Optional(t.String({ description: "Due date" })),
+        frDueBy: t.Optional(t.String({ description: "First response due" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields" })),
       },
-      priority: {
-        type: "string",
-        required: false,
-        description: "low, medium, high, urgent",
-      },
-      source: { type: "string", required: false, description: "Source" },
-      type: { type: "string", required: false, description: "Ticket type" },
-      responderId: { type: "number", required: false, description: "Agent ID" },
-      groupId: { type: "number", required: false, description: "Group ID" },
-      productId: { type: "number", required: false, description: "Product ID" },
-      companyId: { type: "number", required: false, description: "Company ID" },
-      tags: { type: "array", required: false, description: "Tags" },
-      dueBy: { type: "string", required: false, description: "Due date" },
-      frDueBy: {
-        type: "string",
-        required: false,
-        description: "First response due",
-      },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         ticketId,
@@ -329,9 +241,12 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.delete", {
     access: "write",
     description: "Delete a ticket",
-    inputSchema: {
-      ticketId: { type: "string", required: true, description: "Ticket ID" },
-    },
+    inputSchema: t.Object(
+      {
+        ticketId: t.String({ description: "Ticket ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await req(
         ctx,
@@ -347,26 +262,21 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Full name" },
-      email: { type: "string", required: false, description: "Email address" },
-      phone: { type: "string", required: false, description: "Phone number" },
-      mobile: { type: "string", required: false, description: "Mobile number" },
-      address: { type: "string", required: false, description: "Address" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Full name" }),
+        email: t.Optional(t.String({ description: "Email address" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+        mobile: t.Optional(t.String({ description: "Mobile number" })),
+        address: t.Optional(t.String({ description: "Address" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        jobTitle: t.Optional(t.String({ description: "Job title" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tags" })),
+        companyId: t.Optional(t.Number({ description: "Company ID" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields" })),
       },
-      jobTitle: { type: "string", required: false, description: "Job title" },
-      tags: { type: "array", required: false, description: "Tags" },
-      companyId: { type: "number", required: false, description: "Company ID" },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         name,
@@ -397,9 +307,12 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -412,33 +325,16 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      email: {
-        type: "string",
-        required: false,
-        description: "Filter by email",
+    inputSchema: t.Object(
+      {
+        email: t.Optional(t.String({ description: "Filter by email" })),
+        phone: t.Optional(t.String({ description: "Filter by phone" })),
+        mobile: t.Optional(t.String({ description: "Filter by mobile" })),
+        companyId: t.Optional(t.String({ description: "Filter by company ID" })),
+        state: t.Optional(t.String({ description: "verified, unverified, blocked, deleted" })),
       },
-      phone: {
-        type: "string",
-        required: false,
-        description: "Filter by phone",
-      },
-      mobile: {
-        type: "string",
-        required: false,
-        description: "Filter by mobile",
-      },
-      companyId: {
-        type: "string",
-        required: false,
-        description: "Filter by company ID",
-      },
-      state: {
-        type: "string",
-        required: false,
-        description: "verified, unverified, blocked, deleted",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, phone, mobile, companyId, state } = (input ??
         {}) as Record<string, unknown>;
@@ -455,21 +351,20 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      name: { type: "string", required: false, description: "Name" },
-      email: { type: "string", required: false, description: "Email" },
-      phone: { type: "string", required: false, description: "Phone" },
-      mobile: { type: "string", required: false, description: "Mobile" },
-      address: { type: "string", required: false, description: "Address" },
-      jobTitle: { type: "string", required: false, description: "Job title" },
-      tags: { type: "array", required: false, description: "Tags" },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        email: t.Optional(t.String({ description: "Email" })),
+        phone: t.Optional(t.String({ description: "Phone" })),
+        mobile: t.Optional(t.String({ description: "Mobile" })),
+        address: t.Optional(t.String({ description: "Address" })),
+        jobTitle: t.Optional(t.String({ description: "Job title" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tags" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         contactId,
@@ -498,9 +393,12 @@ export default function freshdesk(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await req(
         ctx,

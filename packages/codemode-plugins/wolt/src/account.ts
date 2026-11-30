@@ -352,6 +352,7 @@ async function startEmailConfirmation(
   context: Record<string, unknown>,
 ) {
   await ctx.updateConnection({ pendingConfirmationToken: token });
+  // codemode-lint-allow credential/by-hand: Wolt's emailed step-up confirmation is part of signing in, before any credential exists
   const bearer = { authorization: `Bearer ${token}` };
   const status = await http(AUTH, "/v1/access_confirmation/status", {
     method: "POST",
@@ -407,6 +408,7 @@ export async function submitConfirmation(ctx: ActionContext, code: string) {
     body: { code },
     headers: {
       ...clientHeaders(cfg),
+      // codemode-lint-allow credential/by-hand: Wolt's emailed step-up confirmation is part of signing in, before any credential exists
       authorization: `Bearer ${cfg.pendingConfirmationToken}`,
     },
   });

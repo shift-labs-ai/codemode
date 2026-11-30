@@ -6,6 +6,8 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { monicaCrmCredential } from "./credentials.js";
+import * as t from "typebox";
+import type { TSchema } from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -27,15 +29,12 @@ function registerCrud(
   rl: CodemodePluginAPI,
   resource: string,
   plural: string,
-  createSchema: Record<
-    string,
-    { type: string; required: boolean; description?: string }
-  >,
+  createSchema: Record<string, TSchema>,
 ) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: createSchema,
+    inputSchema: t.Object(createSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -50,7 +49,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -64,7 +68,12 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${plural}`,
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {
         limit: ((input ?? {}) as Record<string, unknown>).limit ?? 100,
@@ -80,10 +89,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -99,7 +111,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -131,48 +148,44 @@ export default function monicaCrm(rl: CodemodePluginAPI) {
   });
 
   registerCrud(rl, "contact", "contacts", {
-    first_name: { type: "string", required: true },
-    last_name: { type: "string", required: false },
-    gender_id: { type: "number", required: false },
+    first_name: t.String(),
+    last_name: t.Optional(t.String()),
+    gender_id: t.Optional(t.Number()),
   });
   registerCrud(rl, "activity", "activities", {
-    summary: { type: "string", required: true },
-    description: { type: "string", required: false },
-    activity_type_id: { type: "number", required: false },
+    summary: t.String(),
+    description: t.Optional(t.String()),
+    activity_type_id: t.Optional(t.Number()),
   });
   registerCrud(rl, "note", "notes", {
-    contact_id: { type: "number", required: true },
-    body: { type: "string", required: true },
+    contact_id: t.Number(),
+    body: t.String(),
   });
   registerCrud(rl, "task", "tasks", {
-    title: { type: "string", required: true },
-    contact_id: { type: "number", required: false },
+    title: t.String(),
+    contact_id: t.Optional(t.Number()),
   });
   registerCrud(rl, "tag", "tags", {
-    name: { type: "string", required: true },
+    name: t.String(),
   });
   registerCrud(rl, "journalEntry", "journal", {
-    title: { type: "string", required: true },
-    post: { type: "string", required: true },
+    title: t.String(),
+    post: t.String(),
   });
   registerCrud(rl, "reminder", "reminders", {
-    contact_id: { type: "number", required: true },
-    title: { type: "string", required: true },
-    initial_date: { type: "string", required: true },
-    frequency_type: {
-      type: "string",
-      required: true,
-      description: "one_time, week, month, year",
-    },
+    contact_id: t.Number(),
+    title: t.String(),
+    initial_date: t.String(),
+    frequency_type: t.String({ description: "one_time, week, month, year" }),
   });
   registerCrud(rl, "call", "calls", {
-    contact_id: { type: "number", required: true },
-    content: { type: "string", required: false },
-    called_at: { type: "string", required: false },
+    contact_id: t.Number(),
+    content: t.Optional(t.String()),
+    called_at: t.Optional(t.String()),
   });
   registerCrud(rl, "conversation", "conversations", {
-    contact_id: { type: "number", required: true },
-    contact_field_type_id: { type: "number", required: true },
-    happened_at: { type: "string", required: true },
+    contact_id: t.Number(),
+    contact_field_type_id: t.Number(),
+    happened_at: t.String(),
   });
 }

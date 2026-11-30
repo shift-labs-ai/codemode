@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { quickbaseCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -49,10 +50,13 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("field.list", {
     access: "read",
     description: "List all fields for a table",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(ctx, "GET", "fields", undefined, {
@@ -66,12 +70,15 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file attachment",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      recordId: { type: "string", required: true },
-      fieldId: { type: "string", required: true },
-      versionNumber: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        recordId: t.String(),
+        fieldId: t.String(),
+        versionNumber: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, recordId, fieldId, versionNumber } = input as Record<
         string,
@@ -88,20 +95,14 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("record.create", {
     access: "write",
     description: "Create records in a QuickBase table",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      data: {
-        type: "object",
-        required: true,
-        description:
-          'Array of record objects with field IDs as keys, e.g. [{"6": {"value": "test"}}]',
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        data: t.Array(t.Unknown(), { description: 'Array of record objects with field IDs as keys, e.g. [{"6": {"value": "test"}}]' }),
+        fieldsToReturn: t.Optional(t.Array(t.Unknown(), { description: "Array of field IDs to return (default: [3])" })),
       },
-      fieldsToReturn: {
-        type: "object",
-        required: false,
-        description: "Array of field IDs to return (default: [3])",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { to: p.tableId, data: p.data };
@@ -113,14 +114,13 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("record.delete", {
     access: "write",
     description: "Delete records matching a query",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      where: {
-        type: "string",
-        required: true,
-        description: "Query string, e.g. {3.EX.123}",
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        where: t.String({ description: "Query string, e.g. {3.EX.123}" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, where } = input as Record<string, unknown>;
       return apiRequest(ctx, "DELETE", "records", {
@@ -133,25 +133,16 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("record.query", {
     access: "read",
     description: "Query records from a table",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      where: {
-        type: "string",
-        required: false,
-        description: "Query string filter",
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        where: t.Optional(t.String({ description: "Query string filter" })),
+        select: t.Optional(t.Array(t.Unknown(), { description: "Array of field IDs to return" })),
+        sortBy: t.Optional(t.Array(t.Unknown(), { description: "Array of sort objects [{fieldId, order: 'ASC'|'DESC'}]" })),
+        limit: t.Optional(t.Number()),
       },
-      select: {
-        type: "object",
-        required: false,
-        description: "Array of field IDs to return",
-      },
-      sortBy: {
-        type: "object",
-        required: false,
-        description: "Array of sort objects [{fieldId, order: 'ASC'|'DESC'}]",
-      },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = { from: p.tableId };
@@ -166,24 +157,15 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("record.upsert", {
     access: "write",
     description: "Create or update records (upsert) using a merge field",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      mergeFieldId: {
-        type: "number",
-        required: true,
-        description: "Field ID used as the merge key",
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        mergeFieldId: t.Number({ description: "Field ID used as the merge key" }),
+        data: t.Array(t.Unknown(), { description: "Array of record objects" }),
+        fieldsToReturn: t.Optional(t.Array(t.Unknown(), { description: "Array of field IDs to return" })),
       },
-      data: {
-        type: "object",
-        required: true,
-        description: "Array of record objects",
-      },
-      fieldsToReturn: {
-        type: "object",
-        required: false,
-        description: "Array of field IDs to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -199,10 +181,13 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("report.get", {
     access: "read",
     description: "Get report metadata",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      reportId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        reportId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, reportId } = input as Record<string, unknown>;
       return apiRequest(
@@ -220,11 +205,14 @@ export default function quickbase(rl: CodemodePluginAPI) {
   rl.registerAction("report.run", {
     access: "read",
     description: "Run a report and get results",
-    inputSchema: {
-      tableId: { type: "string", required: true },
-      reportId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String(),
+        reportId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { tableId: p.tableId };

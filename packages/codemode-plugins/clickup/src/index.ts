@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { clickupCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -71,10 +72,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.create", {
     access: "write",
     description: "Create a checklist on a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      name: { type: "string", required: true, description: "Checklist name" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        name: t.String({ description: "Checklist name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, name } = input as { taskId: string; name: string };
       const data = (await apiRequest(
@@ -90,15 +94,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.update", {
     access: "write",
     description: "Update a checklist",
-    inputSchema: {
-      checklistId: {
-        type: "string",
-        required: true,
-        description: "Checklist ID",
+    inputSchema: t.Object(
+      {
+        checklistId: t.String({ description: "Checklist ID" }),
+        name: t.Optional(t.String({ description: "New name" })),
+        position: t.Optional(t.Number({ description: "Position" })),
       },
-      name: { type: "string", required: false, description: "New name" },
-      position: { type: "number", required: false, description: "Position" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { checklistId, ...body } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -114,13 +117,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.delete", {
     access: "write",
     description: "Delete a checklist",
-    inputSchema: {
-      checklistId: {
-        type: "string",
-        required: true,
-        description: "Checklist ID",
+    inputSchema: t.Object(
+      {
+        checklistId: t.String({ description: "Checklist ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { checklistId } = input as { checklistId: string };
       await apiRequest(ctx, "DELETE", `checklist/${pathSegment(checklistId)}`);
@@ -133,19 +135,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("checklistItem.create", {
     access: "write",
     description: "Create a checklist item",
-    inputSchema: {
-      checklistId: {
-        type: "string",
-        required: true,
-        description: "Checklist ID",
+    inputSchema: t.Object(
+      {
+        checklistId: t.String({ description: "Checklist ID" }),
+        name: t.String({ description: "Item name" }),
+        assignee: t.Optional(t.Number({ description: "Assignee user ID" })),
       },
-      name: { type: "string", required: true, description: "Item name" },
-      assignee: {
-        type: "number",
-        required: false,
-        description: "Assignee user ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { checklistId, name, assignee } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name };
@@ -163,26 +160,17 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("checklistItem.update", {
     access: "write",
     description: "Update a checklist item",
-    inputSchema: {
-      checklistId: {
-        type: "string",
-        required: true,
-        description: "Checklist ID",
+    inputSchema: t.Object(
+      {
+        checklistId: t.String({ description: "Checklist ID" }),
+        checklistItemId: t.String({ description: "Checklist item ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        assignee: t.Optional(t.Number({ description: "Assignee" })),
+        resolved: t.Optional(t.Boolean({ description: "Resolved" })),
+        parent: t.Optional(t.String({ description: "Parent checklist item ID" })),
       },
-      checklistItemId: {
-        type: "string",
-        required: true,
-        description: "Checklist item ID",
-      },
-      name: { type: "string", required: false, description: "Name" },
-      assignee: { type: "number", required: false, description: "Assignee" },
-      resolved: { type: "boolean", required: false, description: "Resolved" },
-      parent: {
-        type: "string",
-        required: false,
-        description: "Parent checklist item ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { checklistId, checklistItemId, ...body } = input as Record<
         string,
@@ -201,18 +189,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("checklistItem.delete", {
     access: "write",
     description: "Delete a checklist item",
-    inputSchema: {
-      checklistId: {
-        type: "string",
-        required: true,
-        description: "Checklist ID",
+    inputSchema: t.Object(
+      {
+        checklistId: t.String({ description: "Checklist ID" }),
+        checklistItemId: t.String({ description: "Checklist item ID" }),
       },
-      checklistItemId: {
-        type: "string",
-        required: true,
-        description: "Checklist item ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { checklistId, checklistItemId } = input as {
         checklistId: string;
@@ -232,29 +215,16 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("comment.create", {
     access: "write",
     description: "Create a comment on a task, view, or list",
-    inputSchema: {
-      commentOn: {
-        type: "string",
-        required: true,
-        description: "Resource type: task, view, or list",
+    inputSchema: t.Object(
+      {
+        commentOn: t.String({ description: "Resource type: task, view, or list" }),
+        id: t.String({ description: "Resource ID" }),
+        commentText: t.String({ description: "Comment text" }),
+        assignee: t.Optional(t.Number({ description: "Assignee user ID" })),
+        notifyAll: t.Optional(t.Boolean({ description: "Notify all assignees" })),
       },
-      id: { type: "string", required: true, description: "Resource ID" },
-      commentText: {
-        type: "string",
-        required: true,
-        description: "Comment text",
-      },
-      assignee: {
-        type: "number",
-        required: false,
-        description: "Assignee user ID",
-      },
-      notifyAll: {
-        type: "boolean",
-        required: false,
-        description: "Notify all assignees",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { commentOn, id, commentText, assignee, notifyAll } =
         input as Record<string, unknown>;
@@ -273,15 +243,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("comment.list", {
     access: "read",
     description: "List comments on a task, view, or list",
-    inputSchema: {
-      commentsOn: {
-        type: "string",
-        required: true,
-        description: "Resource type: task, view, or list",
+    inputSchema: t.Object(
+      {
+        commentsOn: t.String({ description: "Resource type: task, view, or list" }),
+        id: t.String({ description: "Resource ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      id: { type: "string", required: true, description: "Resource ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { commentsOn, id, limit } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -298,12 +267,15 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("comment.update", {
     access: "write",
     description: "Update a comment",
-    inputSchema: {
-      commentId: { type: "string", required: true, description: "Comment ID" },
-      commentText: { type: "string", required: false, description: "New text" },
-      assignee: { type: "number", required: false, description: "Assignee" },
-      resolved: { type: "boolean", required: false, description: "Resolved" },
-    },
+    inputSchema: t.Object(
+      {
+        commentId: t.String({ description: "Comment ID" }),
+        commentText: t.Optional(t.String({ description: "New text" })),
+        assignee: t.Optional(t.Number({ description: "Assignee" })),
+        resolved: t.Optional(t.Boolean({ description: "Resolved" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { commentId, commentText, assignee, resolved } = input as Record<
         string,
@@ -321,9 +293,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("comment.delete", {
     access: "write",
     description: "Delete a comment",
-    inputSchema: {
-      commentId: { type: "string", required: true, description: "Comment ID" },
-    },
+    inputSchema: t.Object(
+      {
+        commentId: t.String({ description: "Comment ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { commentId } = input as { commentId: string };
       await apiRequest(ctx, "DELETE", `comment/${pathSegment(commentId)}`);
@@ -336,10 +311,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("folder.create", {
     access: "write",
     description: "Create a folder in a space",
-    inputSchema: {
-      spaceId: { type: "string", required: true, description: "Space ID" },
-      name: { type: "string", required: true, description: "Folder name" },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String({ description: "Space ID" }),
+        name: t.String({ description: "Folder name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, name } = input as { spaceId: string; name: string };
       return apiRequest(ctx, "POST", `space/${pathSegment(spaceId)}/folder`, {
@@ -351,9 +329,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("folder.get", {
     access: "read",
     description: "Get a folder",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-    },
+    inputSchema: t.Object(
+      {
+        folderId: t.String({ description: "Folder ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -366,15 +347,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("folder.list", {
     access: "read",
     description: "List folders in a space",
-    inputSchema: {
-      spaceId: { type: "string", required: true, description: "Space ID" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Include archived",
+    inputSchema: t.Object(
+      {
+        spaceId: t.String({ description: "Space ID" }),
+        archived: t.Optional(t.Boolean({ description: "Include archived" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, archived, limit } = (input ?? {}) as Record<
         string,
@@ -398,10 +378,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("folder.update", {
     access: "write",
     description: "Update a folder",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-      name: { type: "string", required: false, description: "New name" },
-    },
+    inputSchema: t.Object(
+      {
+        folderId: t.String({ description: "Folder ID" }),
+        name: t.Optional(t.String({ description: "New name" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { folderId, ...body } = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `folder/${pathSegment(folderId)}`, body);
@@ -411,9 +394,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("folder.delete", {
     access: "write",
     description: "Delete a folder",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-    },
+    inputSchema: t.Object(
+      {
+        folderId: t.String({ description: "Folder ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -429,31 +415,18 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goal.create", {
     access: "write",
     description: "Create a goal",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      name: { type: "string", required: true, description: "Goal name" },
-      dueDate: {
-        type: "string",
-        required: false,
-        description: "Due date (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        name: t.String({ description: "Goal name" }),
+        dueDate: t.Optional(t.String({ description: "Due date (ISO 8601)" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        color: t.Optional(t.String({ description: "Color hex" })),
+        owners: t.Optional(t.Array(t.Unknown(), { description: "Array of owner user IDs" })),
+        multipleOwners: t.Optional(t.Boolean({ description: "Allow multiple owners" })),
       },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      color: { type: "string", required: false, description: "Color hex" },
-      owners: {
-        type: "array",
-        required: false,
-        description: "Array of owner user IDs",
-      },
-      multipleOwners: {
-        type: "boolean",
-        required: false,
-        description: "Allow multiple owners",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         teamId,
@@ -483,9 +456,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goal.get", {
     access: "read",
     description: "Get a goal",
-    inputSchema: {
-      goalId: { type: "string", required: true, description: "Goal ID" },
-    },
+    inputSchema: t.Object(
+      {
+        goalId: t.String({ description: "Goal ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(
         ctx,
@@ -499,10 +475,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goal.list", {
     access: "read",
     description: "List goals for a team",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, limit } = input as { teamId: string; limit?: number };
       const data = (await apiRequest(
@@ -519,27 +498,18 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goal.update", {
     access: "write",
     description: "Update a goal",
-    inputSchema: {
-      goalId: { type: "string", required: true, description: "Goal ID" },
-      name: { type: "string", required: false, description: "Name" },
-      dueDate: { type: "string", required: false, description: "Due date" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
+    inputSchema: t.Object(
+      {
+        goalId: t.String({ description: "Goal ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        dueDate: t.Optional(t.String({ description: "Due date" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        color: t.Optional(t.String({ description: "Color" })),
+        addOwners: t.Optional(t.Array(t.Unknown(), { description: "User IDs to add as owners" })),
+        removeOwners: t.Optional(t.Array(t.Unknown(), { description: "User IDs to remove" })),
       },
-      color: { type: "string", required: false, description: "Color" },
-      addOwners: {
-        type: "array",
-        required: false,
-        description: "User IDs to add as owners",
-      },
-      removeOwners: {
-        type: "array",
-        required: false,
-        description: "User IDs to remove",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { goalId, dueDate, addOwners, removeOwners, ...rest } =
         input as Record<string, unknown>;
@@ -560,9 +530,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goal.delete", {
     access: "write",
     description: "Delete a goal",
-    inputSchema: {
-      goalId: { type: "string", required: true, description: "Goal ID" },
-    },
+    inputSchema: t.Object(
+      {
+        goalId: t.String({ description: "Goal ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -578,37 +551,20 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goalKeyResult.create", {
     access: "write",
     description: "Create a key result for a goal",
-    inputSchema: {
-      goalId: { type: "string", required: true, description: "Goal ID" },
-      name: { type: "string", required: true, description: "Key result name" },
-      type: {
-        type: "string",
-        required: true,
-        description: "Type: number, currency, boolean, percentage, automatic",
+    inputSchema: t.Object(
+      {
+        goalId: t.String({ description: "Goal ID" }),
+        name: t.String({ description: "Key result name" }),
+        type: t.String({ description: "Type: number, currency, boolean, percentage, automatic" }),
+        unit: t.Optional(t.String({ description: "Unit (for number/currency)" })),
+        stepsStart: t.Optional(t.Number({ description: "Start value" })),
+        stepsEnd: t.Optional(t.Number({ description: "End value" })),
+        taskIds: t.Optional(t.Array(t.Unknown(), { description: "Task IDs (for automatic type)" })),
+        listIds: t.Optional(t.Array(t.Unknown(), { description: "List IDs (for automatic type)" })),
+        owners: t.Optional(t.Array(t.Unknown(), { description: "Owner user IDs" })),
       },
-      unit: {
-        type: "string",
-        required: false,
-        description: "Unit (for number/currency)",
-      },
-      stepsStart: {
-        type: "number",
-        required: false,
-        description: "Start value",
-      },
-      stepsEnd: { type: "number", required: false, description: "End value" },
-      taskIds: {
-        type: "array",
-        required: false,
-        description: "Task IDs (for automatic type)",
-      },
-      listIds: {
-        type: "array",
-        required: false,
-        description: "List IDs (for automatic type)",
-      },
-      owners: { type: "array", required: false, description: "Owner user IDs" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { goalId, stepsStart, stepsEnd, taskIds, listIds, ...rest } =
         input as Record<string, unknown>;
@@ -630,27 +586,18 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goalKeyResult.update", {
     access: "write",
     description: "Update a key result",
-    inputSchema: {
-      keyResultId: {
-        type: "string",
-        required: true,
-        description: "Key result ID",
+    inputSchema: t.Object(
+      {
+        keyResultId: t.String({ description: "Key result ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        note: t.Optional(t.String({ description: "Note" })),
+        stepsCurrent: t.Optional(t.Number({ description: "Current steps" })),
+        stepsStart: t.Optional(t.Number({ description: "Start steps" })),
+        stepsEnd: t.Optional(t.Number({ description: "End steps" })),
+        unit: t.Optional(t.String({ description: "Unit" })),
       },
-      name: { type: "string", required: false, description: "Name" },
-      note: { type: "string", required: false, description: "Note" },
-      stepsCurrent: {
-        type: "number",
-        required: false,
-        description: "Current steps",
-      },
-      stepsStart: {
-        type: "number",
-        required: false,
-        description: "Start steps",
-      },
-      stepsEnd: { type: "number", required: false, description: "End steps" },
-      unit: { type: "string", required: false, description: "Unit" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { keyResultId, stepsCurrent, stepsStart, stepsEnd, ...rest } =
         input as Record<string, unknown>;
@@ -671,13 +618,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("goalKeyResult.delete", {
     access: "write",
     description: "Delete a key result",
-    inputSchema: {
-      keyResultId: {
-        type: "string",
-        required: true,
-        description: "Key result ID",
+    inputSchema: t.Object(
+      {
+        keyResultId: t.String({ description: "Key result ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -693,25 +639,16 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("guest.create", {
     access: "write",
     description: "Invite a guest to a workspace",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      email: { type: "string", required: true, description: "Guest email" },
-      canEditTags: {
-        type: "boolean",
-        required: false,
-        description: "Can edit tags",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        email: t.String({ description: "Guest email" }),
+        canEditTags: t.Optional(t.Boolean({ description: "Can edit tags" })),
+        canSeeTimeSpend: t.Optional(t.Boolean({ description: "Can see time spent" })),
+        canSeeTimeEstimated: t.Optional(t.Boolean({ description: "Can see time estimated" })),
       },
-      canSeeTimeSpend: {
-        type: "boolean",
-        required: false,
-        description: "Can see time spent",
-      },
-      canSeeTimeEstimated: {
-        type: "boolean",
-        required: false,
-        description: "Can see time estimated",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         teamId,
@@ -739,10 +676,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("guest.get", {
     access: "read",
     description: "Get a guest",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      guestId: { type: "string", required: true, description: "Guest ID" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        guestId: t.String({ description: "Guest ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, guestId } = input as { teamId: string; guestId: string };
       const data = (await apiRequest(
@@ -757,26 +697,17 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("guest.update", {
     access: "write",
     description: "Update a guest",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      guestId: { type: "string", required: true, description: "Guest ID" },
-      username: { type: "string", required: false, description: "Username" },
-      canEditTags: {
-        type: "boolean",
-        required: false,
-        description: "Can edit tags",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        guestId: t.String({ description: "Guest ID" }),
+        username: t.Optional(t.String({ description: "Username" })),
+        canEditTags: t.Optional(t.Boolean({ description: "Can edit tags" })),
+        canSeeTimeSpend: t.Optional(t.Boolean({ description: "Can see time spent" })),
+        canSeeTimeEstimated: t.Optional(t.Boolean({ description: "Can see time estimated" })),
       },
-      canSeeTimeSpend: {
-        type: "boolean",
-        required: false,
-        description: "Can see time spent",
-      },
-      canSeeTimeEstimated: {
-        type: "boolean",
-        required: false,
-        description: "Can see time estimated",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, guestId, ...body } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -792,10 +723,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("guest.delete", {
     access: "write",
     description: "Remove a guest",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      guestId: { type: "string", required: true, description: "Guest ID" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        guestId: t.String({ description: "Guest ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, guestId } = input as { teamId: string; guestId: string };
       await apiRequest(
@@ -812,62 +746,25 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      name: { type: "string", required: true, description: "Task name" },
-      content: {
-        type: "string",
-        required: false,
-        description: "Task description",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        name: t.String({ description: "Task name" }),
+        content: t.Optional(t.String({ description: "Task description" })),
+        markdownContent: t.Optional(t.String({ description: "Markdown description" })),
+        assignees: t.Optional(t.Array(t.Unknown(), { description: "Assignee user IDs" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tag names" })),
+        status: t.Optional(t.String({ description: "Status" })),
+        priority: t.Optional(t.Number({ description: "Priority (1=urgent, 2=high, 3=normal, 4=low)" })),
+        dueDate: t.Optional(t.String({ description: "Due date (ISO 8601)" })),
+        startDate: t.Optional(t.String({ description: "Start date (ISO 8601)" })),
+        timeEstimate: t.Optional(t.Number({ description: "Time estimate in minutes" })),
+        notifyAll: t.Optional(t.Boolean({ description: "Notify all assignees" })),
+        parentId: t.Optional(t.String({ description: "Parent task ID (for subtask)" })),
+        customFields: t.Optional(t.Array(t.Unknown(), { description: "Custom fields array [{id, value}]" })),
       },
-      markdownContent: {
-        type: "string",
-        required: false,
-        description: "Markdown description",
-      },
-      assignees: {
-        type: "array",
-        required: false,
-        description: "Assignee user IDs",
-      },
-      tags: { type: "array", required: false, description: "Tag names" },
-      status: { type: "string", required: false, description: "Status" },
-      priority: {
-        type: "number",
-        required: false,
-        description: "Priority (1=urgent, 2=high, 3=normal, 4=low)",
-      },
-      dueDate: {
-        type: "string",
-        required: false,
-        description: "Due date (ISO 8601)",
-      },
-      startDate: {
-        type: "string",
-        required: false,
-        description: "Start date (ISO 8601)",
-      },
-      timeEstimate: {
-        type: "number",
-        required: false,
-        description: "Time estimate in minutes",
-      },
-      notifyAll: {
-        type: "boolean",
-        required: false,
-        description: "Notify all assignees",
-      },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "Parent task ID (for subtask)",
-      },
-      customFields: {
-        type: "array",
-        required: false,
-        description: "Custom fields array [{id, value}]",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         listId,
@@ -896,14 +793,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      includeSubtasks: {
-        type: "boolean",
-        required: false,
-        description: "Include subtasks",
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        includeSubtasks: t.Optional(t.Boolean({ description: "Include subtasks" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, includeSubtasks } = input as {
         taskId: string;
@@ -924,45 +820,20 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.list", {
     access: "read",
     description: "List tasks in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Include archived",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        archived: t.Optional(t.Boolean({ description: "Include archived" })),
+        subtasks: t.Optional(t.Boolean({ description: "Include subtasks" })),
+        includeClosed: t.Optional(t.Boolean({ description: "Include closed" })),
+        orderBy: t.Optional(t.String({ description: "Order by field" })),
+        statuses: t.Optional(t.Array(t.Unknown(), { description: "Filter by statuses" })),
+        assignees: t.Optional(t.Array(t.Unknown(), { description: "Filter by assignee IDs" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Filter by tags" })),
+        limit: t.Optional(t.Number({ description: "Max results (omit for all)" })),
       },
-      subtasks: {
-        type: "boolean",
-        required: false,
-        description: "Include subtasks",
-      },
-      includeClosed: {
-        type: "boolean",
-        required: false,
-        description: "Include closed",
-      },
-      orderBy: {
-        type: "string",
-        required: false,
-        description: "Order by field",
-      },
-      statuses: {
-        type: "array",
-        required: false,
-        description: "Filter by statuses",
-      },
-      assignees: {
-        type: "array",
-        required: false,
-        description: "Filter by assignee IDs",
-      },
-      tags: { type: "array", required: false, description: "Filter by tags" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (omit for all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, limit, ...filters } = (input ?? {}) as Record<
         string,
@@ -989,30 +860,21 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      name: { type: "string", required: false, description: "Name" },
-      content: { type: "string", required: false, description: "Description" },
-      status: { type: "string", required: false, description: "Status" },
-      priority: { type: "number", required: false, description: "Priority" },
-      dueDate: { type: "string", required: false, description: "Due date" },
-      startDate: { type: "string", required: false, description: "Start date" },
-      timeEstimate: {
-        type: "number",
-        required: false,
-        description: "Time estimate (minutes)",
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        content: t.Optional(t.String({ description: "Description" })),
+        status: t.Optional(t.String({ description: "Status" })),
+        priority: t.Optional(t.Number({ description: "Priority" })),
+        dueDate: t.Optional(t.String({ description: "Due date" })),
+        startDate: t.Optional(t.String({ description: "Start date" })),
+        timeEstimate: t.Optional(t.Number({ description: "Time estimate (minutes)" })),
+        addAssignees: t.Optional(t.Array(t.Unknown(), { description: "User IDs to add" })),
+        removeAssignees: t.Optional(t.Array(t.Unknown(), { description: "User IDs to remove" })),
       },
-      addAssignees: {
-        type: "array",
-        required: false,
-        description: "User IDs to add",
-      },
-      removeAssignees: {
-        type: "array",
-        required: false,
-        description: "User IDs to remove",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         taskId,
@@ -1035,9 +897,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.delete", {
     access: "write",
     description: "Delete a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -1051,10 +916,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.getMembers", {
     access: "read",
     description: "Get task members",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, limit } = input as { taskId: string; limit?: number };
       const data = (await apiRequest(
@@ -1071,19 +939,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("task.setCustomField", {
     access: "write",
     description: "Set a custom field value on a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      fieldId: {
-        type: "string",
-        required: true,
-        description: "Custom field ID",
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        fieldId: t.String({ description: "Custom field ID" }),
+        value: t.String({ description: "Value (string, number, or JSON)" }),
       },
-      value: {
-        type: "string",
-        required: true,
-        description: "Value (string, number, or JSON)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, fieldId, value } = input as {
         taskId: string;
@@ -1104,10 +967,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("taskTag.add", {
     access: "write",
     description: "Add a tag to a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      tagName: { type: "string", required: true, description: "Tag name" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        tagName: t.String({ description: "Tag name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, tagName } = input as { taskId: string; tagName: string };
       await apiRequest(
@@ -1122,10 +988,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("taskTag.remove", {
     access: "write",
     description: "Remove a tag from a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      tagName: { type: "string", required: true, description: "Tag name" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        tagName: t.String({ description: "Tag name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, tagName } = input as { taskId: string; tagName: string };
       await apiRequest(
@@ -1142,10 +1011,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("taskList.add", {
     access: "write",
     description: "Add a task to a list",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, listId } = input as { taskId: string; listId: string };
       await apiRequest(
@@ -1160,10 +1032,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("taskList.remove", {
     access: "write",
     description: "Remove a task from a list",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, listId } = input as { taskId: string; listId: string };
       await apiRequest(
@@ -1180,14 +1055,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("taskDependency.create", {
     access: "write",
     description: "Add a dependency to a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      dependsOnTaskId: {
-        type: "string",
-        required: true,
-        description: "Task this depends on",
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        dependsOnTaskId: t.String({ description: "Task this depends on" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, dependsOnTaskId } = input as {
         taskId: string;
@@ -1203,14 +1077,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("taskDependency.delete", {
     access: "write",
     description: "Remove a dependency from a task",
-    inputSchema: {
-      taskId: { type: "string", required: true, description: "Task ID" },
-      dependsOnTaskId: {
-        type: "string",
-        required: true,
-        description: "Dependent task ID",
+    inputSchema: t.Object(
+      {
+        taskId: t.String({ description: "Task ID" }),
+        dependsOnTaskId: t.String({ description: "Dependent task ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, dependsOnTaskId } = input as {
         taskId: string;
@@ -1232,20 +1105,15 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("spaceTag.create", {
     access: "write",
     description: "Create a tag in a space",
-    inputSchema: {
-      spaceId: { type: "string", required: true, description: "Space ID" },
-      name: { type: "string", required: true, description: "Tag name" },
-      foregroundColor: {
-        type: "string",
-        required: true,
-        description: "Text color hex",
+    inputSchema: t.Object(
+      {
+        spaceId: t.String({ description: "Space ID" }),
+        name: t.String({ description: "Tag name" }),
+        foregroundColor: t.String({ description: "Text color hex" }),
+        backgroundColor: t.String({ description: "Background color hex" }),
       },
-      backgroundColor: {
-        type: "string",
-        required: true,
-        description: "Background color hex",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, name, foregroundColor, backgroundColor } =
         input as Record<string, string>;
@@ -1259,10 +1127,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("spaceTag.list", {
     access: "read",
     description: "List tags in a space",
-    inputSchema: {
-      spaceId: { type: "string", required: true, description: "Space ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String({ description: "Space ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, limit } = input as { spaceId: string; limit?: number };
       const data = (await apiRequest(
@@ -1279,25 +1150,16 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("spaceTag.update", {
     access: "write",
     description: "Update a space tag",
-    inputSchema: {
-      spaceId: { type: "string", required: true, description: "Space ID" },
-      tagName: {
-        type: "string",
-        required: true,
-        description: "Current tag name",
+    inputSchema: t.Object(
+      {
+        spaceId: t.String({ description: "Space ID" }),
+        tagName: t.String({ description: "Current tag name" }),
+        newName: t.String({ description: "New tag name" }),
+        foregroundColor: t.String({ description: "Text color hex" }),
+        backgroundColor: t.String({ description: "Background color hex" }),
       },
-      newName: { type: "string", required: true, description: "New tag name" },
-      foregroundColor: {
-        type: "string",
-        required: true,
-        description: "Text color hex",
-      },
-      backgroundColor: {
-        type: "string",
-        required: true,
-        description: "Background color hex",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, tagName, newName, foregroundColor, backgroundColor } =
         input as Record<string, string>;
@@ -1320,10 +1182,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("spaceTag.delete", {
     access: "write",
     description: "Delete a space tag",
-    inputSchema: {
-      spaceId: { type: "string", required: true, description: "Space ID" },
-      tagName: { type: "string", required: true, description: "Tag name" },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String({ description: "Space ID" }),
+        tagName: t.String({ description: "Tag name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, tagName } = input as {
         spaceId: string;
@@ -1343,28 +1208,19 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.create", {
     access: "write",
     description: "Create a list (in a folder or folderless in a space)",
-    inputSchema: {
-      name: { type: "string", required: true, description: "List name" },
-      spaceId: {
-        type: "string",
-        required: false,
-        description: "Space ID (for folderless list)",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "List name" }),
+        spaceId: t.Optional(t.String({ description: "Space ID (for folderless list)" })),
+        folderId: t.Optional(t.String({ description: "Folder ID (for list in folder)" })),
+        content: t.Optional(t.String({ description: "Description" })),
+        dueDate: t.Optional(t.String({ description: "Due date" })),
+        priority: t.Optional(t.Number({ description: "Priority" })),
+        assignee: t.Optional(t.Number({ description: "Assignee user ID" })),
+        status: t.Optional(t.String({ description: "Status" })),
       },
-      folderId: {
-        type: "string",
-        required: false,
-        description: "Folder ID (for list in folder)",
-      },
-      content: { type: "string", required: false, description: "Description" },
-      dueDate: { type: "string", required: false, description: "Due date" },
-      priority: { type: "number", required: false, description: "Priority" },
-      assignee: {
-        type: "number",
-        required: false,
-        description: "Assignee user ID",
-      },
-      status: { type: "string", required: false, description: "Status" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, spaceId, folderId, dueDate, ...rest } = input as Record<
         string,
@@ -1382,9 +1238,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.get", {
     access: "read",
     description: "Get a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -1397,20 +1256,15 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.list", {
     access: "read",
     description: "List lists in a folder or space",
-    inputSchema: {
-      spaceId: {
-        type: "string",
-        required: false,
-        description: "Space ID (for folderless)",
+    inputSchema: t.Object(
+      {
+        spaceId: t.Optional(t.String({ description: "Space ID (for folderless)" })),
+        folderId: t.Optional(t.String({ description: "Folder ID" })),
+        archived: t.Optional(t.Boolean({ description: "Include archived" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      folderId: { type: "string", required: false, description: "Folder ID" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Include archived",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { spaceId, folderId, archived, limit } = (input ?? {}) as Record<
         string,
@@ -1437,19 +1291,18 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.update", {
     access: "write",
     description: "Update a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      name: { type: "string", required: false, description: "Name" },
-      content: { type: "string", required: false, description: "Description" },
-      dueDate: { type: "string", required: false, description: "Due date" },
-      priority: { type: "number", required: false, description: "Priority" },
-      assignee: { type: "number", required: false, description: "Assignee" },
-      unsetStatus: {
-        type: "boolean",
-        required: false,
-        description: "Unset status",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        content: t.Optional(t.String({ description: "Description" })),
+        dueDate: t.Optional(t.String({ description: "Due date" })),
+        priority: t.Optional(t.Number({ description: "Priority" })),
+        assignee: t.Optional(t.Number({ description: "Assignee" })),
+        unsetStatus: t.Optional(t.Boolean({ description: "Unset status" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, dueDate, ...rest } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { ...rest };
@@ -1461,9 +1314,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.delete", {
     access: "write",
     description: "Delete a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -1477,10 +1333,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.getMembers", {
     access: "read",
     description: "Get list members",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, limit } = input as { listId: string; limit?: number };
       const data = (await apiRequest(
@@ -1497,9 +1356,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("list.getCustomFields", {
     access: "read",
     description: "Get custom fields for a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(
         ctx,
@@ -1515,26 +1377,17 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.create", {
     access: "write",
     description: "Create a time entry",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      taskId: { type: "string", required: true, description: "Task ID" },
-      start: {
-        type: "string",
-        required: true,
-        description: "Start time (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        taskId: t.String({ description: "Task ID" }),
+        start: t.String({ description: "Start time (ISO 8601)" }),
+        duration: t.Number({ description: "Duration in minutes" }),
+        description: t.Optional(t.String({ description: "Description" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
       },
-      duration: {
-        type: "number",
-        required: true,
-        description: "Duration in minutes",
-      },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      billable: { type: "boolean", required: false, description: "Billable" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, taskId, start, duration, ...rest } = input as Record<
         string,
@@ -1559,14 +1412,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.get", {
     access: "read",
     description: "Get a time entry (or current running timer)",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      timeEntryId: {
-        type: "string",
-        required: false,
-        description: "Time entry ID (omit for current)",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        timeEntryId: t.Optional(t.String({ description: "Time entry ID (omit for current)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, timeEntryId } = input as {
         teamId: string;
@@ -1586,25 +1438,16 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.list", {
     access: "read",
     description: "List time entries for a team",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      startDate: {
-        type: "string",
-        required: false,
-        description: "Start date filter",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        startDate: t.Optional(t.String({ description: "Start date filter" })),
+        endDate: t.Optional(t.String({ description: "End date filter" })),
+        assignee: t.Optional(t.Array(t.Unknown(), { description: "Assignee user IDs" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      endDate: {
-        type: "string",
-        required: false,
-        description: "End date filter",
-      },
-      assignee: {
-        type: "array",
-        required: false,
-        description: "Assignee user IDs",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, startDate, endDate, assignee, limit } = (input ??
         {}) as Record<string, unknown>;
@@ -1628,26 +1471,17 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.update", {
     access: "write",
     description: "Update a time entry",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      timeEntryId: {
-        type: "string",
-        required: true,
-        description: "Time entry ID",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        timeEntryId: t.String({ description: "Time entry ID" }),
+        start: t.Optional(t.String({ description: "Start time" })),
+        duration: t.Optional(t.Number({ description: "Duration in minutes" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
       },
-      start: { type: "string", required: false, description: "Start time" },
-      duration: {
-        type: "number",
-        required: false,
-        description: "Duration in minutes",
-      },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      billable: { type: "boolean", required: false, description: "Billable" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, timeEntryId, start, duration, ...rest } = input as Record<
         string,
@@ -1669,16 +1503,15 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.start", {
     access: "write",
     description: "Start a timer on a task",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      taskId: { type: "string", required: true, description: "Task ID" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        taskId: t.String({ description: "Task ID" }),
+        description: t.Optional(t.String({ description: "Description" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
       },
-      billable: { type: "boolean", required: false, description: "Billable" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, taskId, ...rest } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { tid: taskId, ...rest };
@@ -1695,9 +1528,12 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.stop", {
     access: "write",
     description: "Stop the running timer",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId } = input as { teamId: string };
       const data = (await apiRequest(
@@ -1712,14 +1548,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.delete", {
     access: "write",
     description: "Delete a time entry",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      timeEntryId: {
-        type: "string",
-        required: true,
-        description: "Time entry ID",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        timeEntryId: t.String({ description: "Time entry ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, timeEntryId } = input as {
         teamId: string;
@@ -1739,19 +1574,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntryTag.add", {
     access: "write",
     description: "Add tags to time entries",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      timeEntryIds: {
-        type: "array",
-        required: true,
-        description: "Array of time entry IDs",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        timeEntryIds: t.Array(t.Unknown(), { description: "Array of time entry IDs" }),
+        tags: t.Array(t.Unknown(), { description: "Array of {name, tag_bg, tag_fg} objects" }),
       },
-      tags: {
-        type: "array",
-        required: true,
-        description: "Array of {name, tag_bg, tag_fg} objects",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, timeEntryIds, tags } = input as Record<string, unknown>;
       await apiRequest(
@@ -1770,10 +1600,13 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntryTag.list", {
     access: "read",
     description: "List time entry tags for a team",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, limit } = input as { teamId: string; limit?: number };
       const data = (await apiRequest(
@@ -1790,19 +1623,14 @@ export default function clickup(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntryTag.remove", {
     access: "write",
     description: "Remove tags from time entries",
-    inputSchema: {
-      teamId: { type: "string", required: true, description: "Team ID" },
-      timeEntryIds: {
-        type: "array",
-        required: true,
-        description: "Array of time entry IDs",
+    inputSchema: t.Object(
+      {
+        teamId: t.String({ description: "Team ID" }),
+        timeEntryIds: t.Array(t.Unknown(), { description: "Array of time entry IDs" }),
+        tagNames: t.Array(t.Unknown(), { description: "Array of tag names to remove" }),
       },
-      tagNames: {
-        type: "array",
-        required: true,
-        description: "Array of tag names to remove",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, timeEntryIds, tagNames } = input as Record<
         string,

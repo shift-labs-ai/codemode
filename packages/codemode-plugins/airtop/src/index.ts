@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { airtopCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -73,43 +74,18 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("session.create", {
     access: "write",
     description: "Create a new browser session and wait until it's running",
-    inputSchema: {
-      profileName: {
-        type: "string",
-        required: false,
-        description: "Browser profile name",
+    inputSchema: t.Object(
+      {
+        profileName: t.Optional(t.String({ description: "Browser profile name" })),
+        timeoutMinutes: t.Optional(t.Number({ description: "Idle timeout in minutes (default 10)" })),
+        proxy: t.Optional(t.Boolean({ description: "Enable Airtop proxy" })),
+        proxyCountry: t.Optional(t.String({ description: "Proxy country code (e.g. US)" })),
+        record: t.Optional(t.Boolean({ description: "Record the session" })),
+        solveCaptcha: t.Optional(t.Boolean({ description: "Auto-solve captchas" })),
+        saveProfileOnTermination: t.Optional(t.Boolean({ description: "Save profile when session ends" })),
       },
-      timeoutMinutes: {
-        type: "number",
-        required: false,
-        description: "Idle timeout in minutes (default 10)",
-      },
-      proxy: {
-        type: "boolean",
-        required: false,
-        description: "Enable Airtop proxy",
-      },
-      proxyCountry: {
-        type: "string",
-        required: false,
-        description: "Proxy country code (e.g. US)",
-      },
-      record: {
-        type: "boolean",
-        required: false,
-        description: "Record the session",
-      },
-      solveCaptcha: {
-        type: "boolean",
-        required: false,
-        description: "Auto-solve captchas",
-      },
-      saveProfileOnTermination: {
-        type: "boolean",
-        required: false,
-        description: "Save profile when session ends",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         profileName,
@@ -172,9 +148,12 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("session.terminate", {
     access: "write",
     description: "Terminate a browser session",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-    },
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId } = input as { sessionId: string };
       await apiRequest(ctx, "DELETE", `sessions/${pathSegment(sessionId)}`);
@@ -185,14 +164,13 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("session.save", {
     access: "write",
     description: "Save a browser profile on session termination",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      profileName: {
-        type: "string",
-        required: true,
-        description: "Profile name to save",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        profileName: t.String({ description: "Profile name to save" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, profileName } = input as {
         sessionId: string;
@@ -214,14 +192,13 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("session.waitForDownload", {
     access: "read",
     description: "Wait for a file download to become available in a session",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      timeoutSeconds: {
-        type: "number",
-        required: false,
-        description: "Timeout in seconds (default 30)",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        timeoutSeconds: t.Optional(t.Number({ description: "Timeout in seconds (default 30)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, timeoutSeconds = 30 } = input as {
         sessionId: string;
@@ -256,19 +233,14 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("window.create", {
     access: "write",
     description: "Create a new browser window in a session",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      url: {
-        type: "string",
-        required: false,
-        description: "Initial URL to load (default: google.com)",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        url: t.Optional(t.String({ description: "Initial URL to load (default: google.com)" })),
+        waitUntil: t.Optional(t.String({ description: "Wait event: load, domContentLoaded, complete, noWait" })),
       },
-      waitUntil: {
-        type: "string",
-        required: false,
-        description: "Wait event: load, domContentLoaded, complete, noWait",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, url, waitUntil } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -289,10 +261,13 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("window.close", {
     access: "write",
     description: "Close a browser window",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-    },
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId } = input as {
         sessionId: string;
@@ -310,20 +285,15 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("window.load", {
     access: "write",
     description: "Navigate a window to a URL",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      url: {
-        type: "string",
-        required: true,
-        description: "URL to navigate to",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        url: t.String({ description: "URL to navigate to" }),
+        waitUntil: t.Optional(t.String({ description: "Wait event: load, domContentLoaded, complete, noWait" })),
       },
-      waitUntil: {
-        type: "string",
-        required: false,
-        description: "Wait event: load, domContentLoaded, complete, noWait",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId, url, waitUntil } = input as Record<
         string,
@@ -343,9 +313,12 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("window.list", {
     access: "read",
     description: "List all windows in a session",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-    },
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId } = input as { sessionId: string };
       return apiRequest(
@@ -359,25 +332,16 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("window.getLiveView", {
     access: "read",
     description: "Get the live view URL for a window",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      includeNavigationBar: {
-        type: "boolean",
-        required: false,
-        description: "Show nav bar in live view",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        includeNavigationBar: t.Optional(t.Boolean({ description: "Show nav bar in live view" })),
+        screenResolution: t.Optional(t.String({ description: "Screen resolution (e.g. 1280x720)" })),
+        disableResize: t.Optional(t.Boolean({ description: "Disable window resize" })),
       },
-      screenResolution: {
-        type: "string",
-        required: false,
-        description: "Screen resolution (e.g. 1280x720)",
-      },
-      disableResize: {
-        type: "boolean",
-        required: false,
-        description: "Disable window resize",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sessionId,
@@ -403,10 +367,13 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("window.takeScreenshot", {
     access: "write",
     description: "Take a screenshot of a window (returns base64 data URL)",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-    },
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId } = input as {
         sessionId: string;
@@ -425,25 +392,16 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("extraction.query", {
     access: "write",
     description: "Query page content using a natural language prompt",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Natural language prompt to query the page",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        prompt: t.String({ description: "Natural language prompt to query the page" }),
+        outputSchema: t.Optional(t.String({ description: "JSON schema for structured output" })),
+        includeVisualAnalysis: t.Optional(t.Boolean({ description: "Analyze page visually" })),
       },
-      outputSchema: {
-        type: "string",
-        required: false,
-        description: "JSON schema for structured output",
-      },
-      includeVisualAnalysis: {
-        type: "boolean",
-        required: false,
-        description: "Analyze page visually",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sessionId,
@@ -475,10 +433,13 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("extraction.scrape", {
     access: "write",
     description: "Scrape the content of the current page",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-    },
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId } = input as {
         sessionId: string;
@@ -496,30 +457,17 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("extraction.getPaginated", {
     access: "write",
     description: "Extract data across paginated pages using a prompt",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Prompt describing what to extract",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        prompt: t.String({ description: "Prompt describing what to extract" }),
+        outputSchema: t.Optional(t.String({ description: "JSON schema for structured output" })),
+        paginationMode: t.Optional(t.String({ description: "auto, paginated, or infinite-scroll" })),
+        interactionMode: t.Optional(t.String({ description: "auto, accurate, or cost-efficient" })),
       },
-      outputSchema: {
-        type: "string",
-        required: false,
-        description: "JSON schema for structured output",
-      },
-      paginationMode: {
-        type: "string",
-        required: false,
-        description: "auto, paginated, or infinite-scroll",
-      },
-      interactionMode: {
-        type: "string",
-        required: false,
-        description: "auto, accurate, or cost-efficient",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sessionId,
@@ -547,20 +495,15 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("interaction.click", {
     access: "write",
     description: "Click on an element described in natural language",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      elementDescription: {
-        type: "string",
-        required: true,
-        description: "Natural language description of the element to click",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        elementDescription: t.String({ description: "Natural language description of the element to click" }),
+        clickType: t.Optional(t.String({ description: "click, doubleClick, or rightClick (default: click)" })),
       },
-      clickType: {
-        type: "string",
-        required: false,
-        description: "click, doubleClick, or rightClick (default: click)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sessionId,
@@ -583,15 +526,14 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("interaction.hover", {
     access: "write",
     description: "Hover over an element described in natural language",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      elementDescription: {
-        type: "string",
-        required: true,
-        description: "Natural language description of the element to hover",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        elementDescription: t.String({ description: "Natural language description of the element to hover" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId, elementDescription } = input as Record<
         string,
@@ -612,21 +554,16 @@ export default function airtop(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Type text into a browser window, optionally targeting a specific element",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      text: { type: "string", required: true, description: "Text to type" },
-      elementDescription: {
-        type: "string",
-        required: false,
-        description: "Element to type into",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        text: t.String({ description: "Text to type" }),
+        elementDescription: t.Optional(t.String({ description: "Element to type into" })),
+        pressEnterKey: t.Optional(t.Boolean({ description: "Press Enter after typing" })),
       },
-      pressEnterKey: {
-        type: "boolean",
-        required: false,
-        description: "Press Enter after typing",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId, text, elementDescription, pressEnterKey } =
         input as Record<string, unknown>;
@@ -645,16 +582,14 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("interaction.fill", {
     access: "write",
     description: "Fill a form using natural language description of the data",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      formData: {
-        type: "string",
-        required: true,
-        description:
-          "Form data in natural language (e.g. 'Name: John, Email: john@example.com')",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        formData: t.String({ description: "Form data in natural language (e.g. 'Name: John, Email: john@example.com')" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId, formData } = input as Record<
         string,
@@ -687,31 +622,17 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("interaction.scroll", {
     access: "write",
     description: "Scroll within a browser window",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      scrollToElement: {
-        type: "string",
-        required: false,
-        description:
-          "Natural language description of element to scroll to (automatic mode)",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        scrollToElement: t.Optional(t.String({ description: "Natural language description of element to scroll to (automatic mode)" })),
+        scrollToEdge: t.Optional(t.Record(t.String(), t.Unknown(), { description: "{ xAxis?: 'left'|'right', yAxis?: 'top'|'bottom' }" })),
+        scrollBy: t.Optional(t.Record(t.String(), t.Unknown(), { description: "{ xAxis?: '100px'|'50%', yAxis?: '200px'|'-100px' }" })),
+        scrollWithin: t.Optional(t.String({ description: "Natural language description of scrollable area" })),
       },
-      scrollToEdge: {
-        type: "object",
-        required: false,
-        description: "{ xAxis?: 'left'|'right', yAxis?: 'top'|'bottom' }",
-      },
-      scrollBy: {
-        type: "object",
-        required: false,
-        description: "{ xAxis?: '100px'|'50%', yAxis?: '200px'|'-100px' }",
-      },
-      scrollWithin: {
-        type: "string",
-        required: false,
-        description: "Natural language description of scrollable area",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sessionId,
@@ -740,24 +661,15 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("agent.run", {
     access: "write",
     description: "Run an Airtop agent and optionally wait for completion",
-    inputSchema: {
-      agentId: { type: "string", required: true, description: "Agent ID" },
-      parameters: {
-        type: "object",
-        required: false,
-        description: "Agent input parameters",
+    inputSchema: t.Object(
+      {
+        agentId: t.String({ description: "Agent ID" }),
+        parameters: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Agent input parameters" })),
+        awaitExecution: t.Optional(t.Boolean({ description: "Wait for agent to complete (default: true)" })),
+        timeoutSeconds: t.Optional(t.Number({ description: "Timeout in seconds (default: 600)" })),
       },
-      awaitExecution: {
-        type: "boolean",
-        required: false,
-        description: "Wait for agent to complete (default: true)",
-      },
-      timeoutSeconds: {
-        type: "number",
-        required: false,
-        description: "Timeout in seconds (default: 600)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         agentId,
@@ -819,9 +731,12 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get file details by ID",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-    },
+    inputSchema: t.Object(
+      {
+        fileId: t.String({ description: "File ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId } = input as { fileId: string };
       return apiRequest(ctx, "GET", `files/${pathSegment(fileId)}`);
@@ -831,18 +746,13 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List files, optionally filtered by session",
-    inputSchema: {
-      sessionIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated session IDs to filter by",
+    inputSchema: t.Object(
+      {
+        sessionIds: t.Optional(t.String({ description: "Comma-separated session IDs to filter by" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionIds, limit } = (input ?? {}) as {
         sessionIds?: string;
@@ -858,9 +768,12 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file by ID",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-    },
+    inputSchema: t.Object(
+      {
+        fileId: t.String({ description: "File ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId } = input as { fileId: string };
       await apiRequest(ctx, "DELETE", `files/${pathSegment(fileId)}`);
@@ -871,36 +784,18 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("file.upload", {
     access: "write",
     description: "Upload a file from a URL to a session",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      fileName: {
-        type: "string",
-        required: true,
-        description: "File name (must be unique per session)",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        fileName: t.String({ description: "File name (must be unique per session)" }),
+        url: t.String({ description: "URL to fetch the file from" }),
+        fileType: t.Optional(t.String({ description: "File type: customer_upload, browser_download, screenshot, video" })),
+        triggerFileInput: t.Optional(t.Boolean({ description: "Trigger file input dialog (default: true)" })),
+        elementDescription: t.Optional(t.String({ description: "Description of file input element" })),
       },
-      url: {
-        type: "string",
-        required: true,
-        description: "URL to fetch the file from",
-      },
-      fileType: {
-        type: "string",
-        required: false,
-        description:
-          "File type: customer_upload, browser_download, screenshot, video",
-      },
-      triggerFileInput: {
-        type: "boolean",
-        required: false,
-        description: "Trigger file input dialog (default: true)",
-      },
-      elementDescription: {
-        type: "string",
-        required: false,
-        description: "Description of file input element",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sessionId,
@@ -957,20 +852,15 @@ export default function airtop(rl: CodemodePluginAPI) {
   rl.registerAction("file.load", {
     access: "write",
     description: "Load an existing file into a session and trigger file input",
-    inputSchema: {
-      sessionId: { type: "string", required: true, description: "Session ID" },
-      windowId: { type: "string", required: true, description: "Window ID" },
-      fileId: {
-        type: "string",
-        required: true,
-        description: "File ID to load",
+    inputSchema: t.Object(
+      {
+        sessionId: t.String({ description: "Session ID" }),
+        windowId: t.String({ description: "Window ID" }),
+        fileId: t.String({ description: "File ID to load" }),
+        elementDescription: t.Optional(t.String({ description: "Description of file input element" })),
       },
-      elementDescription: {
-        type: "string",
-        required: false,
-        description: "Description of file input element",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sessionId, windowId, fileId, elementDescription } =
         input as Record<string, unknown>;

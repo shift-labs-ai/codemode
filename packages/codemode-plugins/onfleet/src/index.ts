@@ -6,6 +6,8 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { onfleetCredential } from "./credentials.js";
+import * as t from "typebox";
+import type { TSchema } from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -28,15 +30,12 @@ function registerCrud(
   rl: CodemodePluginAPI,
   resource: string,
   plural: string,
-  createSchema: Record<
-    string,
-    { type: string; required: boolean; description?: string }
-  >,
+  createSchema: Record<string, TSchema>,
 ) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: createSchema,
+    inputSchema: t.Object(createSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", plural, input);
     },
@@ -45,7 +44,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -58,7 +62,12 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${plural}`,
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", plural)) as unknown[];
       const p = (input ?? {}) as Record<string, unknown>;
@@ -69,10 +78,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `${plural}/${pathSegment(p.id)}`, p.data);
@@ -82,7 +94,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -112,7 +129,7 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("organization.get", {
     access: "read",
     description: "Get organization details",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return apiRequest(ctx, "GET", "organization");
     },
@@ -123,30 +140,16 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task",
-    inputSchema: {
-      destination: {
-        type: "object",
-        required: true,
-        description:
-          "{ address: { unparsed: string } } or { address: { number, street, city, country } }",
+    inputSchema: t.Object(
+      {
+        destination: t.Record(t.String(), t.Unknown(), { description: "{ address: { unparsed: string } } or { address: { number, street, city, country } }" }),
+        recipients: t.Optional(t.Array(t.Unknown(), { description: "Array of { name, phone }" })),
+        completeAfter: t.Optional(t.Number({ description: "Unix ms timestamp" })),
+        completeBefore: t.Optional(t.Number({ description: "Unix ms timestamp" })),
+        notes: t.Optional(t.String()),
       },
-      recipients: {
-        type: "object",
-        required: false,
-        description: "Array of { name, phone }",
-      },
-      completeAfter: {
-        type: "number",
-        required: false,
-        description: "Unix ms timestamp",
-      },
-      completeBefore: {
-        type: "number",
-        required: false,
-        description: "Unix ms timestamp",
-      },
-      notes: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", "tasks", input);
     },
@@ -155,7 +158,12 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const id = (input as Record<string, unknown>).id as string;
       const path =
@@ -169,11 +177,14 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("task.list", {
     access: "read",
     description: "List tasks",
-    inputSchema: {
-      from: { type: "number", required: false, description: "Unix ms start" },
-      to: { type: "number", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        from: t.Optional(t.Number({ description: "Unix ms start" })),
+        to: t.Optional(t.Number()),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -195,10 +206,13 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `tasks/${pathSegment(p.id)}`, p.data);
@@ -208,7 +222,12 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("task.delete", {
     access: "write",
     description: "Delete a task",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -222,11 +241,14 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("task.complete", {
     access: "write",
     description: "Force-complete a task",
-    inputSchema: {
-      id: { type: "string", required: true },
-      success: { type: "boolean", required: true },
-      notes: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        success: t.Boolean(),
+        notes: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -247,16 +269,16 @@ export default function onfleet(rl: CodemodePluginAPI) {
   // ── Worker ──────────────────────────────────────────
 
   registerCrud(rl, "worker", "workers", {
-    name: { type: "string", required: true },
-    phone: { type: "string", required: true },
-    teams: { type: "object", required: true, description: "Array of team IDs" },
+    name: t.String(),
+    phone: t.String(),
+    teams: t.Array(t.Unknown(), { description: "Array of team IDs" }),
   });
 
   // ── Admin ───────────────────────────────────────────
 
   registerCrud(rl, "admin", "admins", {
-    name: { type: "string", required: true },
-    email: { type: "string", required: true },
+    name: t.String(),
+    email: t.String(),
   });
 
   // ── Hub ─────────────────────────────────────────────
@@ -264,10 +286,13 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("hub.create", {
     access: "write",
     description: "Create a hub",
-    inputSchema: {
-      name: { type: "string", required: true },
-      address: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        address: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", "hubs", input);
     },
@@ -276,7 +301,12 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("hub.list", {
     access: "read",
     description: "List hubs",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "hubs")) as unknown[];
       const p = (input ?? {}) as Record<string, unknown>;
@@ -287,10 +317,13 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("hub.update", {
     access: "write",
     description: "Update a hub",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `hubs/${pathSegment(p.id)}`, p.data);
@@ -300,17 +333,9 @@ export default function onfleet(rl: CodemodePluginAPI) {
   // ── Team ────────────────────────────────────────────
 
   registerCrud(rl, "team", "teams", {
-    name: { type: "string", required: true },
-    workers: {
-      type: "object",
-      required: true,
-      description: "Array of worker IDs",
-    },
-    managers: {
-      type: "object",
-      required: true,
-      description: "Array of admin IDs",
-    },
+    name: t.String(),
+    workers: t.Array(t.Unknown(), { description: "Array of worker IDs" }),
+    managers: t.Array(t.Unknown(), { description: "Array of admin IDs" }),
   });
 
   // ── Recipient ───────────────────────────────────────
@@ -318,11 +343,14 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("recipient.create", {
     access: "write",
     description: "Create a recipient",
-    inputSchema: {
-      name: { type: "string", required: true },
-      phone: { type: "string", required: true },
-      notes: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        phone: t.String(),
+        notes: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", "recipients", input);
     },
@@ -331,7 +359,12 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("recipient.get", {
     access: "read",
     description: "Get a recipient by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -344,10 +377,13 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("recipient.update", {
     access: "write",
     description: "Update a recipient",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `recipients/${pathSegment(p.id)}`, p.data);
@@ -359,14 +395,13 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("container.get", {
     access: "read",
     description: "Get a container by type and ID",
-    inputSchema: {
-      containerType: {
-        type: "string",
-        required: true,
-        description: "workers, teams, or organizations",
+    inputSchema: t.Object(
+      {
+        containerType: t.String({ description: "workers, teams, or organizations" }),
+        containerId: t.String(),
       },
-      containerId: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -380,19 +415,14 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("container.updateTasks", {
     access: "write",
     description: "Update tasks in a container",
-    inputSchema: {
-      containerType: {
-        type: "string",
-        required: true,
-        description: "workers, teams, or organizations",
+    inputSchema: t.Object(
+      {
+        containerType: t.String({ description: "workers, teams, or organizations" }),
+        containerId: t.String(),
+        tasks: t.Array(t.Unknown(), { description: "Array of task IDs" }),
       },
-      containerId: { type: "string", required: true },
-      tasks: {
-        type: "object",
-        required: true,
-        description: "Array of task IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -407,19 +437,14 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("team.getTimeEstimates", {
     access: "read",
     description: "Get driver time estimates for a team",
-    inputSchema: {
-      id: { type: "string", required: true },
-      dropoffLocation: {
-        type: "string",
-        required: false,
-        description: "lng,lat",
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        dropoffLocation: t.Optional(t.String({ description: "lng,lat" })),
+        pickupLocation: t.Optional(t.String({ description: "lng,lat" })),
       },
-      pickupLocation: {
-        type: "string",
-        required: false,
-        description: "lng,lat",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...qs } = input as Record<string, unknown>;
       return apiRequest(
@@ -435,10 +460,13 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("team.autoDispatch", {
     access: "write",
     description: "Auto-dispatch tasks for a team",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -455,14 +483,12 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("destination.create", {
     access: "write",
     description: "Create a destination",
-    inputSchema: {
-      address: {
-        type: "object",
-        required: true,
-        description:
-          "{ unparsed: string } or { number, street, city, country }",
+    inputSchema: t.Object(
+      {
+        address: t.Record(t.String(), t.Unknown(), { description: "{ unparsed: string } or { number, street, city, country }" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", "destinations", input);
     },
@@ -471,7 +497,12 @@ export default function onfleet(rl: CodemodePluginAPI) {
   rl.registerAction("destination.get", {
     access: "read",
     description: "Get a destination by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,

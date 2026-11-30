@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { deeplCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -47,24 +48,14 @@ export default function deepl(rl: CodemodePluginAPI) {
   rl.registerAction("language.translate", {
     access: "write",
     description: "Translate text to a target language",
-    inputSchema: {
-      text: {
-        type: "string",
-        required: true,
-        description: "Text to translate",
+    inputSchema: t.Object(
+      {
+        text: t.String({ description: "Text to translate" }),
+        targetLang: t.String({ description: "Target language code (e.g. DE, FR, ES, EN-US, EN-GB, JA, ZH)" }),
+        sourceLang: t.Optional(t.String({ description: "Source language code (auto-detected if omitted)" })),
       },
-      targetLang: {
-        type: "string",
-        required: true,
-        description:
-          "Target language code (e.g. DE, FR, ES, EN-US, EN-GB, JA, ZH)",
-      },
-      sourceLang: {
-        type: "string",
-        required: false,
-        description: "Source language code (auto-detected if omitted)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { text, targetLang, sourceLang } = input as Record<string, unknown>;
       const params: Record<string, unknown> = {
@@ -90,13 +81,12 @@ export default function deepl(rl: CodemodePluginAPI) {
   rl.registerAction("language.list", {
     access: "read",
     description: "List available target languages",
-    inputSchema: {
-      type: {
-        type: "string",
-        required: false,
-        description: "'source' or 'target' (default: target)",
+    inputSchema: t.Object(
+      {
+        type: t.Optional(t.String({ description: "'source' or 'target' (default: target)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { type = "target" } = (input ?? {}) as { type?: string };
       return apiRequest(ctx, "GET", "languages", { type });

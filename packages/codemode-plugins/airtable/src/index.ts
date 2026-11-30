@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { airtableCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -105,13 +106,12 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("base.list", {
     access: "read",
     description: "List all accessible bases",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       const results: unknown[] = [];
@@ -143,13 +143,12 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("base.getSchema", {
     access: "read",
     description: "Get the schema (tables and fields) of a base",
-    inputSchema: {
-      baseId: {
-        type: "string",
-        required: true,
-        description: "Base ID (e.g. appXXXXXXXXXXXXXX)",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID (e.g. appXXXXXXXXXXXXXX)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId } = input as { baseId: string };
       return apiRequest(ctx, "GET", `meta/bases/${pathSegment(baseId)}/tables`);
@@ -161,24 +160,15 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("record.create", {
     access: "write",
     description: "Create a record in a table",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values as key-value pairs" }),
+        typecast: t.Optional(t.Boolean({ description: "Automatically convert field values to appropriate types" })),
       },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Field values as key-value pairs",
-      },
-      typecast: {
-        type: "boolean",
-        required: false,
-        description: "Automatically convert field values to appropriate types",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, fields, typecast } = input as {
         baseId: string;
@@ -200,24 +190,15 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("record.createMany", {
     access: "write",
     description: "Create multiple records in a table (batched in groups of 10)",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        records: t.Array(t.Unknown(), { description: "Array of { fields: { ... } } objects" }),
+        typecast: t.Optional(t.Boolean({ description: "Auto-typecast values" })),
       },
-      records: {
-        type: "array",
-        required: true,
-        description: "Array of { fields: { ... } } objects",
-      },
-      typecast: {
-        type: "boolean",
-        required: false,
-        description: "Auto-typecast values",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, records, typecast } = input as {
         baseId: string;
@@ -240,19 +221,14 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("record.get", {
     access: "read",
     description: "Get a single record by ID",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        recordId: t.String({ description: "Record ID (e.g. recXXX)" }),
       },
-      recordId: {
-        type: "string",
-        required: true,
-        description: "Record ID (e.g. recXXX)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, recordId } = input as {
         baseId: string;
@@ -270,36 +246,18 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("record.search", {
     access: "read",
     description: "Search/list records with optional formula filter and sorting",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        filterByFormula: t.Optional(t.String({ description: "Airtable formula to filter records" })),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Array of field names to include in response" })),
+        sort: t.Optional(t.Array(t.Unknown(), { description: "Array of { field, direction } objects (direction: 'asc' or 'desc')" })),
+        view: t.Optional(t.String({ description: "View ID or name" })),
+        limit: t.Optional(t.Number({ description: "Max records to return" })),
       },
-      filterByFormula: {
-        type: "string",
-        required: false,
-        description: "Airtable formula to filter records",
-      },
-      fields: {
-        type: "array",
-        required: false,
-        description: "Array of field names to include in response",
-      },
-      sort: {
-        type: "array",
-        required: false,
-        description:
-          "Array of { field, direction } objects (direction: 'asc' or 'desc')",
-      },
-      view: { type: "string", required: false, description: "View ID or name" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max records to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, filterByFormula, fields, sort, view, limit } =
         input as {
@@ -335,25 +293,16 @@ export default function airtable(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Update a record by ID (PATCH — only updates specified fields)",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        recordId: t.String({ description: "Record ID" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
+        typecast: t.Optional(t.Boolean({ description: "Auto-typecast values" })),
       },
-      recordId: { type: "string", required: true, description: "Record ID" },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
-      },
-      typecast: {
-        type: "boolean",
-        required: false,
-        description: "Auto-typecast values",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, recordId, fields, typecast } = input as {
         baseId: string;
@@ -376,24 +325,15 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("record.updateMany", {
     access: "write",
     description: "Update multiple records (batched in groups of 10)",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        records: t.Array(t.Unknown(), { description: "Array of { id, fields: { ... } } objects" }),
+        typecast: t.Optional(t.Boolean({ description: "Auto-typecast values" })),
       },
-      records: {
-        type: "array",
-        required: true,
-        description: "Array of { id, fields: { ... } } objects",
-      },
-      typecast: {
-        type: "boolean",
-        required: false,
-        description: "Auto-typecast values",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, records, typecast } = input as {
         baseId: string;
@@ -417,25 +357,16 @@ export default function airtable(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create or update a record based on matching fields (uses Airtable's performUpsert)",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values" }),
+        fieldsToMergeOn: t.Array(t.Unknown(), { description: "Field names to match on for upsert" }),
+        typecast: t.Optional(t.Boolean({ description: "Auto-typecast values" })),
       },
-      fields: { type: "object", required: true, description: "Field values" },
-      fieldsToMergeOn: {
-        type: "array",
-        required: true,
-        description: "Field names to match on for upsert",
-      },
-      typecast: {
-        type: "boolean",
-        required: false,
-        description: "Auto-typecast values",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, fields, fieldsToMergeOn, typecast } = input as {
         baseId: string;
@@ -461,15 +392,14 @@ export default function airtable(rl: CodemodePluginAPI) {
   rl.registerAction("record.delete", {
     access: "write",
     description: "Delete a record by ID",
-    inputSchema: {
-      baseId: { type: "string", required: true, description: "Base ID" },
-      tableId: {
-        type: "string",
-        required: true,
-        description: "Table ID or name",
+    inputSchema: t.Object(
+      {
+        baseId: t.String({ description: "Base ID" }),
+        tableId: t.String({ description: "Table ID or name" }),
+        recordId: t.String({ description: "Record ID" }),
       },
-      recordId: { type: "string", required: true, description: "Record ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { baseId, tableId, recordId } = input as {
         baseId: string;

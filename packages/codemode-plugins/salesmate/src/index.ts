@@ -6,6 +6,8 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { salesmateCredential } from "./credentials.js";
+import * as t from "typebox";
+import type { TSchema } from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -28,15 +30,12 @@ function registerCrud(
   rl: CodemodePluginAPI,
   resource: string,
   plural: string,
-  createSchema: Record<
-    string,
-    { type: string; required: boolean; description?: string }
-  >,
+  createSchema: Record<string, TSchema>,
 ) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: createSchema,
+    inputSchema: t.Object(createSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -51,7 +50,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -65,19 +69,14 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `Search/list ${plural}`,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      fields: {
-        type: "object",
-        required: false,
-        description: "Array of field names to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Array of field names to return" })),
+        query: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Search query object" })),
       },
-      query: {
-        type: "object",
-        required: false,
-        description: "Search query object",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -100,10 +99,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -119,7 +121,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -150,34 +157,30 @@ export default function salesmate(rl: CodemodePluginAPI) {
   });
 
   registerCrud(rl, "company", "companies", {
-    name: { type: "string", required: true },
-    owner: { type: "number", required: true },
-    website: { type: "string", required: false },
-    phone: { type: "string", required: false },
-    description: { type: "string", required: false },
+    name: t.String(),
+    owner: t.Number(),
+    website: t.Optional(t.String()),
+    phone: t.Optional(t.String()),
+    description: t.Optional(t.String()),
   });
 
   registerCrud(rl, "activity", "activities", {
-    title: { type: "string", required: true },
-    owner: { type: "number", required: true },
-    type: {
-      type: "string",
-      required: true,
-      description: "e.g. call, email, task",
-    },
-    description: { type: "string", required: false },
-    dueDate: { type: "string", required: false },
+    title: t.String(),
+    owner: t.Number(),
+    type: t.String({ description: "e.g. call, email, task" }),
+    description: t.Optional(t.String()),
+    dueDate: t.Optional(t.String()),
   });
 
   registerCrud(rl, "deal", "deals", {
-    title: { type: "string", required: true },
-    owner: { type: "number", required: true },
-    primaryContact: { type: "number", required: true },
-    pipeline: { type: "string", required: true },
-    status: { type: "string", required: true },
-    stage: { type: "string", required: true },
-    currency: { type: "string", required: true },
-    dealValue: { type: "number", required: false },
-    description: { type: "string", required: false },
+    title: t.String(),
+    owner: t.Number(),
+    primaryContact: t.Number(),
+    pipeline: t.String(),
+    status: t.String(),
+    stage: t.String(),
+    currency: t.String(),
+    dealValue: t.Optional(t.Number()),
+    description: t.Optional(t.String()),
   });
 }

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mediumCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -42,54 +43,20 @@ export default function medium(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create a post on Medium. Posts under the authenticated user by default, or under a publication if publicationId is provided.",
-    inputSchema: {
-      title: {
-        type: "string",
-        required: true,
-        description: "Post title (max 100 chars)",
+    inputSchema: t.Object(
+      {
+        title: t.String({ description: "Post title (max 100 chars)" }),
+        contentFormat: t.String({ description: "'html' or 'markdown'" }),
+        content: t.String({ description: "Post body in the specified format" }),
+        publicationId: t.Optional(t.String({ description: "Publication ID to post under (omit for personal post)" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings (max 5, each max 25 chars)" })),
+        canonicalUrl: t.Optional(t.String({ description: "Original URL if cross-posting" })),
+        publishStatus: t.Optional(t.String({ description: "'public' (default), 'draft', or 'unlisted'" })),
+        license: t.Optional(t.String({ description: "License: all-rights-reserved, cc-40-by, cc-40-by-nc, cc-40-by-nc-nd, cc-40-by-nc-sa, cc-40-by-nd, cc-40-by-sa, cc-40-zero, public-domain" })),
+        notifyFollowers: t.Optional(t.Boolean({ description: "Notify followers" })),
       },
-      contentFormat: {
-        type: "string",
-        required: true,
-        description: "'html' or 'markdown'",
-      },
-      content: {
-        type: "string",
-        required: true,
-        description: "Post body in the specified format",
-      },
-      publicationId: {
-        type: "string",
-        required: false,
-        description: "Publication ID to post under (omit for personal post)",
-      },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings (max 5, each max 25 chars)",
-      },
-      canonicalUrl: {
-        type: "string",
-        required: false,
-        description: "Original URL if cross-posting",
-      },
-      publishStatus: {
-        type: "string",
-        required: false,
-        description: "'public' (default), 'draft', or 'unlisted'",
-      },
-      license: {
-        type: "string",
-        required: false,
-        description:
-          "License: all-rights-reserved, cc-40-by, cc-40-by-nc, cc-40-by-nc-nd, cc-40-by-nc-sa, cc-40-by-nd, cc-40-by-sa, cc-40-zero, public-domain",
-      },
-      notifyFollowers: {
-        type: "boolean",
-        required: false,
-        description: "Notify followers",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         title,
@@ -142,7 +109,12 @@ export default function medium(rl: CodemodePluginAPI) {
   rl.registerAction("publication.list", {
     access: "read",
     description: "List publications for the authenticated user",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as Record<string, unknown>;
       const me = (await apiRequest(ctx, "GET", "me")) as Record<

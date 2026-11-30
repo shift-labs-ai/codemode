@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { plivoCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Plivo JSON call beneath the account; Plivo's resource paths end in /. */
 function apiRequest(
@@ -42,11 +43,14 @@ export default function plivo(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS message via Plivo",
-    inputSchema: {
-      from: { type: "string", required: true, description: "Sender number" },
-      to: { type: "string", required: true, description: "Recipient number" },
-      message: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender number" }),
+        to: t.String({ description: "Recipient number" }),
+        message: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, message } = input as Record<string, unknown>;
       return apiRequest(ctx, "Message", {
@@ -60,16 +64,15 @@ export default function plivo(rl: CodemodePluginAPI) {
   rl.registerAction("mms.send", {
     access: "write",
     description: "Send an MMS message via Plivo",
-    inputSchema: {
-      from: { type: "string", required: true, description: "Sender number" },
-      to: { type: "string", required: true, description: "Recipient number" },
-      message: { type: "string", required: true },
-      mediaUrls: {
-        type: "string",
-        required: true,
-        description: "Comma-separated media URLs",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender number" }),
+        to: t.String({ description: "Recipient number" }),
+        message: t.String(),
+        mediaUrls: t.String({ description: "Comma-separated media URLs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, message, mediaUrls } = input as Record<string, unknown>;
       return apiRequest(ctx, "Message", {
@@ -85,20 +88,15 @@ export default function plivo(rl: CodemodePluginAPI) {
   rl.registerAction("call.make", {
     access: "write",
     description: "Make a phone call via Plivo",
-    inputSchema: {
-      from: { type: "string", required: true, description: "Caller number" },
-      to: { type: "string", required: true, description: "Destination number" },
-      answerUrl: {
-        type: "string",
-        required: true,
-        description: "URL for call answer XML",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Caller number" }),
+        to: t.String({ description: "Destination number" }),
+        answerUrl: t.String({ description: "URL for call answer XML" }),
+        answerMethod: t.Optional(t.String({ description: "HTTP method for answer URL (GET or POST, default POST)" })),
       },
-      answerMethod: {
-        type: "string",
-        required: false,
-        description: "HTTP method for answer URL (GET or POST, default POST)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, answerUrl, answerMethod } = input as Record<
         string,

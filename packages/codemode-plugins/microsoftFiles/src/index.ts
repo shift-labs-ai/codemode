@@ -25,6 +25,7 @@ import {
   microsoftDriveBase,
   microsoftOAuth,
 } from "../../_shared/microsoftAuth.js";
+import * as t from "typebox";
 
 const NAME = "microsoftFiles";
 const SCOPES = [
@@ -133,10 +134,13 @@ export default function microsoftFiles(rl: CodemodePluginAPI): void {
     access: "read",
     description:
       "Search the drive for files/folders by text. Returns [{id,name,size,lastModifiedDateTime,webUrl,folder?}].",
-    inputSchema: {
-      query: { type: "string", required: true },
-      top: { type: "number", required: false, default: 25 },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        top: t.Optional(t.Number({ default: 25 })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx: Ctx) {
       const p = input as { query: string; top?: number };
       const q = encodeURIComponent(String(p.query).replace(/'/g, "''"));
@@ -159,14 +163,13 @@ export default function microsoftFiles(rl: CodemodePluginAPI): void {
     access: "read",
     description:
       "List children of a folder (default the drive root, or pass folderId).",
-    inputSchema: {
-      folderId: {
-        type: "string",
-        required: false,
-        description: "Folder item id; omit for root",
+    inputSchema: t.Object(
+      {
+        folderId: t.Optional(t.String({ description: "Folder item id; omit for root" })),
+        top: t.Optional(t.Number({ default: 100 })),
       },
-      top: { type: "number", required: false, default: 100 },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx: Ctx) {
       const p = input as { folderId?: string; top?: number };
       const where = p.folderId
@@ -191,14 +194,13 @@ export default function microsoftFiles(rl: CodemodePluginAPI): void {
     access: "read",
     description:
       "Download a file by id. Returns {id,name,size,contentType,base64}, base64 being the file bytes (files up to 64 MiB); with savePath the bytes are written to disk, at any size, and {id,name,size,contentType,path} is returned.",
-    inputSchema: {
-      id: { type: "string", required: true },
-      savePath: {
-        type: "string",
-        required: false,
-        description: "Local path to write the bytes to",
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        savePath: t.Optional(t.String({ description: "Local path to write the bytes to" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx: Ctx) {
       const p = input as { id: string; savePath?: string };
       const meta = await graphRequest<DriveItem>(
@@ -227,19 +229,13 @@ export default function microsoftFiles(rl: CodemodePluginAPI): void {
     access: "write",
     description:
       "Upload a file (base64) to a path in the drive, e.g. a dedicated output folder. Returns the created item. For files up to ~4MB.",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description:
-          "Drive-relative path incl. filename, e.g. 'Agent Output/report.docx'",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Drive-relative path incl. filename, e.g. 'Agent Output/report.docx'" }),
+        base64: t.String({ description: "File content, base64-encoded" }),
       },
-      base64: {
-        type: "string",
-        required: true,
-        description: "File content, base64-encoded",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx: Ctx) {
       const { path, base64 } = input as { path: string; base64: string };
       const content = standardBase64(base64);
@@ -261,14 +257,13 @@ export default function microsoftFiles(rl: CodemodePluginAPI): void {
     access: "write",
     description:
       "Create a folder (e.g. a dedicated agent output folder) under the drive root or a parent.",
-    inputSchema: {
-      name: { type: "string", required: true },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "Parent folder id; omit for root",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        parentId: t.Optional(t.String({ description: "Parent folder id; omit for root" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx: Ctx) {
       const p = input as { name: string; parentId?: string };
       const where = p.parentId

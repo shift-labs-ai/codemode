@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mailjetCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A comma-separated address list as Send API recipients. */
 function emails(list: unknown): Array<{ Email: string }> {
@@ -92,64 +93,27 @@ export default function mailjet(rl: CodemodePluginAPI) {
   rl.registerAction("email.send", {
     access: "write",
     description: "Send an email via Mailjet Send API v3.1",
-    inputSchema: {
-      fromEmail: { type: "string", required: true },
-      fromName: { type: "string", required: false },
-      toEmail: {
-        type: "string",
-        required: true,
-        description: "Comma-separated recipient emails",
+    inputSchema: t.Object(
+      {
+        fromEmail: t.String(),
+        fromName: t.Optional(t.String()),
+        toEmail: t.String({ description: "Comma-separated recipient emails" }),
+        subject: t.String(),
+        htmlPart: t.Optional(t.String({ description: "HTML body" })),
+        textPart: t.Optional(t.String({ description: "Plain text body" })),
+        cc: t.Optional(t.String({ description: "Comma-separated CC emails" })),
+        bcc: t.Optional(t.String({ description: "Comma-separated BCC emails" })),
+        replyTo: t.Optional(t.String({ description: "Reply-to email" })),
+        variables: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Template variables as key-value pairs" })),
+        trackOpens: t.Optional(t.String({ description: "account_default, disabled, enabled" })),
+        trackClicks: t.Optional(t.String({ description: "account_default, disabled, enabled" })),
+        templateLanguage: t.Optional(t.Boolean({ description: "Enable template language in body" })),
+        priority: t.Optional(t.Number({ description: "1-4, lower is higher priority" })),
+        customCampaign: t.Optional(t.String()),
+        deduplicateCampaign: t.Optional(t.Boolean()),
       },
-      subject: { type: "string", required: true },
-      htmlPart: { type: "string", required: false, description: "HTML body" },
-      textPart: {
-        type: "string",
-        required: false,
-        description: "Plain text body",
-      },
-      cc: {
-        type: "string",
-        required: false,
-        description: "Comma-separated CC emails",
-      },
-      bcc: {
-        type: "string",
-        required: false,
-        description: "Comma-separated BCC emails",
-      },
-      replyTo: {
-        type: "string",
-        required: false,
-        description: "Reply-to email",
-      },
-      variables: {
-        type: "object",
-        required: false,
-        description: "Template variables as key-value pairs",
-      },
-      trackOpens: {
-        type: "string",
-        required: false,
-        description: "account_default, disabled, enabled",
-      },
-      trackClicks: {
-        type: "string",
-        required: false,
-        description: "account_default, disabled, enabled",
-      },
-      templateLanguage: {
-        type: "boolean",
-        required: false,
-        description: "Enable template language in body",
-      },
-      priority: {
-        type: "number",
-        required: false,
-        description: "1-4, lower is higher priority",
-      },
-      customCampaign: { type: "string", required: false },
-      deduplicateCampaign: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return sendMessage(ctx, {
@@ -163,35 +127,26 @@ export default function mailjet(rl: CodemodePluginAPI) {
   rl.registerAction("email.sendTemplate", {
     access: "write",
     description: "Send an email using a Mailjet template",
-    inputSchema: {
-      fromEmail: { type: "string", required: true },
-      fromName: { type: "string", required: false },
-      toEmail: {
-        type: "string",
-        required: true,
-        description: "Comma-separated recipient emails",
+    inputSchema: t.Object(
+      {
+        fromEmail: t.String(),
+        fromName: t.Optional(t.String()),
+        toEmail: t.String({ description: "Comma-separated recipient emails" }),
+        subject: t.String(),
+        templateId: t.Number({ description: "Mailjet template ID" }),
+        variables: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Template variables" })),
+        cc: t.Optional(t.String()),
+        bcc: t.Optional(t.String()),
+        replyTo: t.Optional(t.String()),
+        trackOpens: t.Optional(t.String()),
+        trackClicks: t.Optional(t.String()),
+        templateLanguage: t.Optional(t.Boolean()),
+        priority: t.Optional(t.Number()),
+        customCampaign: t.Optional(t.String()),
+        deduplicateCampaign: t.Optional(t.Boolean()),
       },
-      subject: { type: "string", required: true },
-      templateId: {
-        type: "number",
-        required: true,
-        description: "Mailjet template ID",
-      },
-      variables: {
-        type: "object",
-        required: false,
-        description: "Template variables",
-      },
-      cc: { type: "string", required: false },
-      bcc: { type: "string", required: false },
-      replyTo: { type: "string", required: false },
-      trackOpens: { type: "string", required: false },
-      trackClicks: { type: "string", required: false },
-      templateLanguage: { type: "boolean", required: false },
-      priority: { type: "number", required: false },
-      customCampaign: { type: "string", required: false },
-      deduplicateCampaign: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return sendMessage(ctx, { ...message(p), TemplateID: p.templateId });
@@ -201,19 +156,14 @@ export default function mailjet(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS via Mailjet SMS API",
-    inputSchema: {
-      from: {
-        type: "string",
-        required: true,
-        description: "Sender name or number",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender name or number" }),
+        to: t.String({ description: "Recipient phone number (international format)" }),
+        text: t.String({ description: "SMS message text" }),
       },
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient phone number (international format)",
-      },
-      text: { type: "string", required: true, description: "SMS message text" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, text } = input as Record<string, unknown>;
       return credentialJson(ctx, mailjetCredential, "mailjet", {

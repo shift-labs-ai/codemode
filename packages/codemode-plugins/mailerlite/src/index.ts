@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mailerliteCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -67,32 +68,19 @@ export default function mailerlite(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.create", {
     access: "write",
     description: "Create a subscriber",
-    inputSchema: {
-      email: { type: "string", required: true },
-      fields: {
-        type: "object",
-        required: false,
-        description: "Custom fields as {field_key: value}",
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        fields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields as {field_key: value}" })),
+        groups: t.Optional(t.Array(t.Unknown(), { description: "Array of group IDs" })),
+        status: t.Optional(t.String({ description: "active, unsubscribed, unconfirmed, bounced, junk" })),
+        subscribed_at: t.Optional(t.String({ description: "ISO datetime" })),
+        ip_address: t.Optional(t.String()),
+        opted_in_at: t.Optional(t.String()),
+        optin_ip: t.Optional(t.String()),
       },
-      groups: {
-        type: "array",
-        required: false,
-        description: "Array of group IDs",
-      },
-      status: {
-        type: "string",
-        required: false,
-        description: "active, unsubscribed, unconfirmed, bounced, junk",
-      },
-      subscribed_at: {
-        type: "string",
-        required: false,
-        description: "ISO datetime",
-      },
-      ip_address: { type: "string", required: false },
-      opted_in_at: { type: "string", required: false },
-      optin_ip: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, fields, ...rest } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { email };
@@ -111,13 +99,12 @@ export default function mailerlite(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.get", {
     access: "read",
     description: "Get a subscriber by ID or email",
-    inputSchema: {
-      subscriberId: {
-        type: "string",
-        required: true,
-        description: "Subscriber ID or email",
+    inputSchema: t.Object(
+      {
+        subscriberId: t.String({ description: "Subscriber ID or email" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const resp = (await api(
         ctx,
@@ -131,15 +118,13 @@ export default function mailerlite(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.list", {
     access: "read",
     description: "List subscribers",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      status: {
-        type: "string",
-        required: false,
-        description:
-          "Filter by status: active, unsubscribed, unconfirmed, bounced, junk",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        status: t.Optional(t.String({ description: "Filter by status: active, unsubscribed, unconfirmed, bounced, junk" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, status } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -162,28 +147,19 @@ export default function mailerlite(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.update", {
     access: "write",
     description: "Update a subscriber",
-    inputSchema: {
-      subscriberId: {
-        type: "string",
-        required: true,
-        description: "Subscriber ID or email",
+    inputSchema: t.Object(
+      {
+        subscriberId: t.String({ description: "Subscriber ID or email" }),
+        fields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields as {field_key: value}" })),
+        groups: t.Optional(t.Array(t.Unknown(), { description: "Array of group IDs" })),
+        status: t.Optional(t.String()),
+        subscribed_at: t.Optional(t.String()),
+        ip_address: t.Optional(t.String()),
+        opted_in_at: t.Optional(t.String()),
+        optin_ip: t.Optional(t.String()),
       },
-      fields: {
-        type: "object",
-        required: false,
-        description: "Custom fields as {field_key: value}",
-      },
-      groups: {
-        type: "array",
-        required: false,
-        description: "Array of group IDs",
-      },
-      status: { type: "string", required: false },
-      subscribed_at: { type: "string", required: false },
-      ip_address: { type: "string", required: false },
-      opted_in_at: { type: "string", required: false },
-      optin_ip: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { subscriberId, fields, ...rest } = input as Record<
         string,

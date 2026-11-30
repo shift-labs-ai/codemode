@@ -1,4 +1,5 @@
 import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import * as t from "typebox";
 
 export default function quickchart(rl: CodemodePluginAPI) {
   rl.setName("quickchart");
@@ -10,45 +11,18 @@ export default function quickchart(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Generate a chart image URL via QuickChart.io (no auth required)",
-    inputSchema: {
-      type: {
-        type: "string",
-        required: true,
-        description:
-          "Chart type: bar, line, pie, doughnut, radar, scatter, etc.",
+    inputSchema: t.Object(
+      {
+        type: t.String({ description: "Chart type: bar, line, pie, doughnut, radar, scatter, etc." }),
+        labels: t.Array(t.Unknown(), { description: "Array of label strings" }),
+        datasets: t.Array(t.Unknown(), { description: "Array of dataset objects [{label, data: [...], backgroundColor?, borderColor?}]" }),
+        width: t.Optional(t.Number({ description: "Chart width in pixels (default 500)" })),
+        height: t.Optional(t.Number({ description: "Chart height in pixels (default 300)" })),
+        backgroundColor: t.Optional(t.String({ description: "Chart background color" })),
+        format: t.Optional(t.String({ description: "Output format: png (default), svg, webp, pdf" })),
       },
-      labels: {
-        type: "object",
-        required: true,
-        description: "Array of label strings",
-      },
-      datasets: {
-        type: "object",
-        required: true,
-        description:
-          "Array of dataset objects [{label, data: [...], backgroundColor?, borderColor?}]",
-      },
-      width: {
-        type: "number",
-        required: false,
-        description: "Chart width in pixels (default 500)",
-      },
-      height: {
-        type: "number",
-        required: false,
-        description: "Chart height in pixels (default 300)",
-      },
-      backgroundColor: {
-        type: "string",
-        required: false,
-        description: "Chart background color",
-      },
-      format: {
-        type: "string",
-        required: false,
-        description: "Output format: png (default), svg, webp, pdf",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const p = (input ?? {}) as Record<string, unknown>;
       const chart = {

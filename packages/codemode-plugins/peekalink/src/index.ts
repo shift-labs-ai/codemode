@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { peekalinkCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -35,9 +36,12 @@ export default function peekalink(rl: CodemodePluginAPI) {
   rl.registerAction("link.preview", {
     access: "read",
     description: "Get a rich preview for a URL",
-    inputSchema: {
-      url: { type: "string", required: true, description: "URL to preview" },
-    },
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "URL to preview" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { url } = input as Record<string, unknown>;
       return apiRequest(ctx, "", { link: url });
@@ -47,9 +51,12 @@ export default function peekalink(rl: CodemodePluginAPI) {
   rl.registerAction("link.isAvailable", {
     access: "read",
     description: "Check whether a preview is available for a URL",
-    inputSchema: {
-      url: { type: "string", required: true, description: "URL to check" },
-    },
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "URL to check" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { url } = input as Record<string, unknown>;
       return apiRequest(ctx, "is-available/", { link: url });

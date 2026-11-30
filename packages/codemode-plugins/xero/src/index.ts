@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { xeroCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -48,28 +49,19 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.create", {
     access: "write",
     description: "Create an invoice",
-    inputSchema: {
-      Type: {
-        type: "string",
-        required: true,
-        description: "ACCREC (sales) or ACCPAY (bills)",
+    inputSchema: t.Object(
+      {
+        Type: t.String({ description: "ACCREC (sales) or ACCPAY (bills)" }),
+        ContactID: t.String(),
+        LineItems: t.Optional(t.Array(t.Unknown(), { description: "Array of line items" })),
+        Status: t.Optional(t.String({ description: "DRAFT, SUBMITTED, AUTHORISED" })),
+        Date: t.Optional(t.String()),
+        DueDate: t.Optional(t.String()),
+        Reference: t.Optional(t.String()),
+        CurrencyCode: t.Optional(t.String()),
       },
-      ContactID: { type: "string", required: true },
-      LineItems: {
-        type: "object",
-        required: false,
-        description: "Array of line items",
-      },
-      Status: {
-        type: "string",
-        required: false,
-        description: "DRAFT, SUBMITTED, AUTHORISED",
-      },
-      Date: { type: "string", required: false },
-      DueDate: { type: "string", required: false },
-      Reference: { type: "string", required: false },
-      CurrencyCode: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -93,7 +85,12 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.get", {
     access: "read",
     description: "Get an invoice by ID",
-    inputSchema: { invoiceId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        invoiceId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -107,15 +104,14 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.list", {
     access: "read",
     description: "List invoices",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      statuses: {
-        type: "string",
-        required: false,
-        description: "Comma-separated statuses",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        statuses: t.Optional(t.String({ description: "Comma-separated statuses" })),
+        where: t.Optional(t.String()),
       },
-      where: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -133,14 +129,13 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.update", {
     access: "write",
     description: "Update an invoice",
-    inputSchema: {
-      invoiceId: { type: "string", required: true },
-      data: {
-        type: "object",
-        required: true,
-        description: "Fields to update (Xero API format)",
+    inputSchema: t.Object(
+      {
+        invoiceId: t.String(),
+        data: t.Record(t.String(), t.Unknown(), { description: "Fields to update (Xero API format)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const result = (await api(
@@ -158,12 +153,15 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      Name: { type: "string", required: true },
-      EmailAddress: { type: "string", required: false },
-      FirstName: { type: "string", required: false },
-      LastName: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        Name: t.String(),
+        EmailAddress: t.Optional(t.String()),
+        FirstName: t.Optional(t.String()),
+        LastName: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { Contacts: [p] };
@@ -178,7 +176,12 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: { contactId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -192,11 +195,14 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      where: { type: "string", required: false },
-      includeArchived: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        where: t.Optional(t.String()),
+        includeArchived: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -214,14 +220,13 @@ export default function xero(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      data: {
-        type: "object",
-        required: true,
-        description: "Fields to update (Xero API format)",
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+        data: t.Record(t.String(), t.Unknown(), { description: "Fields to update (Xero API format)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { Contacts: [p.data] };

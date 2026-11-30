@@ -7,6 +7,7 @@ import {
   slashEncodedSegment,
 } from "@shiftlabs/codemode";
 import { travisciCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -42,7 +43,12 @@ export default function travisci(rl: CodemodePluginAPI) {
   rl.registerAction("build.get", {
     access: "read",
     description: "Get a build by ID",
-    inputSchema: { buildId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        buildId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -55,10 +61,13 @@ export default function travisci(rl: CodemodePluginAPI) {
   rl.registerAction("build.list", {
     access: "read",
     description: "List builds for the current user",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      sortBy: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        sortBy: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -78,7 +87,12 @@ export default function travisci(rl: CodemodePluginAPI) {
   rl.registerAction("build.cancel", {
     access: "write",
     description: "Cancel a build",
-    inputSchema: { buildId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        buildId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -91,7 +105,12 @@ export default function travisci(rl: CodemodePluginAPI) {
   rl.registerAction("build.restart", {
     access: "write",
     description: "Restart a build",
-    inputSchema: { buildId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        buildId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -104,15 +123,14 @@ export default function travisci(rl: CodemodePluginAPI) {
   rl.registerAction("build.trigger", {
     access: "write",
     description: "Trigger a build for a repository",
-    inputSchema: {
-      slug: {
-        type: "string",
-        required: true,
-        description: "Repository slug (owner/name)",
+    inputSchema: t.Object(
+      {
+        slug: t.String({ description: "Repository slug (owner/name)" }),
+        branch: t.String(),
+        message: t.Optional(t.String()),
       },
-      branch: { type: "string", required: true },
-      message: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const request: Record<string, unknown> = { branch: p.branch };

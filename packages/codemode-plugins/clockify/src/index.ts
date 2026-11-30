@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { clockifyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -71,14 +72,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("client.create", {
     access: "write",
     description: "Create a client",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        name: t.String({ description: "Client name" }),
       },
-      name: { type: "string", required: true, description: "Client name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, name } = input as {
         workspaceId: string;
@@ -98,14 +98,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("client.get", {
     access: "read",
     description: "Get a client",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        clientId: t.String({ description: "Client ID" }),
       },
-      clientId: { type: "string", required: true, description: "Client ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, clientId } = input as {
         workspaceId: string;
@@ -122,20 +121,15 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("client.list", {
     access: "read",
     description: "List clients in a workspace",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        name: t.Optional(t.String({ description: "Filter by name" })),
+        archived: t.Optional(t.Boolean({ description: "Include archived" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      name: { type: "string", required: false, description: "Filter by name" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Include archived",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, name, archived, limit } = (input ?? {}) as Record<
         string,
@@ -156,16 +150,15 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("client.update", {
     access: "write",
     description: "Update a client",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        clientId: t.String({ description: "Client ID" }),
+        name: t.String({ description: "Client name" }),
+        archived: t.Optional(t.Boolean({ description: "Archived" })),
       },
-      clientId: { type: "string", required: true, description: "Client ID" },
-      name: { type: "string", required: true, description: "Client name" },
-      archived: { type: "boolean", required: false, description: "Archived" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, clientId, ...body } = input as Record<
         string,
@@ -183,14 +176,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("client.delete", {
     access: "write",
     description: "Delete a client",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        clientId: t.String({ description: "Client ID" }),
       },
-      clientId: { type: "string", required: true, description: "Client ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, clientId } = input as {
         workspaceId: string;
@@ -210,23 +202,18 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("project.create", {
     access: "write",
     description: "Create a project",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        name: t.String({ description: "Project name" }),
+        clientId: t.Optional(t.String({ description: "Client ID" })),
+        isPublic: t.Optional(t.Boolean({ description: "Public project" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
+        color: t.Optional(t.String({ description: "Color hex" })),
+        note: t.Optional(t.String({ description: "Note" })),
       },
-      name: { type: "string", required: true, description: "Project name" },
-      clientId: { type: "string", required: false, description: "Client ID" },
-      isPublic: {
-        type: "boolean",
-        required: false,
-        description: "Public project",
-      },
-      billable: { type: "boolean", required: false, description: "Billable" },
-      color: { type: "string", required: false, description: "Color hex" },
-      note: { type: "string", required: false, description: "Note" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, ...body } = input as Record<string, unknown>;
       return apiRequest(
@@ -241,14 +228,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("project.get", {
     access: "read",
     description: "Get a project",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId } = input as {
         workspaceId: string;
@@ -265,20 +251,15 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("project.list", {
     access: "read",
     description: "List projects in a workspace",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        name: t.Optional(t.String({ description: "Filter by name" })),
+        archived: t.Optional(t.Boolean({ description: "Include archived" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      name: { type: "string", required: false, description: "Filter by name" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Include archived",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, name, archived, limit } = (input ?? {}) as Record<
         string,
@@ -299,21 +280,20 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("project.update", {
     access: "write",
     description: "Update a project",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        clientId: t.Optional(t.String({ description: "Client ID" })),
+        isPublic: t.Optional(t.Boolean({ description: "Public" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
+        color: t.Optional(t.String({ description: "Color" })),
+        note: t.Optional(t.String({ description: "Note" })),
+        archived: t.Optional(t.Boolean({ description: "Archived" })),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-      name: { type: "string", required: false, description: "Name" },
-      clientId: { type: "string", required: false, description: "Client ID" },
-      isPublic: { type: "boolean", required: false, description: "Public" },
-      billable: { type: "boolean", required: false, description: "Billable" },
-      color: { type: "string", required: false, description: "Color" },
-      note: { type: "string", required: false, description: "Note" },
-      archived: { type: "boolean", required: false, description: "Archived" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId, ...body } = input as Record<
         string,
@@ -331,14 +311,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("project.delete", {
     access: "write",
     description: "Delete a project",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId } = input as {
         workspaceId: string;
@@ -358,14 +337,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("tag.create", {
     access: "write",
     description: "Create a tag",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        name: t.String({ description: "Tag name" }),
       },
-      name: { type: "string", required: true, description: "Tag name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, name } = input as {
         workspaceId: string;
@@ -385,20 +363,15 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List tags in a workspace",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        name: t.Optional(t.String({ description: "Filter by name" })),
+        archived: t.Optional(t.Boolean({ description: "Include archived" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      name: { type: "string", required: false, description: "Filter by name" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Include archived",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, name, archived, limit } = (input ?? {}) as Record<
         string,
@@ -419,16 +392,15 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("tag.update", {
     access: "write",
     description: "Update a tag",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        tagId: t.String({ description: "Tag ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        archived: t.Optional(t.Boolean({ description: "Archived" })),
       },
-      tagId: { type: "string", required: true, description: "Tag ID" },
-      name: { type: "string", required: false, description: "Name" },
-      archived: { type: "boolean", required: false, description: "Archived" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, tagId, ...body } = input as Record<string, unknown>;
       return apiRequest(
@@ -443,14 +415,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("tag.delete", {
     access: "write",
     description: "Delete a tag",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        tagId: t.String({ description: "Tag ID" }),
       },
-      tagId: { type: "string", required: true, description: "Tag ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, tagId } = input as {
         workspaceId: string;
@@ -470,30 +441,17 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task in a project",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
+        name: t.String({ description: "Task name" }),
+        assigneeIds: t.Optional(t.Array(t.Unknown(), { description: "Assignee user IDs" })),
+        estimate: t.Optional(t.String({ description: "Estimate (HH:MM format)" })),
+        status: t.Optional(t.String({ description: "Status: ACTIVE or DONE" })),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-      name: { type: "string", required: true, description: "Task name" },
-      assigneeIds: {
-        type: "array",
-        required: false,
-        description: "Assignee user IDs",
-      },
-      estimate: {
-        type: "string",
-        required: false,
-        description: "Estimate (HH:MM format)",
-      },
-      status: {
-        type: "string",
-        required: false,
-        description: "Status: ACTIVE or DONE",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId, estimate, ...body } = input as Record<
         string,
@@ -515,15 +473,14 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
+        taskId: t.String({ description: "Task ID" }),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-      taskId: { type: "string", required: true, description: "Task ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId, taskId } = input as Record<
         string,
@@ -540,21 +497,16 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("task.list", {
     access: "read",
     description: "List tasks in a project",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
+        isActive: t.Optional(t.Boolean({ description: "Filter active tasks" })),
+        name: t.Optional(t.String({ description: "Filter by name" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-      isActive: {
-        type: "boolean",
-        required: false,
-        description: "Filter active tasks",
-      },
-      name: { type: "string", required: false, description: "Filter by name" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId, isActive, name, limit } = (input ??
         {}) as Record<string, unknown>;
@@ -582,27 +534,18 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
+        taskId: t.String({ description: "Task ID" }),
+        name: t.Optional(t.String({ description: "Name" })),
+        assigneeIds: t.Optional(t.Array(t.Unknown(), { description: "Assignee IDs" })),
+        estimate: t.Optional(t.String({ description: "Estimate (HH:MM)" })),
+        status: t.Optional(t.String({ description: "Status" })),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-      taskId: { type: "string", required: true, description: "Task ID" },
-      name: { type: "string", required: false, description: "Name" },
-      assigneeIds: {
-        type: "array",
-        required: false,
-        description: "Assignee IDs",
-      },
-      estimate: {
-        type: "string",
-        required: false,
-        description: "Estimate (HH:MM)",
-      },
-      status: { type: "string", required: false, description: "Status" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId, taskId, estimate, ...body } =
         input as Record<string, unknown>;
@@ -622,15 +565,14 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("task.delete", {
     access: "write",
     description: "Delete a task",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        projectId: t.String({ description: "Project ID" }),
+        taskId: t.String({ description: "Task ID" }),
       },
-      projectId: { type: "string", required: true, description: "Project ID" },
-      taskId: { type: "string", required: true, description: "Task ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, projectId, taskId } = input as Record<
         string,
@@ -650,32 +592,19 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.create", {
     access: "write",
     description: "Create a time entry",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        start: t.String({ description: "Start time (ISO 8601)" }),
+        end: t.Optional(t.String({ description: "End time (ISO 8601)" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        projectId: t.Optional(t.String({ description: "Project ID" })),
+        taskId: t.Optional(t.String({ description: "Task ID" })),
+        tagIds: t.Optional(t.Array(t.Unknown(), { description: "Tag IDs" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
       },
-      start: {
-        type: "string",
-        required: true,
-        description: "Start time (ISO 8601)",
-      },
-      end: {
-        type: "string",
-        required: false,
-        description: "End time (ISO 8601)",
-      },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      projectId: { type: "string", required: false, description: "Project ID" },
-      taskId: { type: "string", required: false, description: "Task ID" },
-      tagIds: { type: "array", required: false, description: "Tag IDs" },
-      billable: { type: "boolean", required: false, description: "Billable" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, ...body } = input as Record<string, unknown>;
       return apiRequest(
@@ -690,18 +619,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.get", {
     access: "read",
     description: "Get a time entry",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        timeEntryId: t.String({ description: "Time entry ID" }),
       },
-      timeEntryId: {
-        type: "string",
-        required: true,
-        description: "Time entry ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, timeEntryId } = input as {
         workspaceId: string;
@@ -718,29 +642,20 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.update", {
     access: "write",
     description: "Update a time entry",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        timeEntryId: t.String({ description: "Time entry ID" }),
+        start: t.Optional(t.String({ description: "Start time" })),
+        end: t.Optional(t.String({ description: "End time" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        projectId: t.Optional(t.String({ description: "Project ID" })),
+        taskId: t.Optional(t.String({ description: "Task ID" })),
+        tagIds: t.Optional(t.Array(t.Unknown(), { description: "Tag IDs" })),
+        billable: t.Optional(t.Boolean({ description: "Billable" })),
       },
-      timeEntryId: {
-        type: "string",
-        required: true,
-        description: "Time entry ID",
-      },
-      start: { type: "string", required: false, description: "Start time" },
-      end: { type: "string", required: false, description: "End time" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      projectId: { type: "string", required: false, description: "Project ID" },
-      taskId: { type: "string", required: false, description: "Task ID" },
-      tagIds: { type: "array", required: false, description: "Tag IDs" },
-      billable: { type: "boolean", required: false, description: "Billable" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, timeEntryId, ...body } = input as Record<
         string,
@@ -768,18 +683,13 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("timeEntry.delete", {
     access: "write",
     description: "Delete a time entry",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        timeEntryId: t.String({ description: "Time entry ID" }),
       },
-      timeEntryId: {
-        type: "string",
-        required: true,
-        description: "Time entry ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, timeEntryId } = input as {
         workspaceId: string;
@@ -799,24 +709,15 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users in a workspace",
-    inputSchema: {
-      workspaceId: {
-        type: "string",
-        required: true,
-        description: "Workspace ID",
+    inputSchema: t.Object(
+      {
+        workspaceId: t.String({ description: "Workspace ID" }),
+        email: t.Optional(t.String({ description: "Filter by email" })),
+        status: t.Optional(t.String({ description: "Filter by status: ACTIVE, PENDING, DECLINED" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      email: {
-        type: "string",
-        required: false,
-        description: "Filter by email",
-      },
-      status: {
-        type: "string",
-        required: false,
-        description: "Filter by status: ACTIVE, PENDING, DECLINED",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { workspaceId, email, status, limit } = (input ?? {}) as Record<
         string,
@@ -839,9 +740,12 @@ export default function clockify(rl: CodemodePluginAPI) {
   rl.registerAction("workspace.list", {
     access: "read",
     description: "List all workspaces",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(ctx, "GET", "workspaces")) as unknown[];

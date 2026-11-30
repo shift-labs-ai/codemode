@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { freshserviceCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function req(
   ctx: ActionContext,
@@ -41,37 +42,33 @@ function registerCrud(
   resource: string,
   apiPath: string,
   opts?: {
-    extraCreateFields?: Record<
-      string,
-      { type: string; required: boolean; description: string }
-    >;
     noDelete?: boolean;
   },
 ) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      ...(opts?.extraCreateFields ?? {}),
-      properties: {
-        type: "object",
-        required: true,
-        description: `${resource} properties as key-value pairs`,
+    inputSchema: t.Object(
+      {
+        properties: t.Record(t.String(), t.Unknown(), { description: `${resource} properties as key-value pairs` }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
-      const { properties, ...rest } = input as Record<string, unknown>;
-      const body = { ...(properties as Record<string, unknown>), ...rest };
-      return unwrap(await req(ctx, "POST", apiPath, body));
+      const { properties } = input as { properties: Record<string, unknown> };
+      return unwrap(await req(ctx, "POST", apiPath, properties));
     },
   });
 
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return unwrap(
         await req(
@@ -86,10 +83,13 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${resource}s`,
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -102,14 +102,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, properties } = input as {
         id: number;
@@ -125,9 +124,12 @@ function registerCrud(
     rl.registerAction(`${resource}.delete`, {
       access: "write",
       description: `Delete a ${resource}`,
-      inputSchema: {
-        id: { type: "number", required: true, description: `${resource} ID` },
-      },
+      inputSchema: t.Object(
+        {
+          id: t.Number({ description: `${resource} ID` }),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         await req(
           ctx,
@@ -181,9 +183,12 @@ export default function freshservice(rl: CodemodePluginAPI) {
   rl.registerAction("agentRole.get", {
     access: "read",
     description: "Get an agent role by ID",
-    inputSchema: {
-      id: { type: "number", required: true, description: "Role ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: "Role ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return unwrap(
         await req(
@@ -198,10 +203,13 @@ export default function freshservice(rl: CodemodePluginAPI) {
   rl.registerAction("agentRole.list", {
     access: "read",
     description: "List agent roles",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};

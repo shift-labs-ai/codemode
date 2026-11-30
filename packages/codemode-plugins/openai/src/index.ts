@@ -21,6 +21,7 @@ import {
   credentialJson,
   multipartBody,
 } from "@shiftlabs/codemode";
+import * as t from "typebox";
 import {
   mediaDir,
   readImageInput,
@@ -121,38 +122,27 @@ export default function openai(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Generate an image with OpenAI (GPT Image). Writes the PNG(s) to disk and returns their file `path`s (plus any revised prompt) — not base64. Deliver each image to the user with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Detailed description of the image",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({ description: "Detailed description of the image" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description: `${MODELS}. Omit to use the connection default.`,
+          }),
+        ),
+        size: t.Optional(
+          t.String({
+            description: `WxH (default: 1024x1024) or auto. ${SIZE_RULE}`,
+          }),
+        ),
+        quality: t.Optional(t.String({ description: QUALITY_RULE })),
+        n: t.Optional(
+          t.Number({ description: "Number of images (default: 1, max: 4)" }),
+        ),
       },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `${MODELS}. Omit to use the connection default.`,
-      },
-      size: {
-        type: "string",
-        required: false,
-        description: `WxH (default: 1024x1024) or auto. ${SIZE_RULE}`,
-      },
-      quality: {
-        type: "string",
-        required: false,
-        description: QUALITY_RULE,
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of images (default: 1, max: 4)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as CreateInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {
@@ -195,50 +185,43 @@ export default function openai(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Edit a local image with OpenAI (gpt-image-*) via /v1/images/edits: give the file path(s) and describe the change. Writes the edited PNG(s) to disk and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Instruction describing the edit to apply",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({
+          description: "Instruction describing the edit to apply",
+        }),
+        imagePath: t.Optional(
+          t.String({
+            description:
+              "Path to the source image file. Either this or imagePaths is required.",
+          }),
+        ),
+        imagePaths: t.Optional(
+          t.Array(t.Unknown(), {
+            description:
+              "Paths to multiple source images (gpt-image models accept up to 16; the first is the primary).",
+          }),
+        ),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description: `${MODELS}. Omit to use the connection default.`,
+          }),
+        ),
+        size: t.Optional(
+          t.String({
+            description: `WxH output size. Omit to let the API match the input. ${SIZE_RULE}`,
+          }),
+        ),
+        quality: t.Optional(t.String({ description: QUALITY_RULE })),
+        n: t.Optional(
+          t.Number({
+            description: "Number of edited variants (default: 1, max: 4)",
+          }),
+        ),
       },
-      imagePath: {
-        type: "string",
-        required: false,
-        description:
-          "Path to the source image file. Either this or imagePaths is required.",
-      },
-      imagePaths: {
-        type: "array",
-        required: false,
-        description:
-          "Paths to multiple source images (gpt-image models accept up to 16; the first is the primary).",
-      },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `${MODELS}. Omit to use the connection default.`,
-      },
-      size: {
-        type: "string",
-        required: false,
-        description: `WxH output size. Omit to let the API match the input. ${SIZE_RULE}`,
-      },
-      quality: {
-        type: "string",
-        required: false,
-        description: QUALITY_RULE,
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of edited variants (default: 1, max: 4)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as EditInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {

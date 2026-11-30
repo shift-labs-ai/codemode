@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { endpoint, graphqlCredential, publicHeaders } from "./credentials.js";
+import * as t from "typebox";
 
 /** One GraphQL request to the configured endpoint; `errors` in the answer is a failure. */
 async function gql(
@@ -57,23 +58,14 @@ export default function graphql(rl: CodemodePluginAPI) {
   rl.registerAction("query", {
     access: "write",
     description: "Execute a GraphQL query",
-    inputSchema: {
-      query: {
-        type: "string",
-        required: true,
-        description: "GraphQL query or mutation string",
+    inputSchema: t.Object(
+      {
+        query: t.String({ description: "GraphQL query or mutation string" }),
+        variables: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Query variables" })),
+        operationName: t.Optional(t.String({ description: "Operation name (if query contains multiple)" })),
       },
-      variables: {
-        type: "object",
-        required: false,
-        description: "Query variables",
-      },
-      operationName: {
-        type: "string",
-        required: false,
-        description: "Operation name (if query contains multiple)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, variables, operationName } = input as Record<
         string,

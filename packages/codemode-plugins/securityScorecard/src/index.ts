@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { securityScorecardCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -42,7 +43,12 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("company.getScorecard", {
     access: "read",
     description: "Get a company's scorecard by domain",
-    inputSchema: { domain: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        domain: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -55,10 +61,13 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("company.getFactors", {
     access: "read",
     description: "Get factor scores for a company",
-    inputSchema: {
-      domain: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -75,20 +84,15 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("company.getHistoricalScore", {
     access: "read",
     description: "Get historical score data for a company",
-    inputSchema: {
-      domain: { type: "string", required: true },
-      from: {
-        type: "string",
-        required: false,
-        description: "Start date YYYY-MM-DD",
+    inputSchema: t.Object(
+      {
+        domain: t.String(),
+        from: t.Optional(t.String({ description: "Start date YYYY-MM-DD" })),
+        to: t.Optional(t.String({ description: "End date YYYY-MM-DD" })),
+        limit: t.Optional(t.Number()),
       },
-      to: {
-        type: "string",
-        required: false,
-        description: "End date YYYY-MM-DD",
-      },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -110,10 +114,13 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("company.getScorePlan", {
     access: "read",
     description: "Get score improvement plan for a target score",
-    inputSchema: {
-      domain: { type: "string", required: true },
-      targetScore: { type: "number", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String(),
+        targetScore: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -130,7 +137,12 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("industry.getScore", {
     access: "read",
     description: "Get an industry's average score",
-    inputSchema: { industry: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        industry: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -145,15 +157,14 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("portfolio.create", {
     access: "write",
     description: "Create a portfolio",
-    inputSchema: {
-      name: { type: "string", required: true },
-      description: { type: "string", required: true },
-      privacy: {
-        type: "string",
-        required: true,
-        description: "private or shared",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        description: t.String(),
+        privacy: t.String({ description: "private or shared" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "portfolios", {
@@ -167,7 +178,12 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("portfolio.list", {
     access: "read",
     description: "List all portfolios",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "portfolios")) as Record<
         string,
@@ -186,7 +202,12 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("portfolio.delete", {
     access: "write",
     description: "Delete a portfolio",
-    inputSchema: { portfolioId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        portfolioId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -200,10 +221,13 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("portfolioCompany.add", {
     access: "write",
     description: "Add a company to a portfolio",
-    inputSchema: {
-      portfolioId: { type: "string", required: true },
-      domain: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        portfolioId: t.String(),
+        domain: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -217,10 +241,13 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("portfolioCompany.remove", {
     access: "write",
     description: "Remove a company from a portfolio",
-    inputSchema: {
-      portfolioId: { type: "string", required: true },
-      domain: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        portfolioId: t.String(),
+        domain: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(
@@ -235,10 +262,13 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("portfolioCompany.list", {
     access: "read",
     description: "List companies in a portfolio",
-    inputSchema: {
-      portfolioId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        portfolioId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -257,12 +287,15 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("invite.create", {
     access: "write",
     description: "Send an invitation",
-    inputSchema: {
-      email: { type: "string", required: true },
-      firstName: { type: "string", required: true },
-      lastName: { type: "string", required: true },
-      message: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        firstName: t.String(),
+        lastName: t.String(),
+        message: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "invitations", {
@@ -279,30 +312,16 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("report.generate", {
     access: "write",
     description: "Generate a report",
-    inputSchema: {
-      reportType: {
-        type: "string",
-        required: true,
-        description:
-          "Report type: detailed, summary, issues, portfolio, events-json, full-scorecard-json, scorecard-footprint",
+    inputSchema: t.Object(
+      {
+        reportType: t.String({ description: "Report type: detailed, summary, issues, portfolio, events-json, full-scorecard-json, scorecard-footprint" }),
+        scorecardIdentifier: t.Optional(t.String({ description: "Company domain (for non-portfolio reports)" })),
+        portfolioId: t.Optional(t.String({ description: "Portfolio ID (for portfolio reports)" })),
+        format: t.Optional(t.String({ description: "pdf or csv (for issues/portfolio)" })),
+        branding: t.Optional(t.String()),
       },
-      scorecardIdentifier: {
-        type: "string",
-        required: false,
-        description: "Company domain (for non-portfolio reports)",
-      },
-      portfolioId: {
-        type: "string",
-        required: false,
-        description: "Portfolio ID (for portfolio reports)",
-      },
-      format: {
-        type: "string",
-        required: false,
-        description: "pdf or csv (for issues/portfolio)",
-      },
-      branding: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -323,7 +342,12 @@ export default function securityScorecard(rl: CodemodePluginAPI) {
   rl.registerAction("report.list", {
     access: "read",
     description: "List recent reports",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "reports/recent")) as Record<
         string,

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { stackbyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -40,11 +41,14 @@ export default function stackby(rl: CodemodePluginAPI) {
   rl.registerAction("row.read", {
     access: "read",
     description: "Read a row by ID",
-    inputSchema: {
-      stackId: { type: "string", required: true },
-      table: { type: "string", required: true },
-      rowId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        stackId: t.String(),
+        table: t.String(),
+        rowId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -61,12 +65,15 @@ export default function stackby(rl: CodemodePluginAPI) {
   rl.registerAction("row.list", {
     access: "read",
     description: "List rows from a table",
-    inputSchema: {
-      stackId: { type: "string", required: true },
-      table: { type: "string", required: true },
-      view: { type: "string", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        stackId: t.String(),
+        table: t.String(),
+        view: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -86,15 +93,14 @@ export default function stackby(rl: CodemodePluginAPI) {
   rl.registerAction("row.append", {
     access: "write",
     description: "Append rows to a table",
-    inputSchema: {
-      stackId: { type: "string", required: true },
-      table: { type: "string", required: true },
-      records: {
-        type: "object",
-        required: true,
-        description: "Array of objects [{field: {col1: val1, col2: val2}}]",
+    inputSchema: t.Object(
+      {
+        stackId: t.String(),
+        table: t.String(),
+        records: t.Array(t.Unknown(), { description: "Array of objects [{field: {col1: val1, col2: val2}}]" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -110,11 +116,14 @@ export default function stackby(rl: CodemodePluginAPI) {
   rl.registerAction("row.delete", {
     access: "write",
     description: "Delete a row by ID",
-    inputSchema: {
-      stackId: { type: "string", required: true },
-      table: { type: "string", required: true },
-      rowId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        stackId: t.String(),
+        table: t.String(),
+        rowId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(

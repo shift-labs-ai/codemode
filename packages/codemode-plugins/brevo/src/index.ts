@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { brevoCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -47,19 +48,14 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Contact email" },
-      attributes: {
-        type: "object",
-        required: false,
-        description: "Contact attributes as key-value pairs",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Contact email" }),
+        attributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Contact attributes as key-value pairs" })),
+        listIds: t.Optional(t.Array(t.Unknown(), { description: "Array of list IDs to add contact to" })),
       },
-      listIds: {
-        type: "array",
-        required: false,
-        description: "Array of list IDs to add contact to",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, attributes, listIds } = (input ?? {}) as Record<
         string,
@@ -75,15 +71,14 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("contact.upsert", {
     access: "write",
     description: "Create or update a contact",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Contact email" },
-      attributes: {
-        type: "object",
-        required: false,
-        description: "Contact attributes",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Contact email" }),
+        attributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Contact attributes" })),
+        listIds: t.Optional(t.Array(t.Unknown(), { description: "List IDs" })),
       },
-      listIds: { type: "array", required: false, description: "List IDs" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, attributes, listIds } = (input ?? {}) as Record<
         string,
@@ -99,13 +94,12 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by email or ID",
-    inputSchema: {
-      identifier: {
-        type: "string",
-        required: true,
-        description: "Email or contact ID",
+    inputSchema: t.Object(
+      {
+        identifier: t.String({ description: "Email or contact ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { identifier } = input as { identifier: string };
       return apiRequest(ctx, "GET", `contacts/${pathSegment(identifier)}`);
@@ -115,28 +109,15 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 50, max: 1000)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 50, max: 1000)" })),
+        offset: t.Optional(t.Number({ description: "Offset for pagination" })),
+        sort: t.Optional(t.String({ description: "Sort order: asc or desc" })),
+        modifiedSince: t.Optional(t.String({ description: "Filter by modification date (ISO 8601)" })),
       },
-      offset: {
-        type: "number",
-        required: false,
-        description: "Offset for pagination",
-      },
-      sort: {
-        type: "string",
-        required: false,
-        description: "Sort order: asc or desc",
-      },
-      modifiedSince: {
-        type: "string",
-        required: false,
-        description: "Filter by modification date (ISO 8601)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, offset, sort, modifiedSince } = (input ?? {}) as Record<
         string,
@@ -161,28 +142,15 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      identifier: {
-        type: "string",
-        required: true,
-        description: "Email or contact ID",
+    inputSchema: t.Object(
+      {
+        identifier: t.String({ description: "Email or contact ID" }),
+        attributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Attributes to update" })),
+        listIds: t.Optional(t.Array(t.Unknown(), { description: "List IDs to add" })),
+        unlinkListIds: t.Optional(t.Array(t.Unknown(), { description: "List IDs to remove" })),
       },
-      attributes: {
-        type: "object",
-        required: false,
-        description: "Attributes to update",
-      },
-      listIds: {
-        type: "array",
-        required: false,
-        description: "List IDs to add",
-      },
-      unlinkListIds: {
-        type: "array",
-        required: false,
-        description: "List IDs to remove",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { identifier, attributes, listIds, unlinkListIds } =
         input as Record<string, unknown>;
@@ -198,13 +166,12 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      identifier: {
-        type: "string",
-        required: true,
-        description: "Email or contact ID",
+    inputSchema: t.Object(
+      {
+        identifier: t.String({ description: "Email or contact ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { identifier } = input as { identifier: string };
       await apiRequest(ctx, "DELETE", `contacts/${pathSegment(identifier)}`);
@@ -217,30 +184,16 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.create", {
     access: "write",
     description: "Create a contact attribute",
-    inputSchema: {
-      category: {
-        type: "string",
-        required: true,
-        description:
-          "Category: normal, transactional, category, calculated, global",
+    inputSchema: t.Object(
+      {
+        category: t.String({ description: "Category: normal, transactional, category, calculated, global" }),
+        name: t.String({ description: "Attribute name" }),
+        type: t.Optional(t.String({ description: "Type (for normal): text, date, float, boolean" })),
+        value: t.Optional(t.String({ description: "Value (for calculated/global)" })),
+        enumeration: t.Optional(t.Array(t.Unknown(), { description: "Array of {value, label} for category type" })),
       },
-      name: { type: "string", required: true, description: "Attribute name" },
-      type: {
-        type: "string",
-        required: false,
-        description: "Type (for normal): text, date, float, boolean",
-      },
-      value: {
-        type: "string",
-        required: false,
-        description: "Value (for calculated/global)",
-      },
-      enumeration: {
-        type: "array",
-        required: false,
-        description: "Array of {value, label} for category type",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { category, name, type, value, enumeration } = input as Record<
         string,
@@ -263,20 +216,15 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.update", {
     access: "write",
     description: "Update a contact attribute",
-    inputSchema: {
-      category: {
-        type: "string",
-        required: true,
-        description: "Category: calculated, category, global",
+    inputSchema: t.Object(
+      {
+        category: t.String({ description: "Category: calculated, category, global" }),
+        name: t.String({ description: "Attribute name" }),
+        value: t.Optional(t.String({ description: "New value" })),
+        enumeration: t.Optional(t.Array(t.Unknown(), { description: "Array of {value, label}" })),
       },
-      name: { type: "string", required: true, description: "Attribute name" },
-      value: { type: "string", required: false, description: "New value" },
-      enumeration: {
-        type: "array",
-        required: false,
-        description: "Array of {value, label}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { category, name, value, enumeration } = input as Record<
         string,
@@ -297,10 +245,13 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.delete", {
     access: "write",
     description: "Delete a contact attribute",
-    inputSchema: {
-      category: { type: "string", required: true, description: "Category" },
-      name: { type: "string", required: true, description: "Attribute name" },
-    },
+    inputSchema: t.Object(
+      {
+        category: t.String({ description: "Category" }),
+        name: t.String({ description: "Attribute name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { category, name } = input as { category: string; name: string };
       await apiRequest(
@@ -315,9 +266,12 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.list", {
     access: "read",
     description: "List all contact attributes",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(
@@ -336,32 +290,19 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("email.send", {
     access: "write",
     description: "Send a transactional email",
-    inputSchema: {
-      sender: {
-        type: "string",
-        required: true,
-        description: "Sender email address",
+    inputSchema: t.Object(
+      {
+        sender: t.String({ description: "Sender email address" }),
+        to: t.Array(t.Unknown(), { description: "Array of recipient emails (or {email, name} objects)" }),
+        subject: t.String({ description: "Email subject" }),
+        htmlContent: t.Optional(t.String({ description: "HTML body" })),
+        textContent: t.Optional(t.String({ description: "Plain text body" })),
+        cc: t.Optional(t.Array(t.Unknown(), { description: "CC recipients" })),
+        bcc: t.Optional(t.Array(t.Unknown(), { description: "BCC recipients" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Email tags" })),
       },
-      to: {
-        type: "array",
-        required: true,
-        description: "Array of recipient emails (or {email, name} objects)",
-      },
-      subject: { type: "string", required: true, description: "Email subject" },
-      htmlContent: {
-        type: "string",
-        required: false,
-        description: "HTML body",
-      },
-      textContent: {
-        type: "string",
-        required: false,
-        description: "Plain text body",
-      },
-      cc: { type: "array", required: false, description: "CC recipients" },
-      bcc: { type: "array", required: false, description: "BCC recipients" },
-      tags: { type: "array", required: false, description: "Email tags" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sender, to, subject, htmlContent, textContent, cc, bcc, tags } =
         input as Record<string, unknown>;
@@ -395,24 +336,15 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("email.sendTemplate", {
     access: "write",
     description: "Send an email using a template",
-    inputSchema: {
-      templateId: {
-        type: "number",
-        required: true,
-        description: "Template ID",
+    inputSchema: t.Object(
+      {
+        templateId: t.Number({ description: "Template ID" }),
+        to: t.Array(t.Unknown(), { description: "Array of recipient emails (or {email, name} objects)" }),
+        params: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Template parameters as key-value pairs" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Email tags" })),
       },
-      to: {
-        type: "array",
-        required: true,
-        description: "Array of recipient emails (or {email, name} objects)",
-      },
-      params: {
-        type: "object",
-        required: false,
-        description: "Template parameters as key-value pairs",
-      },
-      tags: { type: "array", required: false, description: "Email tags" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { templateId, to, params, tags } = input as Record<string, unknown>;
       const toList = (to as unknown[]).map((r) =>
@@ -430,10 +362,13 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("sender.create", {
     access: "write",
     description: "Create a sender",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Sender name" },
-      email: { type: "string", required: true, description: "Sender email" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Sender name" }),
+        email: t.String({ description: "Sender email" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, email } = input as { name: string; email: string };
       return apiRequest(ctx, "POST", "senders", { name, email });
@@ -443,9 +378,12 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("sender.delete", {
     access: "write",
     description: "Delete a sender",
-    inputSchema: {
-      id: { type: "string", required: true, description: "Sender ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Sender ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id } = input as { id: string };
       await apiRequest(ctx, "DELETE", `senders/${pathSegment(id)}`);
@@ -456,9 +394,12 @@ export default function brevo(rl: CodemodePluginAPI) {
   rl.registerAction("sender.list", {
     access: "read",
     description: "List all senders",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(ctx, "GET", "senders")) as Record<

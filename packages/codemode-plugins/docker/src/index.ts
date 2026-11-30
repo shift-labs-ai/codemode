@@ -1,5 +1,6 @@
 import type { ActionContext, CodemodePluginAPI } from "@shiftlabs/codemode";
 import { commandExists, runProgram } from "@shiftlabs/codemode";
+import * as t from "typebox";
 
 /** The variables the docker CLI is pointed at a daemon with: `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG` and the rest. */
 function dockerEnvironment(): Record<string, string> {
@@ -49,13 +50,12 @@ export default function dockerPlugin(rl: CodemodePluginAPI) {
   rl.registerAction("containers.list", {
     access: "read",
     description: "List Docker containers",
-    inputSchema: {
-      all: {
-        type: "boolean",
-        description: "Include stopped containers",
-        required: false,
+    inputSchema: t.Object(
+      {
+        all: t.Optional(t.Boolean({ description: "Include stopped containers" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const opts = (input as { all?: boolean }) ?? {};
       const rows = await dockerRows(ctx, opts.all ? ["ps", "--all"] : ["ps"]);
@@ -73,13 +73,12 @@ export default function dockerPlugin(rl: CodemodePluginAPI) {
   rl.registerAction("containers.start", {
     access: "write",
     description: "Start a Docker container",
-    inputSchema: {
-      id: {
-        type: "string",
-        description: "Container ID or name",
-        required: true,
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Container ID or name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id } = input as { id: string };
       await docker(ctx, ["start", id]);
@@ -90,13 +89,12 @@ export default function dockerPlugin(rl: CodemodePluginAPI) {
   rl.registerAction("containers.stop", {
     access: "write",
     description: "Stop a Docker container",
-    inputSchema: {
-      id: {
-        type: "string",
-        description: "Container ID or name",
-        required: true,
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Container ID or name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id } = input as { id: string };
       await docker(ctx, ["stop", id]);
@@ -121,13 +119,12 @@ export default function dockerPlugin(rl: CodemodePluginAPI) {
   rl.registerAction("images.pull", {
     access: "write",
     description: "Pull a Docker image",
-    inputSchema: {
-      image: {
-        type: "string",
-        description: "Image name (e.g. nginx:latest)",
-        required: true,
+    inputSchema: t.Object(
+      {
+        image: t.String({ description: "Image name (e.g. nginx:latest)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { image } = input as { image: string };
       await docker(ctx, ["pull", image]);

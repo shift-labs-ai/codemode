@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { cortexCredential, MAX_WAIT_SECONDS } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -53,33 +54,18 @@ export default function cortex(rl: CodemodePluginAPI) {
   rl.registerAction("analyzer.execute", {
     access: "write",
     description: "Run an analyzer on an observable",
-    inputSchema: {
-      analyzerId: {
-        type: "string",
-        required: true,
-        description: "Analyzer ID",
+    inputSchema: t.Object(
+      {
+        analyzerId: t.String({ description: "Analyzer ID" }),
+        dataType: t.String({ description: "Observable type (domain, ip, url, mail, hash, filename, fqdn, uri_path, user-agent, regexp, registry, mail_subject, other)" }),
+        data: t.String({ description: "Observable value" }),
+        tlp: t.Optional(t.Number({ description: "TLP level: 0=white, 1=green, 2=amber (default), 3=red" })),
+        force: t.Optional(t.Boolean({ description: "Bypass cache" })),
+        timeout: t.Optional(t.Number({ description: "Wait for report (seconds, at most 540). If set, blocks until " +
+          "the report is ready." })),
       },
-      dataType: {
-        type: "string",
-        required: true,
-        description:
-          "Observable type (domain, ip, url, mail, hash, filename, fqdn, uri_path, user-agent, regexp, registry, mail_subject, other)",
-      },
-      data: { type: "string", required: true, description: "Observable value" },
-      tlp: {
-        type: "number",
-        required: false,
-        description: "TLP level: 0=white, 1=green, 2=amber (default), 3=red",
-      },
-      force: { type: "boolean", required: false, description: "Bypass cache" },
-      timeout: {
-        type: "number",
-        required: false,
-        description:
-          "Wait for report (seconds, at most 540). If set, blocks until " +
-          "the report is ready.",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         analyzerId,
@@ -119,9 +105,12 @@ export default function cortex(rl: CodemodePluginAPI) {
   rl.registerAction("job.get", {
     access: "read",
     description: "Get job details",
-    inputSchema: {
-      jobId: { type: "string", required: true, description: "Job ID" },
-    },
+    inputSchema: t.Object(
+      {
+        jobId: t.String({ description: "Job ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { jobId } = input as { jobId: string };
       return apiRequest(ctx, "GET", `job/${pathSegment(jobId)}`);
@@ -131,9 +120,12 @@ export default function cortex(rl: CodemodePluginAPI) {
   rl.registerAction("job.getReport", {
     access: "read",
     description: "Get job report",
-    inputSchema: {
-      jobId: { type: "string", required: true, description: "Job ID" },
-    },
+    inputSchema: t.Object(
+      {
+        jobId: t.String({ description: "Job ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { jobId } = input as { jobId: string };
       return apiRequest(ctx, "GET", `job/${pathSegment(jobId)}/report`);
@@ -145,36 +137,17 @@ export default function cortex(rl: CodemodePluginAPI) {
   rl.registerAction("responder.execute", {
     access: "write",
     description: "Run a responder on an entity",
-    inputSchema: {
-      responderId: {
-        type: "string",
-        required: true,
-        description: "Responder ID",
+    inputSchema: t.Object(
+      {
+        responderId: t.String({ description: "Responder ID" }),
+        entityType: t.String({ description: "Entity type: case, alert, case_artifact, case_task, case_task_log" }),
+        data: t.Record(t.String(), t.Unknown(), { description: "Entity data object (must include _type matching entityType)" }),
+        tlp: t.Optional(t.Number({ description: "TLP level (default: 2)" })),
+        pap: t.Optional(t.Number({ description: "PAP level (default: 2)" })),
+        message: t.Optional(t.String({ description: "Message" })),
       },
-      entityType: {
-        type: "string",
-        required: true,
-        description:
-          "Entity type: case, alert, case_artifact, case_task, case_task_log",
-      },
-      data: {
-        type: "object",
-        required: true,
-        description:
-          "Entity data object (must include _type matching entityType)",
-      },
-      tlp: {
-        type: "number",
-        required: false,
-        description: "TLP level (default: 2)",
-      },
-      pap: {
-        type: "number",
-        required: false,
-        description: "PAP level (default: 2)",
-      },
-      message: { type: "string", required: false, description: "Message" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         responderId,

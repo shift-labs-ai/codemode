@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { freshworksCrmCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function req(
   ctx: ActionContext,
@@ -46,13 +47,12 @@ function registerCrud(
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      properties: {
-        type: "object",
-        required: true,
-        description: `${resource} properties`,
+    inputSchema: t.Object(
+      {
+        properties: t.Record(t.String(), t.Unknown(), { description: `${resource} properties` }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { properties } = input as { properties: Record<string, unknown> };
       return unwrap(await req(ctx, "POST", apiPath, { [wrapKey]: properties }));
@@ -63,9 +63,12 @@ function registerCrud(
     rl.registerAction(`${resource}.get`, {
       access: "read",
       description: `Get a ${resource} by ID`,
-      inputSchema: {
-        id: { type: "number", required: true, description: `${resource} ID` },
-      },
+      inputSchema: t.Object(
+        {
+          id: t.Number({ description: `${resource} ID` }),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         return unwrap(
           await req(
@@ -82,10 +85,13 @@ function registerCrud(
     rl.registerAction(`${resource}.list`, {
       access: "read",
       description: `List ${resource}s`,
-      inputSchema: {
-        limit: { type: "number", required: false, description: "Max results" },
-        page: { type: "number", required: false, description: "Page number" },
-      },
+      inputSchema: t.Object(
+        {
+          limit: t.Optional(t.Number({ description: "Max results" })),
+          page: t.Optional(t.Number({ description: "Page number" })),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const { limit, page } = (input ?? {}) as Record<string, unknown>;
         const qs: Record<string, unknown> = {};
@@ -99,14 +105,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, properties } = input as {
         id: number;
@@ -124,9 +129,12 @@ function registerCrud(
     rl.registerAction(`${resource}.delete`, {
       access: "write",
       description: `Delete a ${resource}`,
-      inputSchema: {
-        id: { type: "number", required: true, description: `${resource} ID` },
-      },
+      inputSchema: t.Object(
+        {
+          id: t.Number({ description: `${resource} ID` }),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         await req(
           ctx,
@@ -172,21 +180,15 @@ export default function freshworksCrm(rl: CodemodePluginAPI) {
   rl.registerAction("search.query", {
     access: "read",
     description: "Search across entities using a query string",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Search query" },
-      entities: {
-        type: "string",
-        required: false,
-        description:
-          "Comma-separated entities to search (contact, deal, sales_account)",
+    inputSchema: t.Object(
+      {
+        query: t.String({ description: "Search query" }),
+        entities: t.Optional(t.String({ description: "Comma-separated entities to search (contact, deal, sales_account)" })),
+        perPage: t.Optional(t.Number({ description: "Results per page" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, entities, perPage, page } = (input ?? {}) as Record<
         string,
@@ -203,19 +205,14 @@ export default function freshworksCrm(rl: CodemodePluginAPI) {
   rl.registerAction("search.lookup", {
     access: "read",
     description: "Lookup a record by field value",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Value to search" },
-      field: {
-        type: "string",
-        required: true,
-        description: "Field to search (e.g. email, name)",
+    inputSchema: t.Object(
+      {
+        query: t.String({ description: "Value to search" }),
+        field: t.String({ description: "Field to search (e.g. email, name)" }),
+        entities: t.Optional(t.String({ description: "Entity type to search" })),
       },
-      entities: {
-        type: "string",
-        required: false,
-        description: "Entity type to search",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, field, entities } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { q: query, f: field };

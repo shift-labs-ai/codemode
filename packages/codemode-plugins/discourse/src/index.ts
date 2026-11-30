@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { discourseCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function req(
   ctx: ActionContext,
@@ -60,19 +61,14 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("category.create", {
     access: "write",
     description: "Create a category",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Category name" },
-      color: {
-        type: "string",
-        required: true,
-        description: "Hex color (e.g. 0088CC)",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Category name" }),
+        color: t.String({ description: "Hex color (e.g. 0088CC)" }),
+        textColor: t.String({ description: "Text hex color (e.g. FFFFFF)" }),
       },
-      textColor: {
-        type: "string",
-        required: true,
-        description: "Text hex color (e.g. FFFFFF)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, color, textColor } = input as Record<string, unknown>;
       const data = (await req(ctx, "POST", "categories.json", {
@@ -87,9 +83,12 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("category.list", {
     access: "read",
     description: "List all categories",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await req(ctx, "GET", "categories.json")) as Record<
@@ -106,20 +105,15 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("category.update", {
     access: "write",
     description: "Update a category",
-    inputSchema: {
-      categoryId: {
-        type: "string",
-        required: true,
-        description: "Category ID",
+    inputSchema: t.Object(
+      {
+        categoryId: t.String({ description: "Category ID" }),
+        name: t.String({ description: "New name" }),
+        color: t.Optional(t.String({ description: "New hex color" })),
+        textColor: t.Optional(t.String({ description: "New text color" })),
       },
-      name: { type: "string", required: true, description: "New name" },
-      color: { type: "string", required: false, description: "New hex color" },
-      textColor: {
-        type: "string",
-        required: false,
-        description: "New text color",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { categoryId, name, color, textColor } = input as Record<
         string,
@@ -143,9 +137,12 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("group.create", {
     access: "write",
     description: "Create a group",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Group name" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Group name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name } = input as { name: string };
       const data = (await req(ctx, "POST", "admin/groups.json", {
@@ -158,9 +155,12 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("group.get", {
     access: "read",
     description: "Get a group by name",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Group name" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Group name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name } = input as { name: string };
       const data = (await req(
@@ -175,9 +175,12 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("group.list", {
     access: "read",
     description: "List all groups",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await req(ctx, "GET", "groups.json")) as Record<
@@ -193,10 +196,13 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("group.update", {
     access: "write",
     description: "Update a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-      name: { type: "string", required: true, description: "New group name" },
-    },
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+        name: t.String({ description: "New group name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId, name } = input as { groupId: string; name: string };
       return req(ctx, "PUT", `groups/${pathSegment(groupId)}.json`, {
@@ -210,33 +216,16 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("post.create", {
     access: "write",
     description: "Create a post (new topic or reply)",
-    inputSchema: {
-      title: {
-        type: "string",
-        required: false,
-        description: "Topic title (required for new topics)",
+    inputSchema: t.Object(
+      {
+        title: t.Optional(t.String({ description: "Topic title (required for new topics)" })),
+        content: t.String({ description: "Post content (raw markdown)" }),
+        categoryId: t.Optional(t.Number({ description: "Category ID (for new topics)" })),
+        topicId: t.Optional(t.Number({ description: "Topic ID (for replies)" })),
+        replyToPostNumber: t.Optional(t.Number({ description: "Post number to reply to" })),
       },
-      content: {
-        type: "string",
-        required: true,
-        description: "Post content (raw markdown)",
-      },
-      categoryId: {
-        type: "number",
-        required: false,
-        description: "Category ID (for new topics)",
-      },
-      topicId: {
-        type: "number",
-        required: false,
-        description: "Topic ID (for replies)",
-      },
-      replyToPostNumber: {
-        type: "number",
-        required: false,
-        description: "Post number to reply to",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { title, content, categoryId, topicId, replyToPostNumber } =
         input as Record<string, unknown>;
@@ -252,9 +241,12 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("post.get", {
     access: "read",
     description: "Get a post by ID",
-    inputSchema: {
-      postId: { type: "string", required: true, description: "Post ID" },
-    },
+    inputSchema: t.Object(
+      {
+        postId: t.String({ description: "Post ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -267,9 +259,12 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("post.list", {
     access: "read",
     description: "List latest posts",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await req(ctx, "GET", "posts.json")) as Record<
@@ -285,19 +280,14 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("post.update", {
     access: "write",
     description: "Update a post",
-    inputSchema: {
-      postId: { type: "string", required: true, description: "Post ID" },
-      content: {
-        type: "string",
-        required: true,
-        description: "New content (raw markdown)",
+    inputSchema: t.Object(
+      {
+        postId: t.String({ description: "Post ID" }),
+        content: t.String({ description: "New content (raw markdown)" }),
+        editReason: t.Optional(t.String({ description: "Reason for edit" })),
       },
-      editReason: {
-        type: "string",
-        required: false,
-        description: "Reason for edit",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { postId, content, editReason } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { raw: content };
@@ -317,17 +307,16 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Full name" },
-      email: { type: "string", required: true, description: "Email address" },
-      username: { type: "string", required: true, description: "Username" },
-      password: { type: "string", required: true, description: "Password" },
-      active: {
-        type: "boolean",
-        required: false,
-        description: "Create as active (default: false)",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Full name" }),
+        email: t.String({ description: "Email address" }),
+        username: t.String({ description: "Username" }),
+        password: t.String({ description: "Password" }),
+        active: t.Optional(t.Boolean({ description: "Create as active (default: false)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, email, username, password, active } = input as Record<
         string,
@@ -342,14 +331,13 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by username or external ID",
-    inputSchema: {
-      username: { type: "string", required: false, description: "Username" },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External (SSO) ID",
+    inputSchema: t.Object(
+      {
+        username: t.Optional(t.String({ description: "Username" })),
+        externalId: t.Optional(t.String({ description: "External (SSO) ID" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { username, externalId } = (input ?? {}) as Record<string, unknown>;
       if (externalId)
@@ -362,21 +350,16 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users (admin)",
-    inputSchema: {
-      flag: {
-        type: "string",
-        required: false,
-        description: "Filter: active (default), new, staff, suspended, blocked",
+    inputSchema: t.Object(
+      {
+        flag: t.Optional(t.String({ description: "Filter: active (default), new, staff, suspended, blocked" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        order: t.Optional(t.String({ description: "Order by field" })),
+        asc: t.Optional(t.Boolean({ description: "Ascending order" })),
+        showEmails: t.Optional(t.Boolean({ description: "Include email addresses" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-      order: { type: "string", required: false, description: "Order by field" },
-      asc: { type: "boolean", required: false, description: "Ascending order" },
-      showEmails: {
-        type: "boolean",
-        required: false,
-        description: "Include email addresses",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         flag = "active",
@@ -406,14 +389,13 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.add", {
     access: "write",
     description: "Add users to a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-      usernames: {
-        type: "string",
-        required: true,
-        description: "Comma-separated usernames",
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+        usernames: t.String({ description: "Comma-separated usernames" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId, usernames } = input as {
         groupId: string;
@@ -428,14 +410,13 @@ export default function discourse(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.remove", {
     access: "write",
     description: "Remove users from a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-      usernames: {
-        type: "string",
-        required: true,
-        description: "Comma-separated usernames",
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+        usernames: t.String({ description: "Comma-separated usernames" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId, usernames } = input as {
         groupId: string;

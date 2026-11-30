@@ -9,6 +9,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { shopifyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -77,21 +78,16 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("order.create", {
     access: "write",
     description: "Create an order",
-    inputSchema: {
-      lineItems: {
-        type: "object",
-        required: true,
-        description: "Array of line item objects [{variant_id, quantity}]",
+    inputSchema: t.Object(
+      {
+        lineItems: t.Array(t.Unknown(), { description: "Array of line item objects [{variant_id, quantity}]" }),
+        email: t.Optional(t.String()),
+        note: t.Optional(t.String()),
+        tags: t.Optional(t.String()),
+        test: t.Optional(t.Boolean({ description: "Mark as test order (default true)" })),
       },
-      email: { type: "string", required: false },
-      note: { type: "string", required: false },
-      tags: { type: "string", required: false },
-      test: {
-        type: "boolean",
-        required: false,
-        description: "Mark as test order (default true)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const order: Record<string, unknown> = {
@@ -111,10 +107,13 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("order.get", {
     access: "read",
     description: "Get an order by ID",
-    inputSchema: {
-      orderId: { type: "string", required: true },
-      fields: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        orderId: t.String(),
+        fields: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -133,16 +132,15 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("order.list", {
     access: "read",
     description: "List orders",
-    inputSchema: {
-      status: {
-        type: "string",
-        required: false,
-        description: "open, closed, cancelled, any",
+    inputSchema: t.Object(
+      {
+        status: t.Optional(t.String({ description: "open, closed, cancelled, any" })),
+        limit: t.Optional(t.Number()),
+        createdAtMin: t.Optional(t.String()),
+        createdAtMax: t.Optional(t.String()),
       },
-      limit: { type: "number", required: false },
-      createdAtMin: { type: "string", required: false },
-      createdAtMax: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -167,12 +165,15 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("order.update", {
     access: "write",
     description: "Update an order",
-    inputSchema: {
-      orderId: { type: "string", required: true },
-      note: { type: "string", required: false },
-      tags: { type: "string", required: false },
-      email: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        orderId: t.String(),
+        note: t.Optional(t.String()),
+        tags: t.Optional(t.String()),
+        email: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const order: Record<string, unknown> = {};
@@ -192,7 +193,12 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("order.delete", {
     access: "write",
     description: "Delete an order",
-    inputSchema: { orderId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -208,13 +214,16 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("product.create", {
     access: "write",
     description: "Create a product",
-    inputSchema: {
-      title: { type: "string", required: true },
-      body_html: { type: "string", required: false },
-      vendor: { type: "string", required: false },
-      product_type: { type: "string", required: false },
-      tags: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        title: t.String(),
+        body_html: t.Optional(t.String()),
+        vendor: t.Optional(t.String()),
+        product_type: t.Optional(t.String()),
+        tags: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(ctx, "POST", "products.json", {
@@ -227,10 +236,13 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("product.get", {
     access: "read",
     description: "Get a product by ID",
-    inputSchema: {
-      productId: { type: "string", required: true },
-      fields: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        productId: t.String(),
+        fields: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -249,10 +261,13 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("product.list", {
     access: "read",
     description: "List products",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      title: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        title: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -275,13 +290,16 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("product.update", {
     access: "write",
     description: "Update a product",
-    inputSchema: {
-      productId: { type: "string", required: true },
-      title: { type: "string", required: false },
-      body_html: { type: "string", required: false },
-      vendor: { type: "string", required: false },
-      tags: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        productId: t.String(),
+        title: t.Optional(t.String()),
+        body_html: t.Optional(t.String()),
+        vendor: t.Optional(t.String()),
+        tags: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const { productId, ...fields } = p;
@@ -298,7 +316,12 @@ export default function shopify(rl: CodemodePluginAPI) {
   rl.registerAction("product.delete", {
     access: "write",
     description: "Delete a product",
-    inputSchema: { productId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        productId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,

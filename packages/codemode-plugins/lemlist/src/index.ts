@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { lemlistCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -65,24 +66,15 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("activity.list", {
     access: "read",
     description: "List activities",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      campaignId: {
-        type: "string",
-        required: false,
-        description: "Filter by campaign ID",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        campaignId: t.Optional(t.String({ description: "Filter by campaign ID" })),
+        type: t.Optional(t.String({ description: "Filter by activity type" })),
+        isFirst: t.Optional(t.Boolean({ description: "Filter first activities only" })),
       },
-      type: {
-        type: "string",
-        required: false,
-        description: "Filter by activity type",
-      },
-      isFirst: {
-        type: "boolean",
-        required: false,
-        description: "Filter first activities only",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -102,9 +94,12 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.list", {
     access: "read",
     description: "List campaigns",
-    inputSchema: {
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       if (p.limit)
@@ -118,24 +113,15 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.getStats", {
     access: "read",
     description: "Get campaign statistics",
-    inputSchema: {
-      campaignId: { type: "string", required: true },
-      startDate: {
-        type: "string",
-        required: true,
-        description: "Start date (YYYY-MM-DD)",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String(),
+        startDate: t.String({ description: "Start date (YYYY-MM-DD)" }),
+        endDate: t.String({ description: "End date (YYYY-MM-DD)" }),
+        timezone: t.String({ description: "Timezone (e.g. America/New_York)" }),
       },
-      endDate: {
-        type: "string",
-        required: true,
-        description: "End date (YYYY-MM-DD)",
-      },
-      timezone: {
-        type: "string",
-        required: true,
-        description: "Timezone (e.g. America/New_York)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, startDate, endDate, timezone } = input as Record<
         string,
@@ -156,23 +142,18 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("lead.create", {
     access: "write",
     description: "Add a lead to a campaign",
-    inputSchema: {
-      campaignId: { type: "string", required: true },
-      email: { type: "string", required: true },
-      deduplicate: {
-        type: "boolean",
-        required: false,
-        description: "Deduplicate by email",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String(),
+        email: t.String(),
+        deduplicate: t.Optional(t.Boolean({ description: "Deduplicate by email" })),
+        firstName: t.Optional(t.String()),
+        lastName: t.Optional(t.String()),
+        companyName: t.Optional(t.String()),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Any extra fields" })),
       },
-      firstName: { type: "string", required: false },
-      lastName: { type: "string", required: false },
-      companyName: { type: "string", required: false },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description: "Any extra fields",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         campaignId,
@@ -203,7 +184,12 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("lead.get", {
     access: "read",
     description: "Get a lead by email",
-    inputSchema: { email: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -217,10 +203,13 @@ export default function lemlist(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Remove a lead from a campaign (keeps lead in unsubscribe list)",
-    inputSchema: {
-      campaignId: { type: "string", required: true },
-      email: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        campaignId: t.String(),
+        email: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, email } = input as Record<string, unknown>;
       return apiRequest(
@@ -236,10 +225,13 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("lead.unsubscribe", {
     access: "write",
     description: "Unsubscribe a lead from a campaign",
-    inputSchema: {
-      campaignId: { type: "string", required: true },
-      email: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        campaignId: t.String(),
+        email: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, email } = input as Record<string, unknown>;
       return apiRequest(
@@ -273,7 +265,12 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("unsubscribe.add", {
     access: "write",
     description: "Add an email to the unsubscribe list",
-    inputSchema: { email: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -286,7 +283,12 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("unsubscribe.delete", {
     access: "write",
     description: "Remove an email from the unsubscribe list",
-    inputSchema: { email: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -299,7 +301,12 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("unsubscribe.list", {
     access: "read",
     description: "List all unsubscribed emails",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       if (p.limit)
@@ -315,7 +322,12 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("enrich.get", {
     access: "read",
     description: "Get an enrichment result by ID",
-    inputSchema: { enrichId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        enrichId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -328,13 +340,16 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("enrich.lead", {
     access: "write",
     description: "Enrich a lead by ID",
-    inputSchema: {
-      leadId: { type: "string", required: true },
-      findEmail: { type: "boolean", required: true },
-      verifyEmail: { type: "boolean", required: true },
-      linkedinEnrichment: { type: "boolean", required: true },
-      findPhone: { type: "boolean", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        leadId: t.String(),
+        findEmail: t.Boolean(),
+        verifyEmail: t.Boolean(),
+        linkedinEnrichment: t.Boolean(),
+        findPhone: t.Boolean(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { leadId, findEmail, verifyEmail, linkedinEnrichment, findPhone } =
         input as Record<string, unknown>;
@@ -356,18 +371,21 @@ export default function lemlist(rl: CodemodePluginAPI) {
   rl.registerAction("enrich.person", {
     access: "write",
     description: "Enrich a person (without existing lead)",
-    inputSchema: {
-      findEmail: { type: "boolean", required: true },
-      verifyEmail: { type: "boolean", required: true },
-      linkedinEnrichment: { type: "boolean", required: true },
-      findPhone: { type: "boolean", required: true },
-      email: { type: "string", required: false },
-      firstName: { type: "string", required: false },
-      lastName: { type: "string", required: false },
-      linkedinUrl: { type: "string", required: false },
-      companyName: { type: "string", required: false },
-      companyDomain: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        findEmail: t.Boolean(),
+        verifyEmail: t.Boolean(),
+        linkedinEnrichment: t.Boolean(),
+        findPhone: t.Boolean(),
+        email: t.Optional(t.String()),
+        firstName: t.Optional(t.String()),
+        lastName: t.Optional(t.String()),
+        linkedinUrl: t.Optional(t.String()),
+        companyName: t.Optional(t.String()),
+        companyDomain: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { findEmail, verifyEmail, linkedinEnrichment, findPhone, ...rest } =
         input as Record<string, unknown>;

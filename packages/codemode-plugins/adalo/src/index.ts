@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { adaloCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A path beneath the connection's app, signed through the credential. */
 function apiRequest(
@@ -80,18 +81,13 @@ export default function adalo(rl: CodemodePluginAPI) {
   rl.registerAction("collection.create", {
     access: "write",
     description: "Create a row in a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values as key-value pairs" }),
       },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Field values as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId, fields } = input as {
         collectionId: string;
@@ -109,14 +105,13 @@ export default function adalo(rl: CodemodePluginAPI) {
   rl.registerAction("collection.get", {
     access: "read",
     description: "Get a row from a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
+        rowId: t.String({ description: "Row ID" }),
       },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId, rowId } = input as {
         collectionId: string;
@@ -133,18 +128,13 @@ export default function adalo(rl: CodemodePluginAPI) {
   rl.registerAction("collection.list", {
     access: "read",
     description: "List rows from a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId, limit } = input as {
         collectionId: string;
@@ -157,19 +147,14 @@ export default function adalo(rl: CodemodePluginAPI) {
   rl.registerAction("collection.update", {
     access: "write",
     description: "Update a row in a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
+        rowId: t.String({ description: "Row ID" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values to update" }),
       },
-      rowId: { type: "string", required: true, description: "Row ID" },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Field values to update",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId, rowId, fields } = input as {
         collectionId: string;
@@ -188,14 +173,13 @@ export default function adalo(rl: CodemodePluginAPI) {
   rl.registerAction("collection.delete", {
     access: "write",
     description: "Delete a row from a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
+        rowId: t.String({ description: "Row ID" }),
       },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId, rowId } = input as {
         collectionId: string;

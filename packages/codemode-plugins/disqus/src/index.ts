@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { disqusCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -62,23 +63,14 @@ export default function disqus(rl: CodemodePluginAPI) {
   rl.registerAction("forum.get", {
     access: "read",
     description: "Get forum details",
-    inputSchema: {
-      forum: {
-        type: "string",
-        required: true,
-        description: "Forum short name (ID)",
+    inputSchema: t.Object(
+      {
+        forum: t.String({ description: "Forum short name (ID)" }),
+        related: t.Optional(t.Array(t.Unknown(), { description: "Relations to include (e.g. ['author'])" })),
+        attach: t.Optional(t.Array(t.Unknown(), { description: "Attach fields (e.g. ['counters'])" })),
       },
-      related: {
-        type: "array",
-        required: false,
-        description: "Relations to include (e.g. ['author'])",
-      },
-      attach: {
-        type: "array",
-        required: false,
-        description: "Attach fields (e.g. ['counters'])",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { forum, related, attach } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { forum };
@@ -95,40 +87,19 @@ export default function disqus(rl: CodemodePluginAPI) {
   rl.registerAction("forum.listPosts", {
     access: "read",
     description: "List posts in a forum",
-    inputSchema: {
-      forum: {
-        type: "string",
-        required: true,
-        description: "Forum short name",
+    inputSchema: t.Object(
+      {
+        forum: t.String({ description: "Forum short name" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        order: t.Optional(t.String({ description: "Sort order: asc or desc" })),
+        query: t.Optional(t.String({ description: "Search query" })),
+        since: t.Optional(t.String({ description: "Filter posts since (ISO datetime or unix timestamp)" })),
+        related: t.Optional(t.Array(t.Unknown(), { description: "Relations (e.g. ['thread'])" })),
+        include: t.Optional(t.Array(t.Unknown(), { description: "Include filters (e.g. ['approved'])" })),
+        filters: t.Optional(t.Array(t.Unknown(), { description: "Post filters (e.g. ['Is_Flagged'])" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-      order: {
-        type: "string",
-        required: false,
-        description: "Sort order: asc or desc",
-      },
-      query: { type: "string", required: false, description: "Search query" },
-      since: {
-        type: "string",
-        required: false,
-        description: "Filter posts since (ISO datetime or unix timestamp)",
-      },
-      related: {
-        type: "array",
-        required: false,
-        description: "Relations (e.g. ['thread'])",
-      },
-      include: {
-        type: "array",
-        required: false,
-        description: "Include filters (e.g. ['approved'])",
-      },
-      filters: {
-        type: "array",
-        required: false,
-        description: "Post filters (e.g. ['Is_Flagged'])",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { forum, limit, order, query, since, related, include, filters } =
         (input ?? {}) as Record<string, unknown>;
@@ -151,19 +122,14 @@ export default function disqus(rl: CodemodePluginAPI) {
   rl.registerAction("forum.listCategories", {
     access: "read",
     description: "List categories in a forum",
-    inputSchema: {
-      forum: {
-        type: "string",
-        required: true,
-        description: "Forum short name",
+    inputSchema: t.Object(
+      {
+        forum: t.String({ description: "Forum short name" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        order: t.Optional(t.String({ description: "Sort order: asc or desc" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-      order: {
-        type: "string",
-        required: false,
-        description: "Sort order: asc or desc",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { forum, limit, order } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { forum };
@@ -180,39 +146,18 @@ export default function disqus(rl: CodemodePluginAPI) {
   rl.registerAction("forum.listThreads", {
     access: "read",
     description: "List threads in a forum",
-    inputSchema: {
-      forum: {
-        type: "string",
-        required: true,
-        description: "Forum short name",
+    inputSchema: t.Object(
+      {
+        forum: t.String({ description: "Forum short name" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        order: t.Optional(t.String({ description: "Sort order: asc or desc" })),
+        since: t.Optional(t.String({ description: "Filter since (ISO datetime or unix timestamp)" })),
+        related: t.Optional(t.Array(t.Unknown(), { description: "Relations (e.g. ['author', 'forum'])" })),
+        include: t.Optional(t.Array(t.Unknown(), { description: "Thread states (e.g. ['open', 'closed', 'killed'])" })),
+        thread: t.Optional(t.String({ description: "Look up specific thread by ID or ident" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-      order: {
-        type: "string",
-        required: false,
-        description: "Sort order: asc or desc",
-      },
-      since: {
-        type: "string",
-        required: false,
-        description: "Filter since (ISO datetime or unix timestamp)",
-      },
-      related: {
-        type: "array",
-        required: false,
-        description: "Relations (e.g. ['author', 'forum'])",
-      },
-      include: {
-        type: "array",
-        required: false,
-        description: "Thread states (e.g. ['open', 'closed', 'killed'])",
-      },
-      thread: {
-        type: "string",
-        required: false,
-        description: "Look up specific thread by ID or ident",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { forum, limit, order, since, related, include, thread } = (input ??
         {}) as Record<string, unknown>;

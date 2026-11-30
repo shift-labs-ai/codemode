@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { oneSimpleApiCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -36,19 +37,14 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("website.pdf", {
     access: "write",
     description: "Generate a PDF from a webpage (returns URL to the PDF)",
-    inputSchema: {
-      url: { type: "string", required: true, description: "Webpage URL" },
-      page: {
-        type: "string",
-        required: false,
-        description: "Page size: A0-A6, Letter, Legal, Tabloid, Ledger",
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "Webpage URL" }),
+        page: t.Optional(t.String({ description: "Page size: A0-A6, Letter, Legal, Tabloid, Ledger" })),
+        force: t.Optional(t.Boolean({ description: "Force refresh (default false)" })),
       },
-      force: {
-        type: "boolean",
-        required: false,
-        description: "Force refresh (default false)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { url: p.url };
@@ -61,25 +57,15 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("website.screenshot", {
     access: "write",
     description: "Take a screenshot of a webpage (returns URL to the image)",
-    inputSchema: {
-      url: { type: "string", required: true, description: "Webpage URL" },
-      screen: {
-        type: "string",
-        required: false,
-        description:
-          "Screen size: phone, phone-landscape, tablet, tablet-landscape, retina",
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "Webpage URL" }),
+        screen: t.Optional(t.String({ description: "Screen size: phone, phone-landscape, tablet, tablet-landscape, retina" })),
+        fullpage: t.Optional(t.Boolean({ description: "Capture full page (default false)" })),
+        force: t.Optional(t.Boolean({ description: "Force refresh (default false)" })),
       },
-      fullpage: {
-        type: "boolean",
-        required: false,
-        description: "Capture full page (default false)",
-      },
-      force: {
-        type: "boolean",
-        required: false,
-        description: "Force refresh (default false)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { url: p.url };
@@ -93,14 +79,13 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("website.seo", {
     access: "read",
     description: "Get SEO information from a webpage",
-    inputSchema: {
-      url: { type: "string", required: true, description: "Webpage URL" },
-      headers: {
-        type: "boolean",
-        required: false,
-        description: "Include response headers (default false)",
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "Webpage URL" }),
+        headers: t.Optional(t.Boolean({ description: "Include response headers (default false)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { url: p.url };
@@ -114,13 +99,12 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("socialProfile.instagram", {
     access: "read",
     description: "Get details about an Instagram profile",
-    inputSchema: {
-      profile: {
-        type: "string",
-        required: true,
-        description: "Instagram profile name",
+    inputSchema: t.Object(
+      {
+        profile: t.String({ description: "Instagram profile name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { profile } = input as Record<string, unknown>;
       return apiRequest(ctx, "instagram_profile", { profile });
@@ -130,13 +114,12 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("socialProfile.spotify", {
     access: "read",
     description: "Get details about a Spotify artist",
-    inputSchema: {
-      profile: {
-        type: "string",
-        required: true,
-        description: "Spotify artist name",
+    inputSchema: t.Object(
+      {
+        profile: t.String({ description: "Spotify artist name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { profile } = input as Record<string, unknown>;
       return apiRequest(ctx, "spotify_profile", { profile });
@@ -148,23 +131,14 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("information.exchangeRate", {
     access: "read",
     description: "Convert a value between currencies",
-    inputSchema: {
-      value: {
-        type: "string",
-        required: true,
-        description: "Value to convert",
+    inputSchema: t.Object(
+      {
+        value: t.String({ description: "Value to convert" }),
+        fromCurrency: t.String({ description: "Source currency (e.g. USD)" }),
+        toCurrency: t.String({ description: "Target currency (e.g. EUR)" }),
       },
-      fromCurrency: {
-        type: "string",
-        required: true,
-        description: "Source currency (e.g. USD)",
-      },
-      toCurrency: {
-        type: "string",
-        required: true,
-        description: "Target currency (e.g. EUR)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { value, fromCurrency, toCurrency } = input as Record<
         string,
@@ -181,9 +155,12 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("information.imageMetadata", {
     access: "read",
     description: "Get metadata from an image URL",
-    inputSchema: {
-      url: { type: "string", required: true, description: "Image URL" },
-    },
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "Image URL" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { url } = input as Record<string, unknown>;
       return apiRequest(ctx, "image_info", { url, raw: true });
@@ -195,13 +172,12 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("utility.validateEmail", {
     access: "read",
     description: "Validate an email address",
-    inputSchema: {
-      email: {
-        type: "string",
-        required: true,
-        description: "Email address to validate",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email address to validate" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email } = input as Record<string, unknown>;
       return apiRequest(ctx, "email", { email });
@@ -211,9 +187,12 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("utility.expandUrl", {
     access: "read",
     description: "Expand a shortened URL",
-    inputSchema: {
-      url: { type: "string", required: true, description: "Shortened URL" },
-    },
+    inputSchema: t.Object(
+      {
+        url: t.String({ description: "Shortened URL" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { url } = input as Record<string, unknown>;
       return apiRequest(ctx, "unshorten", { url });
@@ -223,23 +202,14 @@ export default function oneSimpleApi(rl: CodemodePluginAPI) {
   rl.registerAction("utility.qrCode", {
     access: "write",
     description: "Generate a QR code (returns URL to the image)",
-    inputSchema: {
-      message: {
-        type: "string",
-        required: true,
-        description: "Content for the QR code (URL, text, etc.)",
+    inputSchema: t.Object(
+      {
+        message: t.String({ description: "Content for the QR code (URL, text, etc.)" }),
+        size: t.Optional(t.String({ description: "Size: Small, Medium, Large" })),
+        format: t.Optional(t.String({ description: "Format: PNG or SVG" })),
       },
-      size: {
-        type: "string",
-        required: false,
-        description: "Size: Small, Medium, Large",
-      },
-      format: {
-        type: "string",
-        required: false,
-        description: "Format: PNG or SVG",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { message: p.message };

@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { unleashedSoftwareCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** An Unleashed read; Unleashed asks for a JSON Content-Type even on GET. */
 function apiRequest(
@@ -42,16 +43,15 @@ export default function unleashedSoftware(rl: CodemodePluginAPI) {
   rl.registerAction("salesOrder.list", {
     access: "read",
     description: "List sales orders",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      startDate: { type: "string", required: false, description: "YYYY-MM-DD" },
-      endDate: { type: "string", required: false, description: "YYYY-MM-DD" },
-      orderStatus: {
-        type: "string",
-        required: false,
-        description: "Comma-separated statuses",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        startDate: t.Optional(t.String({ description: "YYYY-MM-DD" })),
+        endDate: t.Optional(t.String({ description: "YYYY-MM-DD" })),
+        orderStatus: t.Optional(t.String({ description: "Comma-separated statuses" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -70,11 +70,14 @@ export default function unleashedSoftware(rl: CodemodePluginAPI) {
   rl.registerAction("stockOnHand.list", {
     access: "read",
     description: "List stock on hand",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      asAtDate: { type: "string", required: false, description: "YYYY-MM-DD" },
-      productCode: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        asAtDate: t.Optional(t.String({ description: "YYYY-MM-DD" })),
+        productCode: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -92,7 +95,12 @@ export default function unleashedSoftware(rl: CodemodePluginAPI) {
   rl.registerAction("stockOnHand.get", {
     access: "read",
     description: "Get stock on hand for a product",
-    inputSchema: { productId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        productId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,

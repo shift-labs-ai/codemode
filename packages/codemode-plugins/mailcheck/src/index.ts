@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { mailcheckCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function mailcheck(rl: CodemodePluginAPI) {
   rl.setName("mailcheck");
@@ -18,13 +19,12 @@ export default function mailcheck(rl: CodemodePluginAPI) {
   rl.registerAction("email.check", {
     access: "write",
     description: "Verify an email address",
-    inputSchema: {
-      email: {
-        type: "string",
-        required: true,
-        description: "Email address to check",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email address to check" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email } = input as { email: string };
       return credentialJson(ctx, mailcheckCredential, "mailcheck", {

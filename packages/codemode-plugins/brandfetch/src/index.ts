@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { brandfetchCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -33,13 +34,12 @@ export default function brandfetch(rl: CodemodePluginAPI) {
   rl.registerAction("brand.getLogos", {
     access: "read",
     description: "Get a company's logos and icons",
-    inputSchema: {
-      domain: {
-        type: "string",
-        required: true,
-        description: "Company domain (e.g. nike.com)",
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Company domain (e.g. nike.com)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain } = input as { domain: string };
       const data = await apiRequest(ctx, domain);
@@ -50,9 +50,12 @@ export default function brandfetch(rl: CodemodePluginAPI) {
   rl.registerAction("brand.getColors", {
     access: "read",
     description: "Get a company's brand colors",
-    inputSchema: {
-      domain: { type: "string", required: true, description: "Company domain" },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Company domain" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain } = input as { domain: string };
       const data = await apiRequest(ctx, domain);
@@ -63,9 +66,12 @@ export default function brandfetch(rl: CodemodePluginAPI) {
   rl.registerAction("brand.getFonts", {
     access: "read",
     description: "Get a company's fonts",
-    inputSchema: {
-      domain: { type: "string", required: true, description: "Company domain" },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Company domain" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain } = input as { domain: string };
       const data = await apiRequest(ctx, domain);
@@ -76,9 +82,12 @@ export default function brandfetch(rl: CodemodePluginAPI) {
   rl.registerAction("brand.getCompany", {
     access: "read",
     description: "Get a company's data (name, description, etc.)",
-    inputSchema: {
-      domain: { type: "string", required: true, description: "Company domain" },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Company domain" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain } = input as { domain: string };
       const data = await apiRequest(ctx, domain);
@@ -89,9 +98,12 @@ export default function brandfetch(rl: CodemodePluginAPI) {
   rl.registerAction("brand.getIndustry", {
     access: "read",
     description: "Get a company's industry classification",
-    inputSchema: {
-      domain: { type: "string", required: true, description: "Company domain" },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Company domain" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain } = input as { domain: string };
       return apiRequest(ctx, domain);

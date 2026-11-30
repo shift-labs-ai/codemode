@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mondayCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function gql(
   ctx: ActionContext,
@@ -41,15 +42,14 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("board.create", {
     access: "write",
     description: "Create a board",
-    inputSchema: {
-      name: { type: "string", required: true },
-      kind: {
-        type: "string",
-        required: true,
-        description: "public, private, or share",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        kind: t.String({ description: "public, private, or share" }),
+        templateId: t.Optional(t.Number()),
       },
-      templateId: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, kind, templateId } = input as Record<string, unknown>;
       const vars: Record<string, unknown> = { name, kind };
@@ -66,7 +66,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("board.archive", {
     access: "write",
     description: "Archive a board",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -80,7 +85,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("board.get", {
     access: "read",
     description: "Get a board by ID",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -94,7 +104,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("board.list", {
     access: "read",
     description: "List boards",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as Record<string, unknown>;
       const data = await gql(
@@ -111,21 +126,15 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardColumn.create", {
     access: "write",
     description: "Create a column on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      title: { type: "string", required: true },
-      columnType: {
-        type: "string",
-        required: true,
-        description:
-          "Column type (status, text, numbers, date, etc.) in snake_case",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        title: t.String(),
+        columnType: t.String({ description: "Column type (status, text, numbers, date, etc.) in snake_case" }),
+        defaults: t.Optional(t.String({ description: "Default values as JSON string" })),
       },
-      defaults: {
-        type: "string",
-        required: false,
-        description: "Default values as JSON string",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, title, columnType, defaults } = input as Record<
         string,
@@ -146,7 +155,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardColumn.list", {
     access: "read",
     description: "List columns on a board",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -162,10 +176,13 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardGroup.create", {
     access: "write",
     description: "Create a group on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, name } = input as Record<string, unknown>;
       const data = await gql(
@@ -180,10 +197,13 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardGroup.delete", {
     access: "write",
     description: "Delete a group from a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      groupId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        groupId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, groupId } = input as Record<string, unknown>;
       const data = await gql(
@@ -198,7 +218,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardGroup.list", {
     access: "read",
     description: "List groups on a board",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -214,16 +239,15 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.create", {
     access: "write",
     description: "Create an item in a board group",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      groupId: { type: "string", required: true },
-      name: { type: "string", required: true, description: "Item name" },
-      columnValues: {
-        type: "string",
-        required: false,
-        description: "Column values as JSON string",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        groupId: t.String(),
+        name: t.String({ description: "Item name" }),
+        columnValues: t.Optional(t.String({ description: "Column values as JSON string" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, groupId, name, columnValues } = input as Record<
         string,
@@ -248,13 +272,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.get", {
     access: "read",
     description: "Get item(s) by ID",
-    inputSchema: {
-      itemIds: {
-        type: "string",
-        required: true,
-        description: "Comma-separated item IDs",
+    inputSchema: t.Object(
+      {
+        itemIds: t.String({ description: "Comma-separated item IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const ids = (input as { itemIds: string }).itemIds
         .split(",")
@@ -271,11 +294,14 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.list", {
     access: "read",
     description: "List items in a board group",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      groupId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        groupId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         boardId,
@@ -297,7 +323,12 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.delete", {
     access: "write",
     description: "Delete an item",
-    inputSchema: { itemId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        itemId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -311,10 +342,13 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.move", {
     access: "write",
     description: "Move an item to a different group",
-    inputSchema: {
-      itemId: { type: "string", required: true },
-      groupId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        itemId: t.String(),
+        groupId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { itemId, groupId } = input as Record<string, unknown>;
       const data = await gql(
@@ -329,14 +363,13 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.addUpdate", {
     access: "write",
     description: "Add an update (comment) to an item",
-    inputSchema: {
-      itemId: { type: "string", required: true },
-      value: {
-        type: "string",
-        required: true,
-        description: "Update body text",
+    inputSchema: t.Object(
+      {
+        itemId: t.String(),
+        value: t.String({ description: "Update body text" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { itemId, value } = input as Record<string, unknown>;
       const data = await gql(
@@ -351,16 +384,15 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.changeColumnValue", {
     access: "write",
     description: "Change a single column value on an item",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      itemId: { type: "string", required: true },
-      columnId: { type: "string", required: true },
-      value: {
-        type: "string",
-        required: true,
-        description: "Column value as JSON string",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        itemId: t.String(),
+        columnId: t.String(),
+        value: t.String({ description: "Column value as JSON string" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, itemId, columnId, value } = input as Record<
         string,
@@ -383,15 +415,14 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.changeMultipleColumnValues", {
     access: "write",
     description: "Change multiple column values on an item",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      itemId: { type: "string", required: true },
-      columnValues: {
-        type: "string",
-        required: true,
-        description: "Column values as JSON string",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        itemId: t.String(),
+        columnValues: t.String({ description: "Column values as JSON string" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, itemId, columnValues } = input as Record<
         string,
@@ -413,12 +444,15 @@ export default function monday(rl: CodemodePluginAPI) {
   rl.registerAction("boardItem.getByColumnValue", {
     access: "read",
     description: "Search items by column value",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      columnId: { type: "string", required: true },
-      columnValue: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        columnId: t.String(),
+        columnValue: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         boardId,

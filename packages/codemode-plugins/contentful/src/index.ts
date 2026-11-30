@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { contentfulCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -93,18 +94,13 @@ export default function contentful(rl: CodemodePluginAPI) {
   rl.registerAction("contentType.get", {
     access: "read",
     description: "Get a content type",
-    inputSchema: {
-      environmentId: {
-        type: "string",
-        required: true,
-        description: "Environment ID (e.g. master)",
+    inputSchema: t.Object(
+      {
+        environmentId: t.String({ description: "Environment ID (e.g. master)" }),
+        contentTypeId: t.String({ description: "Content type ID" }),
       },
-      contentTypeId: {
-        type: "string",
-        required: true,
-        description: "Content type ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { environmentId, contentTypeId } = input as Record<string, string>;
       return apiRequest(
@@ -119,14 +115,13 @@ export default function contentful(rl: CodemodePluginAPI) {
   rl.registerAction("entry.get", {
     access: "read",
     description: "Get an entry by ID",
-    inputSchema: {
-      environmentId: {
-        type: "string",
-        required: true,
-        description: "Environment ID",
+    inputSchema: t.Object(
+      {
+        environmentId: t.String({ description: "Environment ID" }),
+        entryId: t.String({ description: "Entry ID" }),
       },
-      entryId: { type: "string", required: true, description: "Entry ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { environmentId, entryId } = input as Record<string, string>;
       return apiRequest(
@@ -139,30 +134,17 @@ export default function contentful(rl: CodemodePluginAPI) {
   rl.registerAction("entry.list", {
     access: "read",
     description: "List entries",
-    inputSchema: {
-      environmentId: {
-        type: "string",
-        required: true,
-        description: "Environment ID",
+    inputSchema: t.Object(
+      {
+        environmentId: t.String({ description: "Environment ID" }),
+        contentType: t.Optional(t.String({ description: "Filter by content type ID" })),
+        query: t.Optional(t.String({ description: "Full-text search query" })),
+        select: t.Optional(t.String({ description: "Comma-separated fields to select" })),
+        order: t.Optional(t.String({ description: "Order by field" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      contentType: {
-        type: "string",
-        required: false,
-        description: "Filter by content type ID",
-      },
-      query: {
-        type: "string",
-        required: false,
-        description: "Full-text search query",
-      },
-      select: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields to select",
-      },
-      order: { type: "string", required: false, description: "Order by field" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { environmentId, contentType, query, select, order, limit } =
         (input ?? {}) as Record<string, unknown>;
@@ -185,14 +167,13 @@ export default function contentful(rl: CodemodePluginAPI) {
   rl.registerAction("asset.get", {
     access: "read",
     description: "Get an asset by ID",
-    inputSchema: {
-      environmentId: {
-        type: "string",
-        required: true,
-        description: "Environment ID",
+    inputSchema: t.Object(
+      {
+        environmentId: t.String({ description: "Environment ID" }),
+        assetId: t.String({ description: "Asset ID" }),
       },
-      assetId: { type: "string", required: true, description: "Asset ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { environmentId, assetId } = input as Record<string, string>;
       return apiRequest(
@@ -205,14 +186,13 @@ export default function contentful(rl: CodemodePluginAPI) {
   rl.registerAction("asset.list", {
     access: "read",
     description: "List assets",
-    inputSchema: {
-      environmentId: {
-        type: "string",
-        required: true,
-        description: "Environment ID",
+    inputSchema: t.Object(
+      {
+        environmentId: t.String({ description: "Environment ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { environmentId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginateAll(
@@ -229,14 +209,13 @@ export default function contentful(rl: CodemodePluginAPI) {
   rl.registerAction("locale.list", {
     access: "read",
     description: "List locales",
-    inputSchema: {
-      environmentId: {
-        type: "string",
-        required: true,
-        description: "Environment ID",
+    inputSchema: t.Object(
+      {
+        environmentId: t.String({ description: "Environment ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { environmentId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginateAll(

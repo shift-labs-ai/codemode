@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { bubbleCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -76,18 +77,13 @@ export default function bubble(rl: CodemodePluginAPI) {
   rl.registerAction("object.create", {
     access: "write",
     description: "Create an object",
-    inputSchema: {
-      typeName: {
-        type: "string",
-        required: true,
-        description: "Data type name",
+    inputSchema: t.Object(
+      {
+        typeName: t.String({ description: "Data type name" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Key-value pairs of field values" }),
       },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Key-value pairs of field values",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { typeName, properties } = input as {
         typeName: string;
@@ -100,18 +96,13 @@ export default function bubble(rl: CodemodePluginAPI) {
   rl.registerAction("object.get", {
     access: "read",
     description: "Get an object by ID",
-    inputSchema: {
-      typeName: {
-        type: "string",
-        required: true,
-        description: "Data type name",
+    inputSchema: t.Object(
+      {
+        typeName: t.String({ description: "Data type name" }),
+        objectId: t.String({ description: "Object unique ID" }),
       },
-      objectId: {
-        type: "string",
-        required: true,
-        description: "Object unique ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { typeName, objectId } = input as {
         typeName: string;
@@ -129,30 +120,16 @@ export default function bubble(rl: CodemodePluginAPI) {
   rl.registerAction("object.list", {
     access: "read",
     description: "List objects of a type with optional constraints and sorting",
-    inputSchema: {
-      typeName: {
-        type: "string",
-        required: true,
-        description: "Data type name",
+    inputSchema: t.Object(
+      {
+        typeName: t.String({ description: "Data type name" }),
+        constraints: t.Optional(t.Array(t.Unknown(), { description: "Array of constraint objects [{key, constraint_type, value}]" })),
+        sortField: t.Optional(t.String({ description: "Field to sort by" })),
+        descending: t.Optional(t.Boolean({ description: "Sort descending" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      constraints: {
-        type: "array",
-        required: false,
-        description:
-          "Array of constraint objects [{key, constraint_type, value}]",
-      },
-      sortField: {
-        type: "string",
-        required: false,
-        description: "Field to sort by",
-      },
-      descending: {
-        type: "boolean",
-        required: false,
-        description: "Sort descending",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { typeName, constraints, sortField, descending, limit } = (input ??
         {}) as Record<string, unknown>;
@@ -202,23 +179,14 @@ export default function bubble(rl: CodemodePluginAPI) {
   rl.registerAction("object.update", {
     access: "write",
     description: "Update an object",
-    inputSchema: {
-      typeName: {
-        type: "string",
-        required: true,
-        description: "Data type name",
+    inputSchema: t.Object(
+      {
+        typeName: t.String({ description: "Data type name" }),
+        objectId: t.String({ description: "Object unique ID" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Key-value pairs of fields to update" }),
       },
-      objectId: {
-        type: "string",
-        required: true,
-        description: "Object unique ID",
-      },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Key-value pairs of fields to update",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { typeName, objectId, properties } = input as {
         typeName: string;
@@ -238,18 +206,13 @@ export default function bubble(rl: CodemodePluginAPI) {
   rl.registerAction("object.delete", {
     access: "write",
     description: "Delete an object",
-    inputSchema: {
-      typeName: {
-        type: "string",
-        required: true,
-        description: "Data type name",
+    inputSchema: t.Object(
+      {
+        typeName: t.String({ description: "Data type name" }),
+        objectId: t.String({ description: "Object unique ID" }),
       },
-      objectId: {
-        type: "string",
-        required: true,
-        description: "Object unique ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { typeName, objectId } = input as {
         typeName: string;

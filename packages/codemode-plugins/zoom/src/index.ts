@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { zoomCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -39,33 +40,19 @@ export default function zoom(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.create", {
     access: "write",
     description: "Create a Zoom meeting",
-    inputSchema: {
-      topic: { type: "string", required: true },
-      type: {
-        type: "number",
-        required: false,
-        description:
-          "1=Instant, 2=Scheduled, 3=Recurring no fixed, 8=Recurring fixed",
+    inputSchema: t.Object(
+      {
+        topic: t.String(),
+        type: t.Optional(t.Number({ description: "1=Instant, 2=Scheduled, 3=Recurring no fixed, 8=Recurring fixed" })),
+        startTime: t.Optional(t.String({ description: "ISO 8601 datetime" })),
+        duration: t.Optional(t.Number({ description: "Duration in minutes" })),
+        timezone: t.Optional(t.String()),
+        password: t.Optional(t.String()),
+        agenda: t.Optional(t.String()),
+        settings: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Meeting settings object" })),
       },
-      startTime: {
-        type: "string",
-        required: false,
-        description: "ISO 8601 datetime",
-      },
-      duration: {
-        type: "number",
-        required: false,
-        description: "Duration in minutes",
-      },
-      timezone: { type: "string", required: false },
-      password: { type: "string", required: false },
-      agenda: { type: "string", required: false },
-      settings: {
-        type: "object",
-        required: false,
-        description: "Meeting settings object",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { topic: p.topic };
@@ -83,7 +70,12 @@ export default function zoom(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.get", {
     access: "read",
     description: "Get a meeting by ID",
-    inputSchema: { meetingId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        meetingId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -96,14 +88,13 @@ export default function zoom(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.list", {
     access: "read",
     description: "List meetings for the authenticated user",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      type: {
-        type: "string",
-        required: false,
-        description: "scheduled, live, upcoming",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        type: t.Optional(t.String({ description: "scheduled, live, upcoming" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -123,16 +114,19 @@ export default function zoom(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.update", {
     access: "write",
     description: "Update a meeting",
-    inputSchema: {
-      meetingId: { type: "string", required: true },
-      topic: { type: "string", required: false },
-      startTime: { type: "string", required: false },
-      duration: { type: "number", required: false },
-      timezone: { type: "string", required: false },
-      password: { type: "string", required: false },
-      agenda: { type: "string", required: false },
-      settings: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        meetingId: t.String(),
+        topic: t.Optional(t.String()),
+        startTime: t.Optional(t.String()),
+        duration: t.Optional(t.Number()),
+        timezone: t.Optional(t.String()),
+        password: t.Optional(t.String()),
+        agenda: t.Optional(t.String()),
+        settings: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { meetingId, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -156,7 +150,12 @@ export default function zoom(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.delete", {
     access: "write",
     description: "Delete a meeting",
-    inputSchema: { meetingId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        meetingId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,

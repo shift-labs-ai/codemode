@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { pipedriveCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function api(
   ctx: ActionContext,
@@ -63,8 +64,6 @@ function registerCrud(
     hasSearch?: boolean;
     hasDuplicate?: boolean;
     updateMethod?: string;
-    extraCreate?: Record<string, unknown>;
-    extraUpdate?: Record<string, unknown>;
   },
 ) {
   const updateMethod = (opts?.updateMethod ?? "PATCH") as HttpMethod;
@@ -72,14 +71,12 @@ function registerCrud(
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      data: {
-        type: "object",
-        required: true,
-        description: `Fields for the new ${resource}`,
+    inputSchema: t.Object(
+      {
+        data: t.Record(t.String(), t.Unknown(), { description: `Fields for the new ${resource}` }),
       },
-      ...(opts?.extraCreate ?? {}),
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -93,7 +90,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource}`,
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -106,10 +108,13 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${resource}s`,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      filterId: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        filterId: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -125,11 +130,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true },
-      data: { type: "object", required: true, description: `Fields to update` },
-      ...(opts?.extraUpdate ?? {}),
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+        data: t.Record(t.String(), t.Unknown(), { description: `Fields to update` }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -144,7 +151,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -159,16 +171,15 @@ function registerCrud(
     rl.registerAction(`${resource}.search`, {
       access: "read",
       description: `Search ${resource}s`,
-      inputSchema: {
-        term: { type: "string", required: true },
-        exactMatch: { type: "boolean", required: false },
-        limit: { type: "number", required: false },
-        fields: {
-          type: "string",
-          required: false,
-          description: "Comma-separated fields to search",
+      inputSchema: t.Object(
+        {
+          term: t.String(),
+          exactMatch: t.Optional(t.Boolean()),
+          limit: t.Optional(t.Number()),
+          fields: t.Optional(t.String({ description: "Comma-separated fields to search" })),
         },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const p = input as Record<string, unknown>;
         const qs: Record<string, unknown> = { term: p.term };
@@ -197,7 +208,12 @@ function registerCrud(
     rl.registerAction(`${resource}.duplicate`, {
       access: "write",
       description: `Duplicate a ${resource}`,
-      inputSchema: { id: { type: "number", required: true } },
+      inputSchema: t.Object(
+        {
+          id: t.Number(),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         return api(
           ctx,
@@ -232,19 +248,18 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("dealProduct.add", {
     access: "write",
     description: "Add a product to a deal",
-    inputSchema: {
-      dealId: { type: "number", required: true },
-      productId: { type: "number", required: true },
-      itemPrice: { type: "number", required: true },
-      quantity: { type: "number", required: true },
-      discount: { type: "number", required: false },
-      discountType: {
-        type: "string",
-        required: false,
-        description: "percentage or amount",
+    inputSchema: t.Object(
+      {
+        dealId: t.Number(),
+        productId: t.Number(),
+        itemPrice: t.Number(),
+        quantity: t.Number(),
+        discount: t.Optional(t.Number()),
+        discountType: t.Optional(t.String({ description: "percentage or amount" })),
+        comments: t.Optional(t.String()),
       },
-      comments: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId, ...body } = input as Record<string, unknown>;
       return api(ctx, "POST", `deals/${pathSegment(dealId)}/products`, {
@@ -261,10 +276,13 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("dealProduct.list", {
     access: "read",
     description: "List products of a deal",
-    inputSchema: {
-      dealId: { type: "number", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.Number(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -282,11 +300,14 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("dealProduct.update", {
     access: "write",
     description: "Update a product in a deal",
-    inputSchema: {
-      dealId: { type: "number", required: true },
-      productAttachmentId: { type: "number", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.Number(),
+        productAttachmentId: t.Number(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -301,10 +322,13 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("dealProduct.remove", {
     access: "write",
     description: "Remove a product from a deal",
-    inputSchema: {
-      dealId: { type: "number", required: true },
-      productAttachmentId: { type: "number", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.Number(),
+        productAttachmentId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await api(
@@ -320,7 +344,12 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get file metadata",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -336,7 +365,12 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -353,11 +387,14 @@ export default function pipedrive(rl: CodemodePluginAPI) {
   rl.registerAction("file.update", {
     access: "write",
     description: "Update file metadata",
-    inputSchema: {
-      id: { type: "number", required: true },
-      name: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+        name: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       return api(ctx, "PUT", `files/${pathSegment(id)}`, body, undefined, "v1");

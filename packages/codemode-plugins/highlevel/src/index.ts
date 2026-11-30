@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { HIGHLEVEL_VERSION, highlevelCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 function locationOf(ctx: ActionContext): string {
   return ctx.connection.config.locationId as string;
@@ -52,31 +53,26 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("contact.upsert", {
     access: "write",
     description: "Create or update a contact (upsert by email/phone)",
-    inputSchema: {
-      email: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      firstName: { type: "string", required: false },
-      lastName: { type: "string", required: false },
-      name: { type: "string", required: false },
-      address1: { type: "string", required: false },
-      city: { type: "string", required: false },
-      state: { type: "string", required: false },
-      postalCode: { type: "string", required: false },
-      website: { type: "string", required: false },
-      tags: {
-        type: "object",
-        required: false,
-        description: "Array of tag strings",
+    inputSchema: tb.Object(
+      {
+        email: tb.Optional(tb.String()),
+        phone: tb.Optional(tb.String()),
+        firstName: tb.Optional(tb.String()),
+        lastName: tb.Optional(tb.String()),
+        name: tb.Optional(tb.String()),
+        address1: tb.Optional(tb.String()),
+        city: tb.Optional(tb.String()),
+        state: tb.Optional(tb.String()),
+        postalCode: tb.Optional(tb.String()),
+        website: tb.Optional(tb.String()),
+        tags: tb.Optional(tb.Union([tb.String(), tb.Array(tb.Unknown())], { description: "Array of tag strings" })),
+        timezone: tb.Optional(tb.String()),
+        dnd: tb.Optional(tb.Boolean()),
+        source: tb.Optional(tb.String()),
+        customFields: tb.Optional(tb.Array(tb.Unknown(), { description: "Array of {id, field_value}" })),
       },
-      timezone: { type: "string", required: false },
-      dnd: { type: "boolean", required: false },
-      source: { type: "string", required: false },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Array of {id, field_value}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const locationId = locationOf(ctx);
       const body: Record<string, unknown> = {
@@ -98,7 +94,12 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const res = (await api(
         ctx,
@@ -112,20 +113,15 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      query: {
-        type: "string",
-        required: false,
-        description: "Search by name, phone, email, tags, company",
+    inputSchema: tb.Object(
+      {
+        limit: tb.Optional(tb.Number()),
+        query: tb.Optional(tb.String({ description: "Search by name, phone, email, tags, company" })),
+        sortBy: tb.Optional(tb.String({ description: "date_added or date_updated" })),
+        order: tb.Optional(tb.String({ description: "asc or desc" })),
       },
-      sortBy: {
-        type: "string",
-        required: false,
-        description: "date_added or date_updated",
-      },
-      order: { type: "string", required: false, description: "asc or desc" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const locationId = locationOf(ctx);
       const p = (input ?? {}) as Record<string, unknown>;
@@ -145,22 +141,25 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      id: { type: "string", required: true },
-      email: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      firstName: { type: "string", required: false },
-      lastName: { type: "string", required: false },
-      name: { type: "string", required: false },
-      address1: { type: "string", required: false },
-      city: { type: "string", required: false },
-      state: { type: "string", required: false },
-      postalCode: { type: "string", required: false },
-      website: { type: "string", required: false },
-      tags: { type: "object", required: false },
-      timezone: { type: "string", required: false },
-      customFields: { type: "object", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        email: tb.Optional(tb.String()),
+        phone: tb.Optional(tb.String()),
+        firstName: tb.Optional(tb.String()),
+        lastName: tb.Optional(tb.String()),
+        name: tb.Optional(tb.String()),
+        address1: tb.Optional(tb.String()),
+        city: tb.Optional(tb.String()),
+        state: tb.Optional(tb.String()),
+        postalCode: tb.Optional(tb.String()),
+        website: tb.Optional(tb.String()),
+        tags: tb.Optional(tb.Union([tb.String(), tb.Array(tb.Unknown())])),
+        timezone: tb.Optional(tb.String()),
+        customFields: tb.Optional(tb.Array(tb.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       if (typeof body.tags === "string")
@@ -180,7 +179,12 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -196,25 +200,20 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("opportunity.create", {
     access: "write",
     description: "Create an opportunity",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      name: { type: "string", required: true },
-      status: {
-        type: "string",
-        required: true,
-        description: "open, won, lost, or abandoned",
+    inputSchema: tb.Object(
+      {
+        contactId: tb.String(),
+        name: tb.String(),
+        status: tb.String({ description: "open, won, lost, or abandoned" }),
+        pipelineId: tb.String(),
+        stageId: tb.Optional(tb.String({ description: "Pipeline stage ID" })),
+        monetaryValue: tb.Optional(tb.Number()),
+        assignedTo: tb.Optional(tb.String()),
+        companyName: tb.Optional(tb.String()),
+        tags: tb.Optional(tb.Union([tb.String(), tb.Array(tb.Unknown())])),
       },
-      pipelineId: { type: "string", required: true },
-      stageId: {
-        type: "string",
-        required: false,
-        description: "Pipeline stage ID",
-      },
-      monetaryValue: { type: "number", required: false },
-      assignedTo: { type: "string", required: false },
-      companyName: { type: "string", required: false },
-      tags: { type: "object", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const locationId = locationOf(ctx);
       const body: Record<string, unknown> = {
@@ -236,7 +235,12 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("opportunity.get", {
     access: "read",
     description: "Get an opportunity",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -249,16 +253,19 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("opportunity.list", {
     access: "read",
     description: "List opportunities",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      pipelineId: { type: "string", required: false },
-      stageId: { type: "string", required: false },
-      status: { type: "string", required: false },
-      assignedTo: { type: "string", required: false },
-      query: { type: "string", required: false },
-      startDate: { type: "string", required: false },
-      endDate: { type: "string", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        limit: tb.Optional(tb.Number()),
+        pipelineId: tb.Optional(tb.String()),
+        stageId: tb.Optional(tb.String()),
+        status: tb.Optional(tb.String()),
+        assignedTo: tb.Optional(tb.String()),
+        query: tb.Optional(tb.String()),
+        startDate: tb.Optional(tb.String()),
+        endDate: tb.Optional(tb.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const locationId = locationOf(ctx);
       const p = (input ?? {}) as Record<string, unknown>;
@@ -285,15 +292,18 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("opportunity.update", {
     access: "write",
     description: "Update an opportunity",
-    inputSchema: {
-      id: { type: "string", required: true },
-      name: { type: "string", required: false },
-      status: { type: "string", required: false },
-      pipelineId: { type: "string", required: false },
-      stageId: { type: "string", required: false },
-      monetaryValue: { type: "number", required: false },
-      assignedTo: { type: "string", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        name: tb.Optional(tb.String()),
+        status: tb.Optional(tb.String()),
+        pipelineId: tb.Optional(tb.String()),
+        stageId: tb.Optional(tb.String()),
+        monetaryValue: tb.Optional(tb.Number()),
+        assignedTo: tb.Optional(tb.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       if (body.stageId) {
@@ -307,7 +317,12 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("opportunity.delete", {
     access: "write",
     description: "Delete an opportunity",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -323,14 +338,17 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task for a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      title: { type: "string", required: true },
-      dueDate: { type: "string", required: true, description: "ISO datetime" },
-      completed: { type: "boolean", required: false },
-      body: { type: "string", required: false },
-      assignedTo: { type: "string", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        contactId: tb.String(),
+        title: tb.String(),
+        dueDate: tb.String({ description: "ISO datetime" }),
+        completed: tb.Optional(tb.Boolean()),
+        body: tb.Optional(tb.String()),
+        assignedTo: tb.Optional(tb.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, ...body } = input as Record<string, unknown>;
       return api(
@@ -345,10 +363,13 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      taskId: { type: "string", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        contactId: tb.String(),
+        taskId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -362,7 +383,12 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("task.list", {
     access: "read",
     description: "List tasks for a contact",
-    inputSchema: { contactId: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        contactId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const res = (await api(
         ctx,
@@ -376,15 +402,18 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      taskId: { type: "string", required: true },
-      title: { type: "string", required: false },
-      dueDate: { type: "string", required: false },
-      completed: { type: "boolean", required: false },
-      body: { type: "string", required: false },
-      assignedTo: { type: "string", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        contactId: tb.String(),
+        taskId: tb.String(),
+        title: tb.Optional(tb.String()),
+        dueDate: tb.Optional(tb.String()),
+        completed: tb.Optional(tb.Boolean()),
+        body: tb.Optional(tb.String()),
+        assignedTo: tb.Optional(tb.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, taskId, ...body } = input as Record<string, unknown>;
       return api(
@@ -399,10 +428,13 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("task.delete", {
     access: "write",
     description: "Delete a task",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      taskId: { type: "string", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        contactId: tb.String(),
+        taskId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await api(
@@ -419,26 +451,21 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("calendar.bookAppointment", {
     access: "write",
     description: "Book a calendar appointment",
-    inputSchema: {
-      calendarId: { type: "string", required: true },
-      locationId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-      startTime: {
-        type: "string",
-        required: true,
-        description: "ISO datetime with timezone offset",
+    inputSchema: tb.Object(
+      {
+        calendarId: tb.String(),
+        locationId: tb.String(),
+        contactId: tb.String(),
+        startTime: tb.String({ description: "ISO datetime with timezone offset" }),
+        endTime: tb.Optional(tb.String()),
+        title: tb.Optional(tb.String()),
+        appointmentStatus: tb.Optional(tb.String({ description: "new, confirmed, cancelled, showed, noshow, invalid" })),
+        assignedUserId: tb.Optional(tb.String()),
+        address: tb.Optional(tb.String()),
+        toNotify: tb.Optional(tb.Boolean()),
       },
-      endTime: { type: "string", required: false },
-      title: { type: "string", required: false },
-      appointmentStatus: {
-        type: "string",
-        required: false,
-        description: "new, confirmed, cancelled, showed, noshow, invalid",
-      },
-      assignedUserId: { type: "string", required: false },
-      address: { type: "string", required: false },
-      toNotify: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -452,21 +479,16 @@ export default function highlevel(rl: CodemodePluginAPI) {
   rl.registerAction("calendar.getFreeSlots", {
     access: "read",
     description: "Get free slots for a calendar",
-    inputSchema: {
-      calendarId: { type: "string", required: true },
-      startDate: {
-        type: "number",
-        required: true,
-        description: "Start date as epoch ms",
+    inputSchema: tb.Object(
+      {
+        calendarId: tb.String(),
+        startDate: tb.Number({ description: "Start date as epoch ms" }),
+        endDate: tb.Number({ description: "End date as epoch ms" }),
+        timezone: tb.Optional(tb.String()),
+        userId: tb.Optional(tb.String()),
       },
-      endDate: {
-        type: "number",
-        required: true,
-        description: "End date as epoch ms",
-      },
-      timezone: { type: "string", required: false },
-      userId: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {

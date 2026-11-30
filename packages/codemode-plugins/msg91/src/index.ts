@@ -1,5 +1,6 @@
 import { credentialOk, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { msg91Credential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function msg91(rl: CodemodePluginAPI) {
   rl.setName("msg91");
@@ -18,15 +19,14 @@ export default function msg91(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send a transactional SMS via MSG91",
-    inputSchema: {
-      from: { type: "string", required: true, description: "Sender ID" },
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient number with country code",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender ID" }),
+        to: t.String({ description: "Recipient number with country code" }),
+        message: t.String(),
       },
-      message: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, message } = input as Record<string, unknown>;
       // The response body is a bare request ID, not JSON.

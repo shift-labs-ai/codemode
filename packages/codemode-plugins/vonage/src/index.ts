@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { vonageCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function vonage(rl: CodemodePluginAPI) {
   rl.setName("vonage");
@@ -24,29 +25,16 @@ export default function vonage(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS",
-    inputSchema: {
-      from: {
-        type: "string",
-        required: true,
-        description: "Sender name or number",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender name or number" }),
+        to: t.String({ description: "Recipient number in E.164 format" }),
+        text: t.String({ description: "Message text" }),
+        ttl: t.Optional(t.Number({ description: "Time-to-live in minutes (default 4320 = 72h)" })),
+        callback: t.Optional(t.String({ description: "Webhook URL for delivery receipt" })),
       },
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient number in E.164 format",
-      },
-      text: { type: "string", required: true, description: "Message text" },
-      ttl: {
-        type: "number",
-        required: false,
-        description: "Time-to-live in minutes (default 4320 = 72h)",
-      },
-      callback: {
-        type: "string",
-        required: false,
-        description: "Webhook URL for delivery receipt",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = await credentialJson<{ messages?: unknown }>(

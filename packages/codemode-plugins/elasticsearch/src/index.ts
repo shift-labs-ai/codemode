@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { elasticsearchCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function req(
   ctx: ActionContext,
@@ -66,15 +67,14 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("document.create", {
     access: "write",
     description: "Index (create) a document",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-      id: {
-        type: "string",
-        required: false,
-        description: "Document ID (auto-generated if omitted)",
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+        id: t.Optional(t.String({ description: "Document ID (auto-generated if omitted)" })),
+        body: t.Record(t.String(), t.Unknown(), { description: "Document body" }),
       },
-      body: { type: "object", required: true, description: "Document body" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { index, id, body } = input as Record<string, unknown>;
       const endpoint = id
@@ -92,10 +92,13 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("document.get", {
     access: "read",
     description: "Get a document by ID",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-      id: { type: "string", required: true, description: "Document ID" },
-    },
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+        id: t.String({ description: "Document ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { index, id } = input as { index: string; id: string };
       return req(ctx, "GET", `${pathSegment(index)}/_doc/${pathSegment(id)}`);
@@ -105,15 +108,14 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("document.update", {
     access: "write",
     description: "Update a document",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-      id: { type: "string", required: true, description: "Document ID" },
-      body: {
-        type: "object",
-        required: true,
-        description: "Partial document to merge",
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+        id: t.String({ description: "Document ID" }),
+        body: t.Record(t.String(), t.Unknown(), { description: "Partial document to merge" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { index, id, body } = input as Record<string, unknown>;
       return req(
@@ -128,10 +130,13 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("document.delete", {
     access: "write",
     description: "Delete a document",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-      id: { type: "string", required: true, description: "Document ID" },
-    },
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+        id: t.String({ description: "Document ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { index, id } = input as { index: string; id: string };
       return req(
@@ -145,21 +150,16 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("document.search", {
     access: "read",
     description: "Search documents in an index",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-      query: {
-        type: "object",
-        required: false,
-        description: "Elasticsearch query DSL",
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+        query: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Elasticsearch query DSL" })),
+        size: t.Optional(t.Number({ description: "Max results (default: 10)" })),
+        from: t.Optional(t.Number({ description: "Offset" })),
+        sort: t.Optional(t.Array(t.Unknown(), { description: "Sort criteria" })),
       },
-      size: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 10)",
-      },
-      from: { type: "number", required: false, description: "Offset" },
-      sort: { type: "array", required: false, description: "Sort criteria" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         index,
@@ -188,19 +188,14 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("index.create", {
     access: "write",
     description: "Create an index",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-      settings: {
-        type: "object",
-        required: false,
-        description: "Index settings",
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+        settings: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Index settings" })),
+        mappings: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Index mappings" })),
       },
-      mappings: {
-        type: "object",
-        required: false,
-        description: "Index mappings",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { index, settings, mappings } = (input ?? {}) as Record<
         string,
@@ -216,9 +211,12 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("index.get", {
     access: "read",
     description: "Get index details",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-    },
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(ctx, "GET", pathSegment((input as { index: string }).index));
     },
@@ -235,9 +233,12 @@ export default function elasticsearch(rl: CodemodePluginAPI) {
   rl.registerAction("index.delete", {
     access: "write",
     description: "Delete an index",
-    inputSchema: {
-      index: { type: "string", required: true, description: "Index name" },
-    },
+    inputSchema: t.Object(
+      {
+        index: t.String({ description: "Index name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,

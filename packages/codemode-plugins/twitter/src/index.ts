@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { twitterCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function api(
   ctx: ActionContext,
@@ -73,21 +74,16 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("tweet.create", {
     access: "write",
     description: "Create a tweet (post, quote, or reply)",
-    inputSchema: {
-      text: { type: "string", required: true },
-      quoteTweetId: {
-        type: "string",
-        required: false,
-        description: "Tweet ID to quote",
+    inputSchema: t.Object(
+      {
+        text: t.String(),
+        quoteTweetId: t.Optional(t.String({ description: "Tweet ID to quote" })),
+        replyToTweetId: t.Optional(t.String({ description: "Tweet ID to reply to" })),
+        mediaId: t.Optional(t.String()),
+        placeId: t.Optional(t.String()),
       },
-      replyToTweetId: {
-        type: "string",
-        required: false,
-        description: "Tweet ID to reply to",
-      },
-      mediaId: { type: "string", required: false },
-      placeId: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { text: p.text };
@@ -103,7 +99,12 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("tweet.delete", {
     access: "write",
     description: "Delete a tweet",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -116,7 +117,12 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("tweet.like", {
     access: "write",
     description: "Like a tweet (requires user context)",
-    inputSchema: { tweetId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        tweetId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const user = (await api(ctx, "GET", "users/me")) as Record<
         string,
@@ -131,7 +137,12 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("tweet.retweet", {
     access: "write",
     description: "Retweet a tweet (requires user context)",
-    inputSchema: { tweetId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        tweetId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const user = (await api(ctx, "GET", "users/me")) as Record<
         string,
@@ -146,31 +157,17 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("tweet.search", {
     access: "read",
     description: "Search recent tweets (last 7 days)",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default all)",
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number({ description: "Max results (default all)" })),
+        sortOrder: t.Optional(t.String({ description: "recency or relevancy" })),
+        startTime: t.Optional(t.String({ description: "ISO datetime" })),
+        endTime: t.Optional(t.String({ description: "ISO datetime" })),
+        tweetFields: t.Optional(t.String({ description: "Comma-separated fields like author_id,created_at,public_metrics" })),
       },
-      sortOrder: {
-        type: "string",
-        required: false,
-        description: "recency or relevancy",
-      },
-      startTime: {
-        type: "string",
-        required: false,
-        description: "ISO datetime",
-      },
-      endTime: { type: "string", required: false, description: "ISO datetime" },
-      tweetFields: {
-        type: "string",
-        required: false,
-        description:
-          "Comma-separated fields like author_id,created_at,public_metrics",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { query: p.query };
@@ -191,19 +188,14 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by username or ID",
-    inputSchema: {
-      username: {
-        type: "string",
-        required: false,
-        description: "Username (without @)",
+    inputSchema: t.Object(
+      {
+        username: t.Optional(t.String({ description: "Username (without @)" })),
+        id: t.Optional(t.String({ description: "User ID" })),
+        me: t.Optional(t.Boolean({ description: "Get the authenticated user" })),
       },
-      id: { type: "string", required: false, description: "User ID" },
-      me: {
-        type: "boolean",
-        required: false,
-        description: "Get the authenticated user",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       if (p.me) return api(ctx, "GET", "users/me");
@@ -221,10 +213,13 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("list.addMember", {
     access: "write",
     description: "Add a user to a list",
-    inputSchema: {
-      listId: { type: "string", required: true },
-      userId: { type: "string", required: true, description: "User ID to add" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+        userId: t.String({ description: "User ID to add" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "POST", `lists/${pathSegment(p.listId)}/members`, {
@@ -238,15 +233,14 @@ export default function twitter(rl: CodemodePluginAPI) {
   rl.registerAction("dm.create", {
     access: "write",
     description: "Send a direct message to a user",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: true,
-        description: "Recipient user ID",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Recipient user ID" }),
+        text: t.String(),
+        mediaId: t.Optional(t.String()),
       },
-      text: { type: "string", required: true },
-      mediaId: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { text: p.text };

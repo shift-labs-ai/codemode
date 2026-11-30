@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { zendeskCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** One Zendesk call: every endpoint is a .json path beneath /api/v2/. */
 function api(
@@ -54,15 +55,18 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.create", {
     access: "write",
     description: "Create a ticket",
-    inputSchema: {
-      description: { type: "string", required: true },
-      subject: { type: "string", required: false },
-      type: { type: "string", required: false },
-      status: { type: "string", required: false },
-      priority: { type: "string", required: false },
-      tags: { type: "object", required: false },
-      customFields: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        description: t.String(),
+        subject: t.Optional(t.String()),
+        type: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        priority: t.Optional(t.String()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const ticket: Record<string, unknown> = {
@@ -84,7 +88,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.get", {
     access: "read",
     description: "Get a ticket",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -98,15 +107,14 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.list", {
     access: "read",
     description: "Search tickets",
-    inputSchema: {
-      query: {
-        type: "string",
-        required: false,
-        description: "Zendesk search query",
+    inputSchema: t.Object(
+      {
+        query: t.Optional(t.String({ description: "Zendesk search query" })),
+        limit: t.Optional(t.Number()),
+        status: t.Optional(t.String()),
       },
-      limit: { type: "number", required: false },
-      status: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       let q = "type:ticket";
@@ -125,14 +133,13 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.update", {
     access: "write",
     description: "Update a ticket",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: {
-        type: "object",
-        required: true,
-        description: "Ticket fields to update",
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown(), { description: "Ticket fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(ctx, "PUT", `tickets/${pathSegment(p.id)}`, {
@@ -145,7 +152,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.delete", {
     access: "write",
     description: "Delete a ticket",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -161,11 +173,14 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user",
-    inputSchema: {
-      name: { type: "string", required: true },
-      email: { type: "string", required: false },
-      role: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        email: t.Optional(t.String()),
+        role: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "users", {
         user: input,
@@ -177,7 +192,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -191,7 +211,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -207,10 +232,13 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(ctx, "PUT", `users/${pathSegment(p.id)}`, {
@@ -223,7 +251,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete a user",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -237,10 +270,13 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("user.search", {
     access: "read",
     description: "Search users",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { query: p.query };
@@ -261,7 +297,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("organization.create", {
     access: "write",
     description: "Create an organization",
-    inputSchema: { name: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "organizations", {
         organization: input,
@@ -273,7 +314,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("organization.get", {
     access: "read",
     description: "Get an organization",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -287,7 +333,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("organization.list", {
     access: "read",
     description: "List organizations",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -306,10 +357,13 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("organization.update", {
     access: "write",
     description: "Update an organization",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -327,7 +381,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("organization.delete", {
     access: "write",
     description: "Delete an organization",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -343,7 +402,12 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticketField.get", {
     access: "read",
     description: "Get a ticket field",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -357,7 +421,7 @@ export default function zendesk(rl: CodemodePluginAPI) {
   rl.registerAction("ticketField.list", {
     access: "read",
     description: "List ticket fields",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       const data = (await api(ctx, "GET", "ticket_fields")) as Record<
         string,

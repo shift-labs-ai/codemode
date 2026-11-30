@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mauticCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function req(
   ctx: ActionContext,
@@ -97,15 +98,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("company.create", {
     access: "write",
     description: "Create a company",
-    inputSchema: {
-      companyname: { type: "string", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "companyemail, companyfax, companyindustry, companyphone, companywebsite, companyannual_revenue, companydescription, companynumber_of_employees, companyaddress1, companyaddress2, companycity, companystate, companycountry, companyzipcode, custom fields",
+    inputSchema: t.Object(
+      {
+        companyname: t.String(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "companyemail, companyfax, companyindustry, companyphone, companywebsite, companyannual_revenue, companydescription, companynumber_of_employees, companyaddress1, companyaddress2, companycity, companystate, companycountry, companyzipcode, custom fields" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyname, additionalFields } = input as Record<
         string,
@@ -124,14 +123,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("company.update", {
     access: "write",
     description: "Update a company",
-    inputSchema: {
-      companyId: { type: "string", required: true },
-      updateFields: {
-        type: "object",
-        required: true,
-        description: "Fields to update (same keys as create)",
+    inputSchema: t.Object(
+      {
+        companyId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown(), { description: "Fields to update (same keys as create)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -147,7 +145,12 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("company.get", {
     access: "read",
     description: "Get a company by ID",
-    inputSchema: { companyId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        companyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -161,16 +164,15 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("company.list", {
     access: "read",
     description: "List companies",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      search: { type: "string", required: false },
-      orderBy: { type: "string", required: false },
-      orderByDir: {
-        type: "string",
-        required: false,
-        description: "ASC or DESC",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        search: t.Optional(t.String()),
+        orderBy: t.Optional(t.String()),
+        orderByDir: t.Optional(t.String({ description: "ASC or DESC" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -196,7 +198,12 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("company.delete", {
     access: "write",
     description: "Delete a company",
-    inputSchema: { companyId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        companyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -212,31 +219,25 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      email: { type: "string", required: false },
-      firstname: { type: "string", required: false },
-      lastname: { type: "string", required: false },
-      company: { type: "string", required: false },
-      position: { type: "string", required: false },
-      title: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      mobile: { type: "string", required: false },
-      website: { type: "string", required: false },
-      tags: {
-        type: "string",
-        required: false,
-        description: "Comma-separated tags",
+    inputSchema: t.Object(
+      {
+        email: t.Optional(t.String()),
+        firstname: t.Optional(t.String()),
+        lastname: t.Optional(t.String()),
+        company: t.Optional(t.String()),
+        position: t.Optional(t.String()),
+        title: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        mobile: t.Optional(t.String()),
+        website: t.Optional(t.String()),
+        tags: t.Optional(t.String({ description: "Comma-separated tags" })),
+        stage: t.Optional(t.String({ description: "Stage ID" })),
+        owner: t.Optional(t.String({ description: "Owner user ID" })),
+        ipAddress: t.Optional(t.String()),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields, address fields (address1, address2, city, state, country, zipcode), social (facebook, twitter, linkedin, skype, instagram, foursquare)" })),
       },
-      stage: { type: "string", required: false, description: "Stage ID" },
-      owner: { type: "string", required: false, description: "Owner user ID" },
-      ipAddress: { type: "string", required: false },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "Custom fields, address fields (address1, address2, city, state, country, zipcode), social (facebook, twitter, linkedin, skype, instagram, foursquare)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { additionalFields, ...rest } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -255,15 +256,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      updateFields: {
-        type: "object",
-        required: true,
-        description:
-          "Fields to update (email, firstname, lastname, company, position, title, phone, mobile, address fields, social fields, custom fields, tags, stage, owner, etc.)",
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown(), { description: "Fields to update (email, firstname, lastname, company, position, title, phone, mobile, address fields, social fields, custom fields, tags, stage, owner, etc.)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -279,7 +278,12 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: { contactId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -293,20 +297,15 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      search: { type: "string", required: false },
-      orderBy: {
-        type: "string",
-        required: false,
-        description: "Field to order by (snake_case)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        search: t.Optional(t.String()),
+        orderBy: t.Optional(t.String({ description: "Field to order by (snake_case)" })),
+        orderByDir: t.Optional(t.String({ description: "ASC or DESC" })),
       },
-      orderByDir: {
-        type: "string",
-        required: false,
-        description: "ASC or DESC",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -332,7 +331,12 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: { contactId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -346,14 +350,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.sendEmail", {
     access: "write",
     description: "Send a campaign/template email to a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      emailId: {
-        type: "string",
-        required: true,
-        description: "Campaign email ID (template type)",
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+        emailId: t.String({ description: "Campaign email ID (template type)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, emailId } = input as Record<string, unknown>;
       return req(
@@ -367,26 +370,16 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.editDoNotContact", {
     access: "write",
     description: "Add or remove a contact from the Do Not Contact list",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      channel: {
-        type: "string",
-        required: true,
-        description: "email, sms, etc.",
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+        channel: t.String({ description: "email, sms, etc." }),
+        action: t.String({ description: "'add' or 'remove'" }),
+        reason: t.Optional(t.Number({ description: "DNC reason (1=contacted, 2=unsubscribed, 3=bounced, 4=manual)" })),
+        comments: t.Optional(t.String()),
       },
-      action: {
-        type: "string",
-        required: true,
-        description: "'add' or 'remove'",
-      },
-      reason: {
-        type: "number",
-        required: false,
-        description:
-          "DNC reason (1=contacted, 2=unsubscribed, 3=bounced, 4=manual)",
-      },
-      comments: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, channel, action, reason, comments } = input as Record<
         string,
@@ -408,15 +401,14 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contact.editPoints", {
     access: "write",
     description: "Add or subtract points from a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true },
-      action: {
-        type: "string",
-        required: true,
-        description: "'add' or 'subtract'",
+    inputSchema: t.Object(
+      {
+        contactId: t.String(),
+        action: t.String({ description: "'add' or 'subtract'" }),
+        points: t.Number(),
       },
-      points: { type: "number", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, action, points } = input as Record<string, unknown>;
       const path = action === "add" ? "plus" : "minus";
@@ -433,10 +425,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contactSegment.add", {
     access: "write",
     description: "Add a contact to a segment",
-    inputSchema: {
-      segmentId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        segmentId: t.String(),
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { segmentId, contactId } = input as Record<string, unknown>;
       return req(
@@ -450,10 +445,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("contactSegment.remove", {
     access: "write",
     description: "Remove a contact from a segment",
-    inputSchema: {
-      segmentId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        segmentId: t.String(),
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { segmentId, contactId } = input as Record<string, unknown>;
       return req(
@@ -469,10 +467,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("campaignContact.add", {
     access: "write",
     description: "Add a contact to a campaign",
-    inputSchema: {
-      campaignId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        campaignId: t.String(),
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, contactId } = input as Record<string, unknown>;
       return req(
@@ -486,10 +487,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("campaignContact.remove", {
     access: "write",
     description: "Remove a contact from a campaign",
-    inputSchema: {
-      campaignId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        campaignId: t.String(),
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, contactId } = input as Record<string, unknown>;
       return req(
@@ -505,10 +509,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("companyContact.add", {
     access: "write",
     description: "Add a contact to a company",
-    inputSchema: {
-      companyId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        companyId: t.String(),
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyId, contactId } = input as Record<string, unknown>;
       return req(
@@ -522,10 +529,13 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("companyContact.remove", {
     access: "write",
     description: "Remove a contact from a company",
-    inputSchema: {
-      companyId: { type: "string", required: true },
-      contactId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        companyId: t.String(),
+        contactId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyId, contactId } = input as Record<string, unknown>;
       return req(
@@ -541,13 +551,12 @@ export default function mautic(rl: CodemodePluginAPI) {
   rl.registerAction("segmentEmail.send", {
     access: "write",
     description: "Send a segment (list) email",
-    inputSchema: {
-      emailId: {
-        type: "string",
-        required: true,
-        description: "Segment email ID",
+    inputSchema: t.Object(
+      {
+        emailId: t.String({ description: "Segment email ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,

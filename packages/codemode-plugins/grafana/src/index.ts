@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { grafanaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function gf(
   ctx: ActionContext,
@@ -53,20 +54,15 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("dashboard.create", {
     access: "write",
     description: "Create or save a dashboard",
-    inputSchema: {
-      dashboard: {
-        type: "object",
-        required: true,
-        description: "Dashboard JSON model",
+    inputSchema: t.Object(
+      {
+        dashboard: t.Record(t.String(), t.Unknown(), { description: "Dashboard JSON model" }),
+        folderId: t.Optional(t.Number({ description: "Folder ID" })),
+        overwrite: t.Optional(t.Boolean({ description: "Overwrite existing" })),
+        message: t.Optional(t.String({ description: "Save message" })),
       },
-      folderId: { type: "number", required: false, description: "Folder ID" },
-      overwrite: {
-        type: "boolean",
-        required: false,
-        description: "Overwrite existing",
-      },
-      message: { type: "string", required: false, description: "Save message" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dashboard, folderId, overwrite, message } = input as Record<
         string,
@@ -83,9 +79,12 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("dashboard.get", {
     access: "read",
     description: "Get a dashboard by UID",
-    inputSchema: {
-      uid: { type: "string", required: true, description: "Dashboard UID" },
-    },
+    inputSchema: t.Object(
+      {
+        uid: t.String({ description: "Dashboard UID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return gf(
         ctx,
@@ -98,21 +97,16 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("dashboard.list", {
     access: "read",
     description: "Search dashboards",
-    inputSchema: {
-      query: { type: "string", required: false, description: "Search query" },
-      tag: { type: "string", required: false, description: "Filter by tag" },
-      type: {
-        type: "string",
-        required: false,
-        description: "dash-db or dash-folder",
+    inputSchema: t.Object(
+      {
+        query: t.Optional(t.String({ description: "Search query" })),
+        tag: t.Optional(t.String({ description: "Filter by tag" })),
+        type: t.Optional(t.String({ description: "dash-db or dash-folder" })),
+        folderId: t.Optional(t.Number({ description: "Filter by folder ID" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      folderId: {
-        type: "number",
-        required: false,
-        description: "Filter by folder ID",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, tag, type, folderId, limit } = (input ?? {}) as Record<
         string,
@@ -131,9 +125,12 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("dashboard.delete", {
     access: "write",
     description: "Delete a dashboard by UID",
-    inputSchema: {
-      uid: { type: "string", required: true, description: "Dashboard UID" },
-    },
+    inputSchema: t.Object(
+      {
+        uid: t.String({ description: "Dashboard UID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return gf(
         ctx,
@@ -146,20 +143,15 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("dashboard.update", {
     access: "write",
     description: "Update an existing dashboard",
-    inputSchema: {
-      uid: {
-        type: "string",
-        required: true,
-        description: "Dashboard UID to update",
+    inputSchema: t.Object(
+      {
+        uid: t.String({ description: "Dashboard UID to update" }),
+        dashboard: t.Record(t.String(), t.Unknown(), { description: "Updated dashboard JSON model" }),
+        folderId: t.Optional(t.Number({ description: "Folder ID" })),
+        message: t.Optional(t.String({ description: "Save message" })),
       },
-      dashboard: {
-        type: "object",
-        required: true,
-        description: "Updated dashboard JSON model",
-      },
-      folderId: { type: "number", required: false, description: "Folder ID" },
-      message: { type: "string", required: false, description: "Save message" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { uid, dashboard, folderId, message } = input as Record<
         string,
@@ -180,10 +172,13 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("team.create", {
     access: "write",
     description: "Create a team",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Team name" },
-      email: { type: "string", required: false, description: "Team email" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Team name" }),
+        email: t.Optional(t.String({ description: "Team email" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, email } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name };
@@ -195,9 +190,12 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("team.get", {
     access: "read",
     description: "Get a team by ID",
-    inputSchema: {
-      teamId: { type: "number", required: true, description: "Team ID" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.Number({ description: "Team ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return gf(
         ctx,
@@ -210,11 +208,14 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("team.list", {
     access: "read",
     description: "Search teams",
-    inputSchema: {
-      query: { type: "string", required: false, description: "Search by name" },
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.Optional(t.String({ description: "Search by name" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -235,11 +236,14 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("team.update", {
     access: "write",
     description: "Update a team",
-    inputSchema: {
-      teamId: { type: "number", required: true, description: "Team ID" },
-      name: { type: "string", required: false, description: "New name" },
-      email: { type: "string", required: false, description: "New email" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.Number({ description: "Team ID" }),
+        name: t.Optional(t.String({ description: "New name" })),
+        email: t.Optional(t.String({ description: "New email" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, name, email } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -252,9 +256,12 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("team.delete", {
     access: "write",
     description: "Delete a team",
-    inputSchema: {
-      teamId: { type: "number", required: true, description: "Team ID" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.Number({ description: "Team ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return gf(
         ctx,
@@ -269,10 +276,13 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("teamMember.add", {
     access: "write",
     description: "Add a user to a team",
-    inputSchema: {
-      teamId: { type: "number", required: true, description: "Team ID" },
-      userId: { type: "number", required: true, description: "User ID to add" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.Number({ description: "Team ID" }),
+        userId: t.Number({ description: "User ID to add" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, userId } = input as { teamId: number; userId: number };
       return gf(ctx, "POST", `teams/${pathSegment(teamId)}/members`, {
@@ -284,14 +294,13 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("teamMember.remove", {
     access: "write",
     description: "Remove a user from a team",
-    inputSchema: {
-      teamId: { type: "number", required: true, description: "Team ID" },
-      userId: {
-        type: "number",
-        required: true,
-        description: "User ID to remove",
+    inputSchema: t.Object(
+      {
+        teamId: t.Number({ description: "Team ID" }),
+        userId: t.Number({ description: "User ID to remove" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, userId } = input as { teamId: number; userId: number };
       return gf(
@@ -305,9 +314,12 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("teamMember.list", {
     access: "read",
     description: "List members of a team",
-    inputSchema: {
-      teamId: { type: "number", required: true, description: "Team ID" },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.Number({ description: "Team ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return gf(
         ctx,
@@ -322,18 +334,13 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Add a user to the current organization",
-    inputSchema: {
-      loginOrEmail: {
-        type: "string",
-        required: true,
-        description: "Login name or email",
+    inputSchema: t.Object(
+      {
+        loginOrEmail: t.String({ description: "Login name or email" }),
+        role: t.String({ description: "Viewer, Editor, or Admin" }),
       },
-      role: {
-        type: "string",
-        required: true,
-        description: "Viewer, Editor, or Admin",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { loginOrEmail, role } = input as {
         loginOrEmail: string;
@@ -354,14 +361,13 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user's role in the organization",
-    inputSchema: {
-      userId: { type: "number", required: true, description: "User ID" },
-      role: {
-        type: "string",
-        required: true,
-        description: "Viewer, Editor, or Admin",
+    inputSchema: t.Object(
+      {
+        userId: t.Number({ description: "User ID" }),
+        role: t.String({ description: "Viewer, Editor, or Admin" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, role } = input as { userId: number; role: string };
       return gf(ctx, "PATCH", `org/users/${pathSegment(userId)}`, { role });
@@ -371,9 +377,12 @@ export default function grafana(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Remove a user from the organization",
-    inputSchema: {
-      userId: { type: "number", required: true, description: "User ID" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.Number({ description: "User ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return gf(
         ctx,

@@ -1,4 +1,5 @@
 import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import * as t from "typebox";
 
 const BASE = "https://www.postb.in";
 
@@ -47,7 +48,7 @@ export default function postbin(rl: CodemodePluginAPI) {
   rl.registerAction("bin.create", {
     access: "write",
     description: "Create a new PostBin bin (no auth required)",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute() {
       const data = (await apiRequest("POST", "/api/bin")) as Record<
         string,
@@ -60,7 +61,12 @@ export default function postbin(rl: CodemodePluginAPI) {
   rl.registerAction("bin.get", {
     access: "read",
     description: "Get a bin's info",
-    inputSchema: { binId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        binId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const id = parseBinId((input as Record<string, unknown>).binId as string);
       const data = (await apiRequest("GET", `/api/bin/${id}`)) as Record<
@@ -74,7 +80,12 @@ export default function postbin(rl: CodemodePluginAPI) {
   rl.registerAction("bin.delete", {
     access: "write",
     description: "Delete a bin",
-    inputSchema: { binId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        binId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const id = parseBinId((input as Record<string, unknown>).binId as string);
       await apiRequest("DELETE", `/api/bin/${id}`);
@@ -85,10 +96,13 @@ export default function postbin(rl: CodemodePluginAPI) {
   rl.registerAction("request.get", {
     access: "read",
     description: "Get a specific request from a bin",
-    inputSchema: {
-      binId: { type: "string", required: true },
-      requestId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        binId: t.String(),
+        requestId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);
@@ -99,7 +113,12 @@ export default function postbin(rl: CodemodePluginAPI) {
   rl.registerAction("request.removeFirst", {
     access: "write",
     description: "Remove and return the first request from a bin",
-    inputSchema: { binId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        binId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const id = parseBinId((input as Record<string, unknown>).binId as string);
       return apiRequest("GET", `/api/bin/${id}/req/shift`);
@@ -109,14 +128,13 @@ export default function postbin(rl: CodemodePluginAPI) {
   rl.registerAction("request.send", {
     access: "write",
     description: "Send a test request to a bin",
-    inputSchema: {
-      binId: { type: "string", required: true },
-      content: {
-        type: "string",
-        required: false,
-        description: "Request body content",
+    inputSchema: t.Object(
+      {
+        binId: t.String(),
+        content: t.Optional(t.String({ description: "Request body content" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);

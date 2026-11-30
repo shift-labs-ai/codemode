@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mandrillCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 /** Every Mandrill call is a JSON POST to `<endpoint>.json`. */
 function apiRequest(
@@ -78,82 +79,42 @@ export default function mandrill(rl: CodemodePluginAPI) {
   }
 
   const messageInputSchema = {
-    fromEmail: { type: "string" as const, required: true },
-    toEmail: {
-      type: "string" as const,
-      required: true,
-      description: "Comma-separated recipient emails",
-    },
-    fromName: { type: "string" as const, required: false },
-    subject: { type: "string" as const, required: false },
-    html: {
-      type: "string" as const,
-      required: false,
-      description: "HTML body",
-    },
-    text: {
-      type: "string" as const,
-      required: false,
-      description: "Plain text body",
-    },
-    bccAddress: { type: "string" as const, required: false },
-    tags: {
-      type: "string" as const,
-      required: false,
-      description: "Comma-separated tags",
-    },
-    subaccount: { type: "string" as const, required: false },
-    trackOpens: { type: "boolean" as const, required: false },
-    trackClicks: { type: "boolean" as const, required: false },
-    autoText: { type: "boolean" as const, required: false },
-    autoHtml: { type: "boolean" as const, required: false },
-    inlineCss: { type: "boolean" as const, required: false },
-    important: { type: "boolean" as const, required: false },
-    preserveRecipients: { type: "boolean" as const, required: false },
-    urlStripQs: { type: "boolean" as const, required: false },
-    viewContentLink: { type: "boolean" as const, required: false },
-    async: { type: "boolean" as const, required: false },
-    ipPool: { type: "string" as const, required: false },
-    trackingDomain: { type: "string" as const, required: false },
-    signingDomain: { type: "string" as const, required: false },
-    returnPathDomain: { type: "string" as const, required: false },
-    googleAnalyticsCampaign: { type: "string" as const, required: false },
-    googleAnalyticsDomains: {
-      type: "string" as const,
-      required: false,
-      description: "Comma-separated domains",
-    },
-    mergeVars: {
-      type: "array" as const,
-      required: false,
-      description: "Array of {name, content} objects",
-    },
-    metadata: {
-      type: "object" as const,
-      required: false,
-      description: "Key-value metadata",
-    },
-    headers: {
-      type: "object" as const,
-      required: false,
-      description: "Extra headers",
-    },
-    attachments: {
-      type: "array" as const,
-      required: false,
-      description: "Array of {type, name, content} (content is base64)",
-    },
-    sendAt: {
-      type: "string" as const,
-      required: false,
-      description: "UTC datetime YYYY-MM-DD HH:mm:ss",
-    },
+    fromEmail: tb.String(),
+    toEmail: tb.String({ description: "Comma-separated recipient emails" }),
+    fromName: tb.Optional(tb.String()),
+    subject: tb.Optional(tb.String()),
+    html: tb.Optional(tb.String({ description: "HTML body" })),
+    text: tb.Optional(tb.String({ description: "Plain text body" })),
+    bccAddress: tb.Optional(tb.String()),
+    tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
+    subaccount: tb.Optional(tb.String()),
+    trackOpens: tb.Optional(tb.Boolean()),
+    trackClicks: tb.Optional(tb.Boolean()),
+    autoText: tb.Optional(tb.Boolean()),
+    autoHtml: tb.Optional(tb.Boolean()),
+    inlineCss: tb.Optional(tb.Boolean()),
+    important: tb.Optional(tb.Boolean()),
+    preserveRecipients: tb.Optional(tb.Boolean()),
+    urlStripQs: tb.Optional(tb.Boolean()),
+    viewContentLink: tb.Optional(tb.Boolean()),
+    async: tb.Optional(tb.Boolean()),
+    ipPool: tb.Optional(tb.String()),
+    trackingDomain: tb.Optional(tb.String()),
+    signingDomain: tb.Optional(tb.String()),
+    returnPathDomain: tb.Optional(tb.String()),
+    googleAnalyticsCampaign: tb.Optional(tb.String()),
+    googleAnalyticsDomains: tb.Optional(tb.String({ description: "Comma-separated domains" })),
+    mergeVars: tb.Optional(tb.Array(tb.Unknown(), { description: "Array of {name, content} objects" })),
+    metadata: tb.Optional(tb.Record(tb.String(), tb.Unknown(), { description: "Key-value metadata" })),
+    headers: tb.Optional(tb.Record(tb.String(), tb.Unknown(), { description: "Extra headers" })),
+    attachments: tb.Optional(tb.Array(tb.Unknown(), { description: "Array of {type, name, content} (content is base64)" })),
+    sendAt: tb.Optional(tb.String({ description: "UTC datetime YYYY-MM-DD HH:mm:ss" })),
   };
 
   rl.registerAction("message.sendHtml", {
     access: "write",
     description: "Send an email with HTML/text content via Mandrill",
-    inputSchema: messageInputSchema,
+    inputSchema: tb.Object(messageInputSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -168,14 +129,13 @@ export default function mandrill(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendTemplate", {
     access: "write",
     description: "Send an email using a Mandrill template",
-    inputSchema: {
-      templateName: {
-        type: "string",
-        required: true,
-        description: "Template slug",
+    inputSchema: tb.Object(
+      {
+        templateName: tb.String({ description: "Template slug" }),
+        ...messageInputSchema,
       },
-      ...messageInputSchema,
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

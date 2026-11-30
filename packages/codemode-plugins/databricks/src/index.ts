@@ -8,6 +8,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { databricksCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -63,19 +64,14 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("sql.executeQuery", {
     access: "write",
     description: "Execute a SQL query on a warehouse and return results",
-    inputSchema: {
-      warehouseId: {
-        type: "string",
-        required: true,
-        description: "SQL warehouse ID",
+    inputSchema: t.Object(
+      {
+        warehouseId: t.String({ description: "SQL warehouse ID" }),
+        query: t.String({ description: "SQL statement" }),
+        parameters: t.Optional(t.Array(t.Unknown(), { description: "Array of {name, value, type?} query parameters" })),
       },
-      query: { type: "string", required: true, description: "SQL statement" },
-      parameters: {
-        type: "object",
-        required: false,
-        description: "Array of {name, value, type?} query parameters",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const params = (p.parameters ?? []) as Array<{
@@ -161,14 +157,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("files.createDirectory", {
     access: "write",
     description: "Create a directory in a Unity Catalog volume",
-    inputSchema: {
-      volumePath: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.volume",
+    inputSchema: t.Object(
+      {
+        volumePath: t.String({ description: "catalog.schema.volume" }),
+        directoryPath: t.String(),
       },
-      directoryPath: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const [cat, sch, vol] = volumeParts(p.volumePath as string);
@@ -184,14 +179,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("files.deleteDirectory", {
     access: "write",
     description: "Delete a directory in a volume",
-    inputSchema: {
-      volumePath: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.volume",
+    inputSchema: t.Object(
+      {
+        volumePath: t.String({ description: "catalog.schema.volume" }),
+        directoryPath: t.String(),
       },
-      directoryPath: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const [cat, sch, vol] = volumeParts(p.volumePath as string);
@@ -207,14 +201,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("files.deleteFile", {
     access: "write",
     description: "Delete a file in a volume",
-    inputSchema: {
-      volumePath: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.volume",
+    inputSchema: t.Object(
+      {
+        volumePath: t.String({ description: "catalog.schema.volume" }),
+        filePath: t.String(),
       },
-      filePath: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const [cat, sch, vol] = volumeParts(p.volumePath as string);
@@ -230,14 +223,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("files.getFileInfo", {
     access: "read",
     description: "Get file metadata (content-length, type, last-modified)",
-    inputSchema: {
-      volumePath: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.volume",
+    inputSchema: t.Object(
+      {
+        volumePath: t.String({ description: "catalog.schema.volume" }),
+        filePath: t.String(),
       },
-      filePath: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const [cat, sch, vol] = volumeParts(p.volumePath as string);
@@ -258,16 +250,15 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("files.listDirectory", {
     access: "read",
     description: "List files in a volume directory",
-    inputSchema: {
-      volumePath: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.volume",
+    inputSchema: t.Object(
+      {
+        volumePath: t.String({ description: "catalog.schema.volume" }),
+        directoryPath: t.Optional(t.String()),
+        pageSize: t.Optional(t.Number()),
+        pageToken: t.Optional(t.String()),
       },
-      directoryPath: { type: "string", required: false },
-      pageSize: { type: "number", required: false },
-      pageToken: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const [cat, sch, vol] = volumeParts(p.volumePath as string);
@@ -290,10 +281,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("genie.startConversation", {
     access: "write",
     description: "Start a new Genie conversation",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      initialMessage: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        initialMessage: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -308,11 +302,14 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("genie.createMessage", {
     access: "write",
     description: "Send a message in an existing Genie conversation",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      conversationId: { type: "string", required: true },
-      message: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        conversationId: t.String(),
+        message: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -327,11 +324,14 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("genie.getMessage", {
     access: "read",
     description: "Get a specific message from a conversation",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      conversationId: { type: "string", required: true },
-      messageId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        conversationId: t.String(),
+        messageId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -345,12 +345,15 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("genie.getQueryResults", {
     access: "read",
     description: "Get query results from a message attachment",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      conversationId: { type: "string", required: true },
-      messageId: { type: "string", required: true },
-      attachmentId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        conversationId: t.String(),
+        messageId: t.String(),
+        attachmentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -364,12 +367,15 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("genie.executeMessageQuery", {
     access: "write",
     description: "Execute a query from a message attachment",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      conversationId: { type: "string", required: true },
-      messageId: { type: "string", required: true },
-      attachmentId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        conversationId: t.String(),
+        messageId: t.String(),
+        attachmentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -383,7 +389,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("genie.getSpace", {
     access: "read",
     description: "Get a Genie space",
-    inputSchema: { spaceId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -398,15 +409,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("modelServing.queryEndpoint", {
     access: "write",
     description: "Query a model serving endpoint",
-    inputSchema: {
-      endpointName: { type: "string", required: true },
-      requestBody: {
-        type: "object",
-        required: true,
-        description:
-          "JSON body matching the endpoint schema (chat, completions, embeddings, dataframe, etc.)",
+    inputSchema: t.Object(
+      {
+        endpointName: t.String(),
+        requestBody: t.Record(t.String(), t.Unknown(), { description: "JSON body matching the endpoint schema (chat, completions, embeddings, dataframe, etc.)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = p.requestBody as Record<string, unknown>;
@@ -424,10 +433,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("catalog.create", {
     access: "write",
     description: "Create a Unity Catalog catalog",
-    inputSchema: {
-      name: { type: "string", required: true },
-      comment: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        comment: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name: p.name };
@@ -439,7 +451,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("catalog.get", {
     access: "read",
     description: "Get a catalog",
-    inputSchema: { name: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -452,7 +469,7 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("catalog.list", {
     access: "read",
     description: "List all catalogs",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "GET", "api/2.1/unity-catalog/catalogs");
     },
@@ -461,10 +478,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("catalog.update", {
     access: "write",
     description: "Update a catalog's comment",
-    inputSchema: {
-      name: { type: "string", required: true },
-      comment: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        comment: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -479,7 +499,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("catalog.delete", {
     access: "write",
     description: "Delete a catalog",
-    inputSchema: { name: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -495,18 +520,17 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("table.create", {
     access: "write",
     description: "Create an external Delta table",
-    inputSchema: {
-      catalogName: { type: "string", required: true },
-      schemaName: { type: "string", required: true },
-      tableName: { type: "string", required: true },
-      storageLocation: { type: "string", required: true },
-      columns: {
-        type: "object",
-        required: false,
-        description: "JSON array of column defs",
+    inputSchema: t.Object(
+      {
+        catalogName: t.String(),
+        schemaName: t.String(),
+        tableName: t.String(),
+        storageLocation: t.String(),
+        columns: t.Optional(t.Array(t.Unknown(), { description: "JSON array of column defs" })),
+        comment: t.Optional(t.String()),
       },
-      comment: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -526,13 +550,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("table.get", {
     access: "read",
     description: "Get table info",
-    inputSchema: {
-      fullName: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.table",
+    inputSchema: t.Object(
+      {
+        fullName: t.String({ description: "catalog.schema.table" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -545,10 +568,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("table.list", {
     access: "read",
     description: "List tables",
-    inputSchema: {
-      catalogName: { type: "string", required: false },
-      schemaName: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        catalogName: t.Optional(t.String()),
+        schemaName: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, string> = {};
@@ -561,13 +587,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("table.delete", {
     access: "write",
     description: "Delete a table",
-    inputSchema: {
-      fullName: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.table",
+    inputSchema: t.Object(
+      {
+        fullName: t.String({ description: "catalog.schema.table" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -583,22 +608,17 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("volume.create", {
     access: "write",
     description: "Create a Unity Catalog volume",
-    inputSchema: {
-      catalogName: { type: "string", required: true },
-      schemaName: { type: "string", required: true },
-      volumeName: { type: "string", required: true },
-      volumeType: {
-        type: "string",
-        required: true,
-        description: "MANAGED or EXTERNAL",
+    inputSchema: t.Object(
+      {
+        catalogName: t.String(),
+        schemaName: t.String(),
+        volumeName: t.String(),
+        volumeType: t.String({ description: "MANAGED or EXTERNAL" }),
+        storageLocation: t.Optional(t.String({ description: "Required for EXTERNAL volumes" })),
+        comment: t.Optional(t.String()),
       },
-      storageLocation: {
-        type: "string",
-        required: false,
-        description: "Required for EXTERNAL volumes",
-      },
-      comment: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       if (p.volumeType === "EXTERNAL" && !p.storageLocation)
@@ -618,11 +638,14 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("volume.get", {
     access: "read",
     description: "Get a volume",
-    inputSchema: {
-      catalogName: { type: "string", required: true },
-      schemaName: { type: "string", required: true },
-      volumeName: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        catalogName: t.String(),
+        schemaName: t.String(),
+        volumeName: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -636,10 +659,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("volume.list", {
     access: "read",
     description: "List volumes",
-    inputSchema: {
-      catalogName: { type: "string", required: false },
-      schemaName: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        catalogName: t.Optional(t.String()),
+        schemaName: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, string> = {};
@@ -652,11 +678,14 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("volume.delete", {
     access: "write",
     description: "Delete a volume",
-    inputSchema: {
-      catalogName: { type: "string", required: true },
-      schemaName: { type: "string", required: true },
-      volumeName: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        catalogName: t.String(),
+        schemaName: t.String(),
+        volumeName: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await api(
@@ -673,32 +702,18 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("function.create", {
     access: "write",
     description: "Create a Unity Catalog function",
-    inputSchema: {
-      catalogName: { type: "string", required: true },
-      schemaName: { type: "string", required: true },
-      functionName: { type: "string", required: true },
-      inputParams: {
-        type: "object",
-        required: true,
-        description:
-          "Array of {name, type_name, type_text?} parameter definitions",
+    inputSchema: t.Object(
+      {
+        catalogName: t.String(),
+        schemaName: t.String(),
+        functionName: t.String(),
+        inputParams: t.Union([t.Record(t.String(), t.Unknown()), t.Array(t.Unknown())], { description: "Array of {name, type_name, type_text?} parameter definitions" }),
+        returnType: t.String({ description: "e.g. STRING, INT" }),
+        routineBody: t.String({ description: "SQL or EXTERNAL" }),
+        routineDefinition: t.String({ description: "The function body" }),
       },
-      returnType: {
-        type: "string",
-        required: true,
-        description: "e.g. STRING, INT",
-      },
-      routineBody: {
-        type: "string",
-        required: true,
-        description: "SQL or EXTERNAL",
-      },
-      routineDefinition: {
-        type: "string",
-        required: true,
-        description: "The function body",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const params = (
@@ -735,13 +750,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("function.get", {
     access: "read",
     description: "Get a function",
-    inputSchema: {
-      fullName: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.function_name",
+    inputSchema: t.Object(
+      {
+        fullName: t.String({ description: "catalog.schema.function_name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -754,10 +768,13 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("function.list", {
     access: "read",
     description: "List functions",
-    inputSchema: {
-      catalogName: { type: "string", required: false },
-      schemaName: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        catalogName: t.Optional(t.String()),
+        schemaName: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, string> = {};
@@ -770,13 +787,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("function.delete", {
     access: "write",
     description: "Delete a function",
-    inputSchema: {
-      fullName: {
-        type: "string",
-        required: true,
-        description: "catalog.schema.function_name",
+    inputSchema: t.Object(
+      {
+        fullName: t.String({ description: "catalog.schema.function_name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -792,26 +808,17 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("vectorSearch.createIndex", {
     access: "write",
     description: "Create a vector search index",
-    inputSchema: {
-      indexName: { type: "string", required: true },
-      endpointName: { type: "string", required: true },
-      primaryKey: { type: "string", required: true },
-      indexType: {
-        type: "string",
-        required: true,
-        description: "DELTA_SYNC or DIRECT_ACCESS",
+    inputSchema: t.Object(
+      {
+        indexName: t.String(),
+        endpointName: t.String(),
+        primaryKey: t.String(),
+        indexType: t.String({ description: "DELTA_SYNC or DIRECT_ACCESS" }),
+        deltaSyncIndexSpec: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Spec for DELTA_SYNC type" })),
+        directAccessIndexSpec: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Spec for DIRECT_ACCESS type" })),
       },
-      deltaSyncIndexSpec: {
-        type: "object",
-        required: false,
-        description: "Spec for DELTA_SYNC type",
-      },
-      directAccessIndexSpec: {
-        type: "object",
-        required: false,
-        description: "Spec for DIRECT_ACCESS type",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -831,7 +838,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("vectorSearch.getIndex", {
     access: "read",
     description: "Get a vector search index",
-    inputSchema: { indexName: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        indexName: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -844,7 +856,12 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("vectorSearch.listIndexes", {
     access: "read",
     description: "List vector search indexes for an endpoint",
-    inputSchema: { endpointName: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        endpointName: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "GET", "api/2.0/vector-search/indexes", undefined, {
         endpoint_name: (input as Record<string, unknown>)
@@ -856,40 +873,23 @@ export default function databricks(rl: CodemodePluginAPI) {
   rl.registerAction("vectorSearch.queryIndex", {
     access: "read",
     description: "Query a vector search index",
-    inputSchema: {
-      indexName: { type: "string", required: true },
-      queryType: {
-        type: "string",
-        required: true,
-        description: "text or vector",
+    inputSchema: t.Object(
+      {
+        indexName: t.String(),
+        queryType: t.String({ description: "text or vector" }),
+        queryText: t.Optional(t.String({ description: "For text queries" })),
+        queryVector: t.Optional(t.Array(t.Unknown(), { description: "For vector queries — array of numbers" })),
+        numResults: t.Optional(t.Number()),
+        columns: t.String({ description: "Comma-separated column names to return" }),
+        searchMode: t.Optional(t.String({ description: "HYBRID (default), ANN, or EXACT" })),
+        filterExpression: t.Optional(t.String()),
+        scoreThreshold: t.Optional(t.Number()),
+        enableReranking: t.Optional(t.Boolean()),
+        rerankerModel: t.Optional(t.String()),
+        columnsToRerank: t.Optional(t.String()),
       },
-      queryText: {
-        type: "string",
-        required: false,
-        description: "For text queries",
-      },
-      queryVector: {
-        type: "object",
-        required: false,
-        description: "For vector queries — array of numbers",
-      },
-      numResults: { type: "number", required: false },
-      columns: {
-        type: "string",
-        required: true,
-        description: "Comma-separated column names to return",
-      },
-      searchMode: {
-        type: "string",
-        required: false,
-        description: "HYBRID (default), ANN, or EXACT",
-      },
-      filterExpression: { type: "string", required: false },
-      scoreThreshold: { type: "number", required: false },
-      enableReranking: { type: "boolean", required: false },
-      rerankerModel: { type: "string", required: false },
-      columnsToRerank: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

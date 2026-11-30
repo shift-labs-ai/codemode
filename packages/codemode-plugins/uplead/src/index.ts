@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { upleadCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -34,12 +35,15 @@ export default function uplead(rl: CodemodePluginAPI) {
   rl.registerAction("person.enrich", {
     access: "write",
     description: "Enrich a person by email or name+domain",
-    inputSchema: {
-      email: { type: "string", required: false },
-      firstName: { type: "string", required: false },
-      lastName: { type: "string", required: false },
-      domain: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.Optional(t.String()),
+        firstName: t.Optional(t.String()),
+        lastName: t.Optional(t.String()),
+        domain: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -54,10 +58,13 @@ export default function uplead(rl: CodemodePluginAPI) {
   rl.registerAction("company.enrich", {
     access: "write",
     description: "Enrich a company by domain or name",
-    inputSchema: {
-      domain: { type: "string", required: false },
-      company: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.Optional(t.String()),
+        company: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};

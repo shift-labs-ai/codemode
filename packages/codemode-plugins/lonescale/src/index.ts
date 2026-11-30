@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { lonescaleCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -42,14 +43,13 @@ export default function lonescale(rl: CodemodePluginAPI) {
   rl.registerAction("list.create", {
     access: "write",
     description: "Create a new list",
-    inputSchema: {
-      name: { type: "string", required: true, description: "List name" },
-      entity: {
-        type: "string",
-        required: true,
-        description: "PEOPLE or COMPANY",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "List name" }),
+        entity: t.String({ description: "PEOPLE or COMPANY" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, entity } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "lists", { name, entity });
@@ -59,13 +59,12 @@ export default function lonescale(rl: CodemodePluginAPI) {
   rl.registerAction("list.list", {
     access: "read",
     description: "List all lists, optionally filtered by entity type",
-    inputSchema: {
-      entity: {
-        type: "string",
-        required: false,
-        description: "PEOPLE or COMPANY",
+    inputSchema: t.Object(
+      {
+        entity: t.Optional(t.String({ description: "PEOPLE or COMPANY" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { entity } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -77,27 +76,22 @@ export default function lonescale(rl: CodemodePluginAPI) {
   rl.registerAction("item.addPerson", {
     access: "write",
     description: "Add a person (contact) to a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      firstName: { type: "string", required: true },
-      lastName: { type: "string", required: true },
-      fullName: { type: "string", required: false },
-      email: { type: "string", required: false },
-      companyName: { type: "string", required: false },
-      currentPosition: { type: "string", required: false },
-      domain: {
-        type: "string",
-        required: false,
-        description: "Company domain",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        firstName: t.String(),
+        lastName: t.String(),
+        fullName: t.Optional(t.String()),
+        email: t.Optional(t.String()),
+        companyName: t.Optional(t.String()),
+        currentPosition: t.Optional(t.String()),
+        domain: t.Optional(t.String({ description: "Company domain" })),
+        linkedinUrl: t.Optional(t.String()),
+        location: t.Optional(t.String()),
+        contactId: t.Optional(t.String({ description: "Contact ID from your source" })),
       },
-      linkedinUrl: { type: "string", required: false },
-      location: { type: "string", required: false },
-      contactId: {
-        type: "string",
-        required: false,
-        description: "Contact ID from your source",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         listId,
@@ -130,22 +124,17 @@ export default function lonescale(rl: CodemodePluginAPI) {
   rl.registerAction("item.addCompany", {
     access: "write",
     description: "Add a company to a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      companyName: { type: "string", required: true },
-      linkedinUrl: { type: "string", required: false },
-      domain: {
-        type: "string",
-        required: false,
-        description: "Company domain",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        companyName: t.String(),
+        linkedinUrl: t.Optional(t.String()),
+        domain: t.Optional(t.String({ description: "Company domain" })),
+        location: t.Optional(t.String()),
+        contactId: t.Optional(t.String({ description: "Contact ID from your source" })),
       },
-      location: { type: "string", required: false },
-      contactId: {
-        type: "string",
-        required: false,
-        description: "Contact ID from your source",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, companyName, linkedinUrl, domain, location, contactId } =
         input as Record<string, unknown>;

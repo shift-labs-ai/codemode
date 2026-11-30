@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { humanticAiCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -40,23 +41,14 @@ export default function humanticAi(rl: CodemodePluginAPI) {
   rl.registerAction("profile.create", {
     access: "write",
     description: "Create a user profile from LinkedIn URL or text",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: true,
-        description: "Unique user identifier",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Unique user identifier" }),
+        linkedinUrl: t.Optional(t.String({ description: "LinkedIn profile URL" })),
+        text: t.Optional(t.String({ description: "Text content to analyze" })),
       },
-      linkedinUrl: {
-        type: "string",
-        required: false,
-        description: "LinkedIn profile URL",
-      },
-      text: {
-        type: "string",
-        required: false,
-        description: "Text content to analyze",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, linkedinUrl, text } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { userid: userId };
@@ -69,18 +61,13 @@ export default function humanticAi(rl: CodemodePluginAPI) {
   rl.registerAction("profile.get", {
     access: "read",
     description: "Get a user profile/personality analysis",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: true,
-        description: "User identifier",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User identifier" }),
+        persona: t.Optional(t.String({ description: "Persona type: sales, hiring, default" })),
       },
-      persona: {
-        type: "string",
-        required: false,
-        description: "Persona type: sales, hiring, default",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, persona } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { userid: userId };
@@ -92,19 +79,14 @@ export default function humanticAi(rl: CodemodePluginAPI) {
   rl.registerAction("profile.update", {
     access: "write",
     description: "Update a user profile with new data",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: true,
-        description: "User identifier",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User identifier" }),
+        text: t.Optional(t.String({ description: "Additional text" })),
+        linkedinUrl: t.Optional(t.String({ description: "LinkedIn URL" })),
       },
-      text: { type: "string", required: false, description: "Additional text" },
-      linkedinUrl: {
-        type: "string",
-        required: false,
-        description: "LinkedIn URL",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, text, linkedinUrl } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { userid: userId };

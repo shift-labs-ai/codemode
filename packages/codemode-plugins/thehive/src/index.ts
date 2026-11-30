@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { thehiveCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 async function api(
   ctx: ActionContext,
@@ -47,16 +48,19 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.create", {
     access: "write",
     description: "Create an alert",
-    inputSchema: {
-      title: { type: "string", required: true },
-      description: { type: "string", required: true },
-      severity: { type: "number", required: true, description: "1-4" },
-      type: { type: "string", required: true },
-      source: { type: "string", required: true },
-      sourceRef: { type: "string", required: true },
-      tlp: { type: "number", required: false },
-      tags: { type: "string", required: false, description: "Comma-separated" },
-    },
+    inputSchema: tb.Object(
+      {
+        title: tb.String(),
+        description: tb.String(),
+        severity: tb.Number({ description: "1-4" }),
+        type: tb.String(),
+        source: tb.String(),
+        sourceRef: tb.String(),
+        tlp: tb.Optional(tb.Number()),
+        tags: tb.Optional(tb.String({ description: "Comma-separated" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { ...p, date: Date.now() };
@@ -69,7 +73,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.get", {
     access: "read",
     description: "Get an alert by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -82,7 +91,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.list", {
     access: "read",
     description: "List alerts",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: tb.Object(
+      {
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body = { query: [{ _name: "listAlert" }] } as Record<
@@ -98,10 +112,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.update", {
     access: "write",
     description: "Update an alert",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        data: tb.Record(tb.String(), tb.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -116,7 +133,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.markAsRead", {
     access: "write",
     description: "Mark an alert as read",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -129,7 +151,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.markAsUnread", {
     access: "write",
     description: "Mark an alert as unread",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -142,7 +169,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.promote", {
     access: "write",
     description: "Promote an alert to a case",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -155,10 +187,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.merge", {
     access: "write",
     description: "Merge an alert into an existing case",
-    inputSchema: {
-      alertId: { type: "string", required: true },
-      caseId: { type: "string", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        alertId: tb.String(),
+        caseId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -174,14 +209,17 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.create", {
     access: "write",
     description: "Create a case",
-    inputSchema: {
-      title: { type: "string", required: true },
-      description: { type: "string", required: true },
-      severity: { type: "number", required: true },
-      tlp: { type: "number", required: false },
-      tags: { type: "string", required: false, description: "Comma-separated" },
-      owner: { type: "string", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        title: tb.String(),
+        description: tb.String(),
+        severity: tb.Number(),
+        tlp: tb.Optional(tb.Number()),
+        tags: tb.Optional(tb.String({ description: "Comma-separated" })),
+        owner: tb.Optional(tb.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { ...p, startDate: Date.now() };
@@ -194,7 +232,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.get", {
     access: "read",
     description: "Get a case",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -207,7 +250,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.list", {
     access: "read",
     description: "List cases",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: tb.Object(
+      {
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body = { query: [{ _name: "listCase" }] } as Record<
@@ -223,10 +271,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.update", {
     access: "write",
     description: "Update a case",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        data: tb.Record(tb.String(), tb.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -243,15 +294,18 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.create", {
     access: "write",
     description: "Create an observable on a case",
-    inputSchema: {
-      caseId: { type: "string", required: true },
-      dataType: { type: "string", required: true },
-      data: { type: "string", required: true },
-      message: { type: "string", required: false },
-      tlp: { type: "number", required: false },
-      ioc: { type: "boolean", required: false },
-      sighted: { type: "boolean", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        caseId: tb.String(),
+        dataType: tb.String(),
+        data: tb.String(),
+        message: tb.Optional(tb.String()),
+        tlp: tb.Optional(tb.Number()),
+        ioc: tb.Optional(tb.Boolean()),
+        sighted: tb.Optional(tb.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { caseId, ...body } = input as Record<string, unknown>;
       return api(ctx, "POST", `case/${pathSegment(caseId)}/artifact`, body);
@@ -261,7 +315,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.get", {
     access: "read",
     description: "Get an observable",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -283,10 +342,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.list", {
     access: "read",
     description: "List observables for a case",
-    inputSchema: {
-      caseId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        caseId: tb.String(),
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = {
@@ -306,10 +368,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.update", {
     access: "write",
     description: "Update an observable",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        data: tb.Record(tb.String(), tb.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -326,16 +391,15 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task on a case",
-    inputSchema: {
-      caseId: { type: "string", required: true },
-      title: { type: "string", required: true },
-      status: {
-        type: "string",
-        required: false,
-        description: "Waiting, InProgress, Completed, Cancel",
+    inputSchema: tb.Object(
+      {
+        caseId: tb.String(),
+        title: tb.String(),
+        status: tb.Optional(tb.String({ description: "Waiting, InProgress, Completed, Cancel" })),
+        flag: tb.Optional(tb.Boolean()),
       },
-      flag: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { caseId, ...body } = input as Record<string, unknown>;
       return api(ctx, "POST", `case/${pathSegment(caseId)}/task`, body);
@@ -345,7 +409,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -367,10 +436,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.list", {
     access: "read",
     description: "List tasks for a case",
-    inputSchema: {
-      caseId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        caseId: tb.String(),
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = {
@@ -387,10 +459,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        data: tb.Record(tb.String(), tb.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -407,11 +482,14 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("log.create", {
     access: "write",
     description: "Create a log entry on a task",
-    inputSchema: {
-      taskId: { type: "string", required: true },
-      message: { type: "string", required: true },
-      status: { type: "string", required: false, description: "Ok, Deleted" },
-    },
+    inputSchema: tb.Object(
+      {
+        taskId: tb.String(),
+        message: tb.String(),
+        status: tb.Optional(tb.String({ description: "Ok, Deleted" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, ...body } = input as Record<string, unknown>;
       (body as Record<string, unknown>).startDate = Date.now();
@@ -422,7 +500,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("log.get", {
     access: "read",
     description: "Get a log entry",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -444,10 +527,13 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("log.list", {
     access: "read",
     description: "List logs for a task",
-    inputSchema: {
-      taskId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        taskId: tb.String(),
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = {

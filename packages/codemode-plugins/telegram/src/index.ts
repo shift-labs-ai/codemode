@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { telegramCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A call to the Bot API method `name`; an answer that is not ok is a failure. */
 async function apiRequest(
@@ -51,18 +52,17 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.send", {
     access: "write",
     description: "Send a text message",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      text: { type: "string", required: true },
-      parseMode: {
-        type: "string",
-        required: false,
-        description: "Markdown, MarkdownV2, or HTML",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        text: t.String(),
+        parseMode: t.Optional(t.String({ description: "Markdown, MarkdownV2, or HTML" })),
+        disableWebPagePreview: t.Optional(t.Boolean()),
+        disableNotification: t.Optional(t.Boolean()),
+        replyToMessageId: t.Optional(t.Number()),
       },
-      disableWebPagePreview: { type: "boolean", required: false },
-      disableNotification: { type: "boolean", required: false },
-      replyToMessageId: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { chat_id: p.chatId, text: p.text };
@@ -77,12 +77,15 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.edit", {
     access: "write",
     description: "Edit a text message",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      messageId: { type: "number", required: true },
-      text: { type: "string", required: true },
-      parseMode: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        messageId: t.Number(),
+        text: t.String(),
+        parseMode: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -98,10 +101,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      messageId: { type: "number", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        messageId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "deleteMessage", {
@@ -114,11 +120,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.pin", {
     access: "write",
     description: "Pin a message in a chat",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      messageId: { type: "number", required: true },
-      disableNotification: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        messageId: t.Number(),
+        disableNotification: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -133,10 +142,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.unpin", {
     access: "write",
     description: "Unpin a message in a chat",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      messageId: { type: "number", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        messageId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "unpinChatMessage", {
@@ -149,11 +161,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendLocation", {
     access: "write",
     description: "Send a location",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      latitude: { type: "number", required: true },
-      longitude: { type: "number", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        latitude: t.Number(),
+        longitude: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "sendLocation", {
@@ -167,14 +182,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendChatAction", {
     access: "write",
     description: "Send a chat action (typing, upload_photo, etc.)",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      action: {
-        type: "string",
-        required: true,
-        description: "typing, upload_photo, record_video, etc.",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        action: t.String({ description: "typing, upload_photo, record_video, etc." }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "sendChatAction", {
@@ -187,15 +201,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendPhoto", {
     access: "write",
     description: "Send a photo by URL",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      photo: {
-        type: "string",
-        required: true,
-        description: "Photo URL or file_id",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        photo: t.String({ description: "Photo URL or file_id" }),
+        caption: t.Optional(t.String()),
       },
-      caption: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -210,15 +223,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendDocument", {
     access: "write",
     description: "Send a document by URL",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      document: {
-        type: "string",
-        required: true,
-        description: "Document URL or file_id",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        document: t.String({ description: "Document URL or file_id" }),
+        caption: t.Optional(t.String()),
       },
-      caption: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -233,15 +245,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendVideo", {
     access: "write",
     description: "Send a video by URL",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      video: {
-        type: "string",
-        required: true,
-        description: "Video URL or file_id",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        video: t.String({ description: "Video URL or file_id" }),
+        caption: t.Optional(t.String()),
       },
-      caption: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -256,14 +267,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendSticker", {
     access: "write",
     description: "Send a sticker",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      sticker: {
-        type: "string",
-        required: true,
-        description: "Sticker URL or file_id",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        sticker: t.String({ description: "Sticker URL or file_id" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "sendSticker", {
@@ -276,15 +286,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendAnimation", {
     access: "write",
     description: "Send a GIF/animation",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      animation: {
-        type: "string",
-        required: true,
-        description: "Animation URL or file_id",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        animation: t.String({ description: "Animation URL or file_id" }),
+        caption: t.Optional(t.String()),
       },
-      caption: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -299,15 +308,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("message.sendAudio", {
     access: "write",
     description: "Send audio by URL",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      audio: {
-        type: "string",
-        required: true,
-        description: "Audio URL or file_id",
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        audio: t.String({ description: "Audio URL or file_id" }),
+        caption: t.Optional(t.String()),
       },
-      caption: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -324,7 +332,12 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("chat.get", {
     access: "read",
     description: "Get chat info",
-    inputSchema: { chatId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "getChat", {
         chat_id: (input as Record<string, unknown>).chatId,
@@ -335,7 +348,12 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("chat.getAdministrators", {
     access: "read",
     description: "Get chat administrators",
-    inputSchema: { chatId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "getChatAdministrators", {
         chat_id: (input as Record<string, unknown>).chatId,
@@ -346,10 +364,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("chat.getMember", {
     access: "read",
     description: "Get a chat member",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      userId: { type: "number", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        userId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "getChatMember", {
@@ -362,7 +383,12 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("chat.leave", {
     access: "write",
     description: "Leave a chat",
-    inputSchema: { chatId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "leaveChat", {
         chat_id: (input as Record<string, unknown>).chatId,
@@ -373,10 +399,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("chat.setDescription", {
     access: "write",
     description: "Set chat description",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      description: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        description: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "setChatDescription", {
@@ -389,10 +418,13 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("chat.setTitle", {
     access: "write",
     description: "Set chat title",
-    inputSchema: {
-      chatId: { type: "string", required: true },
-      title: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        chatId: t.String(),
+        title: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "setChatTitle", {
@@ -407,11 +439,14 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("callback.answer", {
     access: "write",
     description: "Answer a callback query",
-    inputSchema: {
-      callbackQueryId: { type: "string", required: true },
-      text: { type: "string", required: false },
-      showAlert: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        callbackQueryId: t.String(),
+        text: t.Optional(t.String()),
+        showAlert: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -428,7 +463,12 @@ export default function telegram(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get file metadata (use result.file_path to download)",
-    inputSchema: { fileId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        fileId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "getFile", {
         file_id: (input as Record<string, unknown>).fileId,

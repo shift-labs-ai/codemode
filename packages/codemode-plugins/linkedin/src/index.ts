@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { linkedinCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -55,42 +56,19 @@ export default function linkedin(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create a post on LinkedIn. Supports text-only, article shares, and text with commentary. Image uploads require binary data and are not supported in this plugin.",
-    inputSchema: {
-      postAs: {
-        type: "string",
-        required: true,
-        description: "'person' or 'organization'",
+    inputSchema: t.Object(
+      {
+        postAs: t.String({ description: "'person' or 'organization'" }),
+        personOrOrgId: t.String({ description: "Person ID or Organization ID (without URN prefix)" }),
+        text: t.String({ description: "Post text/commentary" }),
+        shareMediaCategory: t.Optional(t.String({ description: "'NONE' (default, text only), 'ARTICLE' (link share)" })),
+        visibility: t.Optional(t.String({ description: "PUBLIC (default) or CONNECTIONS. Only applies when posting as person." })),
+        articleUrl: t.Optional(t.String({ description: "URL for article share (required when shareMediaCategory is ARTICLE)" })),
+        articleTitle: t.Optional(t.String()),
+        articleDescription: t.Optional(t.String()),
       },
-      personOrOrgId: {
-        type: "string",
-        required: true,
-        description: "Person ID or Organization ID (without URN prefix)",
-      },
-      text: {
-        type: "string",
-        required: true,
-        description: "Post text/commentary",
-      },
-      shareMediaCategory: {
-        type: "string",
-        required: false,
-        description: "'NONE' (default, text only), 'ARTICLE' (link share)",
-      },
-      visibility: {
-        type: "string",
-        required: false,
-        description:
-          "PUBLIC (default) or CONNECTIONS. Only applies when posting as person.",
-      },
-      articleUrl: {
-        type: "string",
-        required: false,
-        description:
-          "URL for article share (required when shareMediaCategory is ARTICLE)",
-      },
-      articleTitle: { type: "string", required: false },
-      articleDescription: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         postAs,

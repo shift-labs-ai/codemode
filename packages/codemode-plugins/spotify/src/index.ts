@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { spotifyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -44,7 +45,7 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.pause", {
     access: "write",
     description: "Pause playback",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_i, ctx) {
       return api(ctx, "PUT", "me/player/pause");
     },
@@ -53,7 +54,7 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.resume", {
     access: "write",
     description: "Resume playback",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_i, ctx) {
       return api(ctx, "PUT", "me/player/play");
     },
@@ -62,7 +63,7 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.next", {
     access: "write",
     description: "Skip to next track",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_i, ctx) {
       return api(ctx, "POST", "me/player/next");
     },
@@ -71,7 +72,7 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.previous", {
     access: "write",
     description: "Skip to previous track",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_i, ctx) {
       return api(ctx, "POST", "me/player/previous");
     },
@@ -80,7 +81,7 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.currentlyPlaying", {
     access: "read",
     description: "Get currently playing track",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_i, ctx) {
       return api(ctx, "GET", "me/player/currently-playing");
     },
@@ -89,7 +90,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.recentlyPlayed", {
     access: "read",
     description: "Get recently played tracks",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -108,9 +114,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.addToQueue", {
     access: "write",
     description: "Add a track to the queue",
-    inputSchema: {
-      uri: { type: "string", required: true, description: "Track URI or ID" },
-    },
+    inputSchema: t.Object(
+      {
+        uri: t.String({ description: "Track URI or ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "me/player/queue", undefined, {
         uri: (input as Record<string, unknown>).uri,
@@ -121,9 +130,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.setVolume", {
     access: "write",
     description: "Set playback volume",
-    inputSchema: {
-      volumePercent: { type: "number", required: true, description: "0-100" },
-    },
+    inputSchema: t.Object(
+      {
+        volumePercent: t.Number({ description: "0-100" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "PUT", "me/player/volume", undefined, {
         volume_percent: (input as Record<string, unknown>).volumePercent,
@@ -134,13 +146,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("player.startMusic", {
     access: "write",
     description: "Start playing an album, artist, or playlist",
-    inputSchema: {
-      contextUri: {
-        type: "string",
-        required: true,
-        description: "Spotify URI (e.g. spotify:album:...)",
+    inputSchema: t.Object(
+      {
+        contextUri: t.String({ description: "Spotify URI (e.g. spotify:album:...)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "PUT", "me/player/play", {
         context_uri: (input as Record<string, unknown>).contextUri,
@@ -153,7 +164,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("album.get", {
     access: "read",
     description: "Get an album",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -166,10 +182,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("album.getTracks", {
     access: "read",
     description: "Get an album's tracks",
-    inputSchema: {
-      id: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -188,10 +207,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("album.getNewReleases", {
     access: "read",
     description: "Get new album releases",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      country: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        country: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -211,10 +233,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("album.search", {
     access: "read",
     description: "Search albums",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { q: p.query, type: "album" };
@@ -233,7 +258,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("artist.get", {
     access: "read",
     description: "Get an artist",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -246,10 +276,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("artist.getAlbums", {
     access: "read",
     description: "Get an artist's albums",
-    inputSchema: {
-      id: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -268,7 +301,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("artist.getRelatedArtists", {
     access: "read",
     description: "Get related artists",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -282,10 +320,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("artist.getTopTracks", {
     access: "read",
     description: "Get an artist's top tracks",
-    inputSchema: {
-      id: { type: "string", required: true },
-      country: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        country: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -302,10 +343,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("artist.search", {
     access: "read",
     description: "Search artists",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -326,7 +370,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.get", {
     access: "read",
     description: "Get a playlist",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -339,10 +388,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.getTracks", {
     access: "read",
     description: "Get a playlist's tracks",
-    inputSchema: {
-      id: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -361,11 +413,14 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.create", {
     access: "write",
     description: "Create a playlist",
-    inputSchema: {
-      name: { type: "string", required: true },
-      description: { type: "string", required: false },
-      public: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        description: t.Optional(t.String()),
+        public: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "me/playlists", input as Record<string, unknown>);
     },
@@ -374,11 +429,14 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.addTrack", {
     access: "write",
     description: "Add a track to a playlist",
-    inputSchema: {
-      id: { type: "string", required: true },
-      trackUri: { type: "string", required: true },
-      position: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        trackUri: t.String(),
+        position: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { uris: p.trackUri };
@@ -396,10 +454,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.removeTrack", {
     access: "write",
     description: "Remove a track from a playlist",
-    inputSchema: {
-      id: { type: "string", required: true },
-      trackUri: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        trackUri: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -414,7 +475,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.listMine", {
     access: "read",
     description: "Get the current user's playlists",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -433,10 +499,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("playlist.search", {
     access: "read",
     description: "Search playlists",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -457,7 +526,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("track.get", {
     access: "read",
     description: "Get a track",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -470,7 +544,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("track.getAudioFeatures", {
     access: "read",
     description: "Get audio features for a track",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -483,10 +562,13 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("track.search", {
     access: "read",
     description: "Search tracks",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -507,7 +589,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("library.getLikedTracks", {
     access: "read",
     description: "Get liked tracks",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -528,7 +615,12 @@ export default function spotify(rl: CodemodePluginAPI) {
   rl.registerAction("myData.getFollowingArtists", {
     access: "read",
     description: "Get followed artists",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = { type: "artist" };
       if ((input as Record<string, unknown>)?.limit)

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { NOTION_VERSION, notionCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -42,14 +43,13 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("block.append", {
     access: "write",
     description: "Append children blocks to a block/page",
-    inputSchema: {
-      blockId: { type: "string", required: true },
-      children: {
-        type: "object",
-        required: true,
-        description: "Array of block objects",
+    inputSchema: t.Object(
+      {
+        blockId: t.String(),
+        children: t.Array(t.Unknown(), { description: "Array of block objects" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "PATCH", `blocks/${pathSegment(p.blockId)}/children`, {
@@ -61,10 +61,13 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("block.getChildren", {
     access: "read",
     description: "Get child blocks of a block/page",
-    inputSchema: {
-      blockId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        blockId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -83,7 +86,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("block.delete", {
     access: "write",
     description: "Delete (archive) a block",
-    inputSchema: { blockId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        blockId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -98,7 +106,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("database.get", {
     access: "read",
     description: "Get a database",
-    inputSchema: { databaseId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        databaseId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -111,7 +124,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("database.list", {
     access: "read",
     description: "List all databases (via search)",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const body: Record<string, unknown> = {
         filter: { property: "object", value: "database" },
@@ -129,20 +147,15 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("database.query", {
     access: "read",
     description: "Query a database (list pages with filters)",
-    inputSchema: {
-      databaseId: { type: "string", required: true },
-      filter: {
-        type: "object",
-        required: false,
-        description: "Notion filter object",
+    inputSchema: t.Object(
+      {
+        databaseId: t.String(),
+        filter: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Notion filter object" })),
+        sorts: t.Optional(t.Array(t.Unknown(), { description: "Array of sort objects" })),
+        limit: t.Optional(t.Number()),
       },
-      sorts: {
-        type: "object",
-        required: false,
-        description: "Array of sort objects",
-      },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -164,24 +177,15 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("page.create", {
     access: "write",
     description: "Create a page (in a database or under a page)",
-    inputSchema: {
-      parent: {
-        type: "object",
-        required: true,
-        description: "{ database_id: '...' } or { page_id: '...' }",
+    inputSchema: t.Object(
+      {
+        parent: t.Record(t.String(), t.Unknown(), { description: "{ database_id: '...' } or { page_id: '...' }" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Page properties" }),
+        children: t.Optional(t.Array(t.Unknown(), { description: "Array of block children" })),
+        icon: t.Optional(t.Record(t.String(), t.Unknown())),
       },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Page properties",
-      },
-      children: {
-        type: "object",
-        required: false,
-        description: "Array of block children",
-      },
-      icon: { type: "object", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "pages", input as Record<string, unknown>);
     },
@@ -190,7 +194,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("page.get", {
     access: "read",
     description: "Get a page",
-    inputSchema: { pageId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        pageId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -203,12 +212,15 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("page.update", {
     access: "write",
     description: "Update page properties",
-    inputSchema: {
-      pageId: { type: "string", required: true },
-      properties: { type: "object", required: false },
-      archived: { type: "boolean", required: false },
-      icon: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        pageId: t.String(),
+        properties: t.Optional(t.Record(t.String(), t.Unknown())),
+        archived: t.Optional(t.Boolean()),
+        icon: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { pageId, ...body } = input as Record<string, unknown>;
       return api(ctx, "PATCH", `pages/${pathSegment(pageId)}`, body);
@@ -218,7 +230,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("page.archive", {
     access: "write",
     description: "Archive a page",
-    inputSchema: { pageId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        pageId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -232,10 +249,13 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("page.search", {
     access: "read",
     description: "Search pages",
-    inputSchema: {
-      query: { type: "string", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -254,7 +274,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -267,7 +292,12 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List all users",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -283,7 +313,7 @@ export default function notion(rl: CodemodePluginAPI) {
   rl.registerAction("user.me", {
     access: "read",
     description: "Get the bot user",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "GET", "users/me");
     },

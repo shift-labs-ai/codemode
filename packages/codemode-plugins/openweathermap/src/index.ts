@@ -4,35 +4,16 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { openweathermapCredential } from "./credentials.js";
+import * as t from "typebox";
 
 const locationSchema = {
-  cityName: {
-    type: "string" as const,
-    required: false,
-    description: "City name (e.g. berlin,de)",
-  },
-  cityId: {
-    type: "number" as const,
-    required: false,
-    description: "City ID from OpenWeatherMap",
-  },
-  lat: { type: "string" as const, required: false, description: "Latitude" },
-  lon: { type: "string" as const, required: false, description: "Longitude" },
-  zip: {
-    type: "string" as const,
-    required: false,
-    description: "Zip code (e.g. 10115,de)",
-  },
-  units: {
-    type: "string" as const,
-    required: false,
-    description: "Units: metric (default), imperial, standard",
-  },
-  lang: {
-    type: "string" as const,
-    required: false,
-    description: "Language code (e.g. en, de)",
-  },
+  cityName: t.Optional(t.String({ description: "City name (e.g. berlin,de)" })),
+  cityId: t.Optional(t.Number({ description: "City ID from OpenWeatherMap" })),
+  lat: t.Optional(t.String({ description: "Latitude" })),
+  lon: t.Optional(t.String({ description: "Longitude" })),
+  zip: t.Optional(t.String({ description: "Zip code (e.g. 10115,de)" })),
+  units: t.Optional(t.String({ description: "Units: metric (default), imperial, standard" })),
+  lang: t.Optional(t.String({ description: "Language code (e.g. en, de)" })),
 };
 
 function buildQs(input: Record<string, unknown>): Record<string, unknown> {
@@ -78,7 +59,7 @@ export default function openWeatherMap(rl: CodemodePluginAPI) {
   rl.registerAction("weather.current", {
     access: "read",
     description: "Get current weather data for a location",
-    inputSchema: locationSchema,
+    inputSchema: t.Object(locationSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       return apiRequest(ctx, "weather", buildQs(p));
@@ -88,7 +69,7 @@ export default function openWeatherMap(rl: CodemodePluginAPI) {
   rl.registerAction("weather.forecast5day", {
     access: "read",
     description: "Get 5-day / 3-hour weather forecast for a location",
-    inputSchema: locationSchema,
+    inputSchema: t.Object(locationSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       return apiRequest(ctx, "forecast", buildQs(p));

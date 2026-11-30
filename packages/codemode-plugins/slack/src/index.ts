@@ -13,6 +13,7 @@ import {
   contentFile,
 } from "../../_shared/attachments.js";
 import { slackCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Web API call, whose failure Slack answers as `ok: false`. */
 async function call(
@@ -83,14 +84,17 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("message.post", {
     access: "write",
     description: "Post a message to a channel or user",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      text: { type: "string", required: false },
-      blocks: { type: "object", required: false },
-      threadTs: { type: "string", required: false },
-      replyBroadcast: { type: "boolean", required: false },
-      unfurlLinks: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        text: t.Optional(t.String()),
+        blocks: t.Optional(t.Record(t.String(), t.Unknown())),
+        threadTs: t.Optional(t.String()),
+        replyBroadcast: t.Optional(t.Boolean()),
+        unfurlLinks: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { channel: p.channel };
@@ -106,12 +110,15 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("message.update", {
     access: "write",
     description: "Update a message",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      ts: { type: "string", required: true },
-      text: { type: "string", required: false },
-      blocks: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        ts: t.String(),
+        text: t.Optional(t.String()),
+        blocks: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "chat.update", input as Record<string, unknown>);
     },
@@ -120,10 +127,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      ts: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        ts: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "chat.delete", input as Record<string, unknown>);
     },
@@ -132,10 +142,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("message.getPermalink", {
     access: "read",
     description: "Get a message permalink",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      messageTs: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        messageTs: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "GET", "chat.getPermalink", undefined, {
@@ -148,15 +161,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("message.search", {
     access: "read",
     description: "Search messages",
-    inputSchema: {
-      query: { type: "string", required: true },
-      sort: {
-        type: "string",
-        required: false,
-        description: "score or timestamp",
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        sort: t.Optional(t.String({ description: "score or timestamp" })),
+        limit: t.Optional(t.Number()),
       },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { query: p.query };
@@ -178,10 +190,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.create", {
     access: "write",
     description: "Create a channel",
-    inputSchema: {
-      name: { type: "string", required: true },
-      isPrivate: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        isPrivate: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(ctx, "POST", "conversations.create", {
@@ -195,7 +210,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.get", {
     access: "read",
     description: "Get channel info",
-    inputSchema: { channel: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "conversations.info", undefined, {
         channel: (input as Record<string, unknown>).channel,
@@ -207,15 +227,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.list", {
     access: "read",
     description: "List channels",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      types: {
-        type: "string",
-        required: false,
-        description: "Comma-separated: public_channel,private_channel",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        types: t.Optional(t.String({ description: "Comma-separated: public_channel,private_channel" })),
+        excludeArchived: t.Optional(t.Boolean()),
       },
-      excludeArchived: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -237,12 +256,15 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.history", {
     access: "read",
     description: "Get channel message history",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      oldest: { type: "string", required: false, description: "ISO datetime" },
-      latest: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        limit: t.Optional(t.Number()),
+        oldest: t.Optional(t.String({ description: "ISO datetime" })),
+        latest: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { channel: p.channel };
@@ -263,11 +285,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.replies", {
     access: "read",
     description: "Get thread replies",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      ts: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        ts: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { channel: p.channel, ts: p.ts };
@@ -286,14 +311,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.invite", {
     access: "write",
     description: "Invite users to a channel",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      users: {
-        type: "string",
-        required: true,
-        description: "Comma-separated user IDs",
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        users: t.String({ description: "Comma-separated user IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(ctx, "POST", "conversations.invite", {
@@ -307,10 +331,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.kick", {
     access: "write",
     description: "Remove a user from a channel",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      user: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        user: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -324,7 +351,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.join", {
     access: "write",
     description: "Join a channel",
-    inputSchema: { channel: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "conversations.join", {
         channel: (input as Record<string, unknown>).channel,
@@ -336,7 +368,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.leave", {
     access: "write",
     description: "Leave a channel",
-    inputSchema: { channel: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "conversations.leave", {
         channel: (input as Record<string, unknown>).channel,
@@ -347,7 +384,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.archive", {
     access: "write",
     description: "Archive a channel",
-    inputSchema: { channel: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "conversations.archive", {
         channel: (input as Record<string, unknown>).channel,
@@ -358,7 +400,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.unarchive", {
     access: "write",
     description: "Unarchive a channel",
-    inputSchema: { channel: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "conversations.unarchive", {
         channel: (input as Record<string, unknown>).channel,
@@ -369,10 +416,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.rename", {
     access: "write",
     description: "Rename a channel",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -387,10 +437,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.setTopic", {
     access: "write",
     description: "Set channel topic",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      topic: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        topic: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -405,10 +458,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.setPurpose", {
     access: "write",
     description: "Set channel purpose",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      purpose: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        purpose: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -423,10 +479,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("channel.members", {
     access: "read",
     description: "List channel members",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { channel: p.channel };
@@ -447,15 +506,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("reaction.add", {
     access: "write",
     description: "Add a reaction to a message",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      timestamp: { type: "string", required: true },
-      name: {
-        type: "string",
-        required: true,
-        description: "Emoji name without colons",
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        timestamp: t.String(),
+        name: t.String({ description: "Emoji name without colons" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -469,11 +527,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("reaction.remove", {
     access: "write",
     description: "Remove a reaction",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      timestamp: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        timestamp: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -487,10 +548,13 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("reaction.get", {
     access: "read",
     description: "Get reactions for a message",
-    inputSchema: {
-      channel: { type: "string", required: true },
-      timestamp: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.String(),
+        timestamp: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -507,7 +571,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("user.info", {
     access: "read",
     description: "Get user info",
-    inputSchema: { user: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        user: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "GET", "users.info", undefined, {
         user: (input as Record<string, unknown>).user,
@@ -519,7 +588,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List all users",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -538,7 +612,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("user.getPresence", {
     access: "read",
     description: "Get a user's presence",
-    inputSchema: { user: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        user: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "GET", "users.getPresence", undefined, {
         user: (input as Record<string, unknown>).user,
@@ -549,7 +628,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("user.getProfile", {
     access: "read",
     description: "Get a user's profile",
-    inputSchema: { user: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        user: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "GET", "users.profile.get", undefined, {
         user: (input as Record<string, unknown>).user,
@@ -561,13 +645,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("user.updateProfile", {
     access: "write",
     description: "Update the authenticated user's profile",
-    inputSchema: {
-      profile: {
-        type: "object",
-        required: true,
-        description: "Profile fields to set",
+    inputSchema: t.Object(
+      {
+        profile: t.Record(t.String(), t.Unknown(), { description: "Profile fields to set" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "users.profile.set", {
         profile: (input as Record<string, unknown>).profile,
@@ -581,11 +664,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.create", {
     access: "write",
     description: "Create a user group",
-    inputSchema: {
-      name: { type: "string", required: true },
-      handle: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        handle: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -600,7 +686,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.list", {
     access: "read",
     description: "List user groups",
-    inputSchema: { includeUsers: { type: "boolean", required: false } },
+    inputSchema: t.Object(
+      {
+        includeUsers: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.includeUsers)
@@ -619,12 +710,15 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.update", {
     access: "write",
     description: "Update a user group",
-    inputSchema: {
-      usergroup: { type: "string", required: true },
-      name: { type: "string", required: false },
-      handle: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        usergroup: t.String(),
+        name: t.Optional(t.String()),
+        handle: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -639,7 +733,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.enable", {
     access: "write",
     description: "Enable a user group",
-    inputSchema: { usergroup: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        usergroup: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "usergroups.enable", {
         usergroup: (input as Record<string, unknown>).usergroup,
@@ -651,7 +750,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("userGroup.disable", {
     access: "write",
     description: "Disable a user group",
-    inputSchema: { usergroup: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        usergroup: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "POST", "usergroups.disable", {
         usergroup: (input as Record<string, unknown>).usergroup,
@@ -666,44 +770,21 @@ export default function slack(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Upload a file and optionally share it to a channel, a DM or a thread. Give exactly one of contentBase64, contentPath (a file on the codemode host) or content (UTF-8 text). `channel` takes a conversation ID, or a user ID to share in a DM with that user (needs the im:write scope). Without `channel` the file stays private to the uploader. Up to 64 MiB. Returns the uploaded files ({ id, title }).",
-    inputSchema: {
-      channel: {
-        type: "string",
-        required: false,
-        description:
-          "Conversation ID (C…, G…, D…) or user ID (U…, W…) to share in a DM",
+    inputSchema: t.Object(
+      {
+        channel: t.Optional(t.String({ description: "Conversation ID (C…, G…, D…) or user ID (U…, W…) to share in a DM" })),
+        filename: t.Optional(t.String({ description: "File name, with extension; defaults to contentPath's name, else 'file'" })),
+        title: t.Optional(t.String()),
+        contentBase64: t.Optional(t.String()),
+        contentPath: t.Optional(t.String()),
+        content: t.Optional(t.String()),
+        initialComment: t.Optional(t.String({ description: "Message text posted with the file" })),
+        threadTs: t.Optional(t.String({ description: "Share as a reply in this thread (needs channel)" })),
+        altText: t.Optional(t.String({ description: "Description of an image, for screen readers" })),
+        snippetType: t.Optional(t.String({ description: "Syntax type of a snippet, e.g. python or javascript" })),
       },
-      filename: {
-        type: "string",
-        required: false,
-        description:
-          "File name, with extension; defaults to contentPath's name, else 'file'",
-      },
-      title: { type: "string", required: false },
-      contentBase64: { type: "string", required: false },
-      contentPath: { type: "string", required: false },
-      content: { type: "string", required: false },
-      initialComment: {
-        type: "string",
-        required: false,
-        description: "Message text posted with the file",
-      },
-      threadTs: {
-        type: "string",
-        required: false,
-        description: "Share as a reply in this thread (needs channel)",
-      },
-      altText: {
-        type: "string",
-        required: false,
-        description: "Description of an image, for screen readers",
-      },
-      snippetType: {
-        type: "string",
-        required: false,
-        description: "Syntax type of a snippet, e.g. python or javascript",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       if (p.threadTs !== undefined && p.channel === undefined)
@@ -762,7 +843,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get file info",
-    inputSchema: { file: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        file: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "GET", "files.info", undefined, {
         file: (input as Record<string, unknown>).file,
@@ -774,11 +860,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List files",
-    inputSchema: {
-      channel: { type: "string", required: false },
-      limit: { type: "number", required: false },
-      types: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
+        types: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -801,11 +890,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("star.add", {
     access: "write",
     description: "Star an item",
-    inputSchema: {
-      channel: { type: "string", required: false },
-      timestamp: { type: "string", required: false },
-      file: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.Optional(t.String()),
+        timestamp: t.Optional(t.String()),
+        file: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "stars.add", input as Record<string, unknown>);
     },
@@ -814,11 +906,14 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("star.remove", {
     access: "write",
     description: "Unstar an item",
-    inputSchema: {
-      channel: { type: "string", required: false },
-      timestamp: { type: "string", required: false },
-      file: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channel: t.Optional(t.String()),
+        timestamp: t.Optional(t.String()),
+        file: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "stars.remove", input as Record<string, unknown>);
     },
@@ -827,7 +922,12 @@ export default function slack(rl: CodemodePluginAPI) {
   rl.registerAction("star.list", {
     access: "read",
     description: "List starred items",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { ghostCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 /** A Ghost Admin API call; GET and DELETE carry no body. */
 function req(
@@ -47,45 +48,20 @@ export default function ghost(rl: CodemodePluginAPI) {
   rl.registerAction("post.create", {
     access: "write",
     description: "Create a post",
-    inputSchema: {
-      title: { type: "string", required: true, description: "Post title" },
-      html: {
-        type: "string",
-        required: false,
-        description: "Post content as HTML",
+    inputSchema: tb.Object(
+      {
+        title: tb.String({ description: "Post title" }),
+        html: tb.Optional(tb.String({ description: "Post content as HTML" })),
+        lexical: tb.Optional(tb.String({ description: "Post content as Lexical JSON" })),
+        status: tb.Optional(tb.String({ description: "draft (default), published, or scheduled" })),
+        publishedAt: tb.Optional(tb.String({ description: "Publish date (ISO 8601, required for scheduled)" })),
+        tags: tb.Optional(tb.Array(tb.Unknown(), { description: "Array of tag names or {name} objects" })),
+        authors: tb.Optional(tb.Array(tb.Unknown(), { description: "Array of {id} objects" })),
+        featured: tb.Optional(tb.Boolean({ description: "Mark as featured" })),
+        slug: tb.Optional(tb.String({ description: "Custom slug" })),
       },
-      lexical: {
-        type: "string",
-        required: false,
-        description: "Post content as Lexical JSON",
-      },
-      status: {
-        type: "string",
-        required: false,
-        description: "draft (default), published, or scheduled",
-      },
-      publishedAt: {
-        type: "string",
-        required: false,
-        description: "Publish date (ISO 8601, required for scheduled)",
-      },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag names or {name} objects",
-      },
-      authors: {
-        type: "array",
-        required: false,
-        description: "Array of {id} objects",
-      },
-      featured: {
-        type: "boolean",
-        required: false,
-        description: "Mark as featured",
-      },
-      slug: { type: "string", required: false, description: "Custom slug" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         title,
@@ -128,15 +104,14 @@ export default function ghost(rl: CodemodePluginAPI) {
   rl.registerAction("post.get", {
     access: "read",
     description: "Get a post by ID or slug",
-    inputSchema: {
-      id: { type: "string", required: false, description: "Post ID" },
-      slug: { type: "string", required: false, description: "Post slug" },
-      formats: {
-        type: "string",
-        required: false,
-        description: "Response formats: html, mobiledoc, lexical",
+    inputSchema: tb.Object(
+      {
+        id: tb.Optional(tb.String({ description: "Post ID" })),
+        slug: tb.Optional(tb.String({ description: "Post slug" })),
+        formats: tb.Optional(tb.String({ description: "Response formats: html, mobiledoc, lexical" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, slug, formats } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -156,29 +131,16 @@ export default function ghost(rl: CodemodePluginAPI) {
   rl.registerAction("post.list", {
     access: "read",
     description: "List posts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 15)",
+    inputSchema: tb.Object(
+      {
+        limit: tb.Optional(tb.Number({ description: "Max results (default: 15)" })),
+        page: tb.Optional(tb.Number({ description: "Page number" })),
+        filter: tb.Optional(tb.String({ description: "Ghost filter string (e.g. 'tag:news')" })),
+        formats: tb.Optional(tb.String({ description: "Response formats" })),
+        order: tb.Optional(tb.String({ description: "Order (e.g. 'published_at desc')" })),
       },
-      page: { type: "number", required: false, description: "Page number" },
-      filter: {
-        type: "string",
-        required: false,
-        description: "Ghost filter string (e.g. 'tag:news')",
-      },
-      formats: {
-        type: "string",
-        required: false,
-        description: "Response formats",
-      },
-      order: {
-        type: "string",
-        required: false,
-        description: "Order (e.g. 'published_at desc')",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page, filter, formats, order } = (input ?? {}) as Record<
         string,
@@ -201,33 +163,20 @@ export default function ghost(rl: CodemodePluginAPI) {
   rl.registerAction("post.update", {
     access: "write",
     description: "Update a post",
-    inputSchema: {
-      postId: { type: "string", required: true, description: "Post ID" },
-      title: { type: "string", required: false, description: "New title" },
-      html: {
-        type: "string",
-        required: false,
-        description: "New HTML content",
+    inputSchema: tb.Object(
+      {
+        postId: tb.String({ description: "Post ID" }),
+        title: tb.Optional(tb.String({ description: "New title" })),
+        html: tb.Optional(tb.String({ description: "New HTML content" })),
+        lexical: tb.Optional(tb.String({ description: "New Lexical JSON content" })),
+        status: tb.Optional(tb.String({ description: "New status" })),
+        publishedAt: tb.Optional(tb.String({ description: "New publish date" })),
+        tags: tb.Optional(tb.Array(tb.Unknown(), { description: "New tags" })),
+        featured: tb.Optional(tb.Boolean({ description: "Featured flag" })),
+        slug: tb.Optional(tb.String({ description: "New slug" })),
       },
-      lexical: {
-        type: "string",
-        required: false,
-        description: "New Lexical JSON content",
-      },
-      status: { type: "string", required: false, description: "New status" },
-      publishedAt: {
-        type: "string",
-        required: false,
-        description: "New publish date",
-      },
-      tags: { type: "array", required: false, description: "New tags" },
-      featured: {
-        type: "boolean",
-        required: false,
-        description: "Featured flag",
-      },
-      slug: { type: "string", required: false, description: "New slug" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         postId,
@@ -283,9 +232,12 @@ export default function ghost(rl: CodemodePluginAPI) {
   rl.registerAction("post.delete", {
     access: "write",
     description: "Delete a post",
-    inputSchema: {
-      postId: { type: "string", required: true, description: "Post ID" },
-    },
+    inputSchema: tb.Object(
+      {
+        postId: tb.String({ description: "Post ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await req(
         ctx,

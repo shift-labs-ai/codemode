@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { boxCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -68,29 +69,16 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.copy", {
     access: "write",
     description: "Copy a file to a folder",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-      parentId: {
-        type: "string",
-        required: true,
-        description: "Destination folder ID (0 for root)",
+    inputSchema: tb.Object(
+      {
+        fileId: tb.String({ description: "File ID" }),
+        parentId: tb.String({ description: "Destination folder ID (0 for root)" }),
+        name: tb.Optional(tb.String({ description: "New name for the copy" })),
+        version: tb.Optional(tb.String({ description: "Specific version to copy" })),
+        fields: tb.Optional(tb.String({ description: "Comma-separated fields to return" })),
       },
-      name: {
-        type: "string",
-        required: false,
-        description: "New name for the copy",
-      },
-      version: {
-        type: "string",
-        required: false,
-        description: "Specific version to copy",
-      },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId, parentId, name, version, fields } = input as Record<
         string,
@@ -114,9 +102,12 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-    },
+    inputSchema: tb.Object(
+      {
+        fileId: tb.String({ description: "File ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId } = input as { fileId: string };
       await apiRequest(ctx, "DELETE", `files/${pathSegment(fileId)}`);
@@ -127,14 +118,13 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get file metadata",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields to return",
+    inputSchema: tb.Object(
+      {
+        fileId: tb.String({ description: "File ID" }),
+        fields: tb.Optional(tb.String({ description: "Comma-separated fields to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fileId, fields } = input as { fileId: string; fields?: string };
       const qs: Record<string, unknown> = {};
@@ -152,31 +142,17 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.search", {
     access: "read",
     description: "Search for files",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Search query" },
-      limit: { type: "number", required: false, description: "Max results" },
-      contentTypes: {
-        type: "string",
-        required: false,
-        description:
-          "Comma-separated content types (name, description, file_content, comments, tags)",
+    inputSchema: tb.Object(
+      {
+        query: tb.String({ description: "Search query" }),
+        limit: tb.Optional(tb.Number({ description: "Max results" })),
+        contentTypes: tb.Optional(tb.String({ description: "Comma-separated content types (name, description, file_content, comments, tags)" })),
+        createdAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
+        updatedAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
+        ancestorFolderIds: tb.Optional(tb.String({ description: "Comma-separated folder IDs to search within" })),
       },
-      createdAtRange: {
-        type: "string",
-        required: false,
-        description: "Date range: from,to (ISO 8601)",
-      },
-      updatedAtRange: {
-        type: "string",
-        required: false,
-        description: "Date range: from,to (ISO 8601)",
-      },
-      ancestorFolderIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated folder IDs to search within",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         query,
@@ -204,45 +180,19 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.share", {
     access: "write",
     description: "Share a file (create a collaboration)",
-    inputSchema: {
-      fileId: { type: "string", required: true, description: "File ID" },
-      role: {
-        type: "string",
-        required: true,
-        description:
-          "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner",
+    inputSchema: tb.Object(
+      {
+        fileId: tb.String({ description: "File ID" }),
+        role: tb.String({ description: "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner" }),
+        accessibleByType: tb.String({ description: "'user' or 'group'" }),
+        accessibleById: tb.Optional(tb.String({ description: "User/group ID (use this or email)" })),
+        email: tb.Optional(tb.String({ description: "User email (alternative to ID, only for user type)" })),
+        canViewPath: tb.Optional(tb.Boolean({ description: "Can view path to this item" })),
+        expiresAt: tb.Optional(tb.String({ description: "Expiration date (ISO 8601)" })),
+        notify: tb.Optional(tb.Boolean({ description: "Send notification email" })),
       },
-      accessibleByType: {
-        type: "string",
-        required: true,
-        description: "'user' or 'group'",
-      },
-      accessibleById: {
-        type: "string",
-        required: false,
-        description: "User/group ID (use this or email)",
-      },
-      email: {
-        type: "string",
-        required: false,
-        description: "User email (alternative to ID, only for user type)",
-      },
-      canViewPath: {
-        type: "boolean",
-        required: false,
-        description: "Can view path to this item",
-      },
-      expiresAt: {
-        type: "string",
-        required: false,
-        description: "Expiration date (ISO 8601)",
-      },
-      notify: {
-        type: "boolean",
-        required: false,
-        description: "Send notification email",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         fileId,
@@ -276,19 +226,14 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.create", {
     access: "write",
     description: "Create a folder",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Folder name" },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "Parent folder ID (0 for root)",
+    inputSchema: tb.Object(
+      {
+        name: tb.String({ description: "Folder name" }),
+        parentId: tb.Optional(tb.String({ description: "Parent folder ID (0 for root)" })),
+        fields: tb.Optional(tb.String({ description: "Comma-separated fields to return" })),
       },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, parentId, fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -304,14 +249,13 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.delete", {
     access: "write",
     description: "Delete a folder",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-      recursive: {
-        type: "boolean",
-        required: false,
-        description: "Delete non-empty folder recursively",
+    inputSchema: tb.Object(
+      {
+        folderId: tb.String({ description: "Folder ID" }),
+        recursive: tb.Optional(tb.Boolean({ description: "Delete non-empty folder recursively" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { folderId, recursive } = input as {
         folderId: string;
@@ -333,9 +277,12 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.get", {
     access: "read",
     description: "Get folder metadata",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-    },
+    inputSchema: tb.Object(
+      {
+        folderId: tb.String({ description: "Folder ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { folderId } = input as { folderId: string };
       return apiRequest(ctx, "GET", `folders/${pathSegment(folderId)}`);
@@ -345,25 +292,16 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.search", {
     access: "read",
     description: "Search for folders",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Search query" },
-      limit: { type: "number", required: false, description: "Max results" },
-      contentTypes: {
-        type: "string",
-        required: false,
-        description: "Comma-separated content types",
+    inputSchema: tb.Object(
+      {
+        query: tb.String({ description: "Search query" }),
+        limit: tb.Optional(tb.Number({ description: "Max results" })),
+        contentTypes: tb.Optional(tb.String({ description: "Comma-separated content types" })),
+        createdAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
+        updatedAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
       },
-      createdAtRange: {
-        type: "string",
-        required: false,
-        description: "Date range: from,to (ISO 8601)",
-      },
-      updatedAtRange: {
-        type: "string",
-        required: false,
-        description: "Date range: from,to (ISO 8601)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, limit, contentTypes, createdAtRange, updatedAtRange } =
         (input ?? {}) as Record<string, unknown>;
@@ -384,45 +322,19 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.share", {
     access: "write",
     description: "Share a folder (create a collaboration)",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-      role: {
-        type: "string",
-        required: true,
-        description:
-          "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner",
+    inputSchema: tb.Object(
+      {
+        folderId: tb.String({ description: "Folder ID" }),
+        role: tb.String({ description: "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner" }),
+        accessibleByType: tb.String({ description: "'user' or 'group'" }),
+        accessibleById: tb.Optional(tb.String({ description: "User/group ID" })),
+        email: tb.Optional(tb.String({ description: "User email (alternative to ID)" })),
+        canViewPath: tb.Optional(tb.Boolean({ description: "Can view path" })),
+        expiresAt: tb.Optional(tb.String({ description: "Expiration (ISO 8601)" })),
+        notify: tb.Optional(tb.Boolean({ description: "Send notification" })),
       },
-      accessibleByType: {
-        type: "string",
-        required: true,
-        description: "'user' or 'group'",
-      },
-      accessibleById: {
-        type: "string",
-        required: false,
-        description: "User/group ID",
-      },
-      email: {
-        type: "string",
-        required: false,
-        description: "User email (alternative to ID)",
-      },
-      canViewPath: {
-        type: "boolean",
-        required: false,
-        description: "Can view path",
-      },
-      expiresAt: {
-        type: "string",
-        required: false,
-        description: "Expiration (ISO 8601)",
-      },
-      notify: {
-        type: "boolean",
-        required: false,
-        description: "Send notification",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         folderId,
@@ -454,30 +366,17 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.update", {
     access: "write",
     description: "Update a folder (move, rename, tag)",
-    inputSchema: {
-      folderId: { type: "string", required: true, description: "Folder ID" },
-      name: { type: "string", required: false, description: "New name" },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "Move to this parent folder ID",
+    inputSchema: tb.Object(
+      {
+        folderId: tb.String({ description: "Folder ID" }),
+        name: tb.Optional(tb.String({ description: "New name" })),
+        parentId: tb.Optional(tb.String({ description: "Move to this parent folder ID" })),
+        description: tb.Optional(tb.String({ description: "Description" })),
+        tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
+        fields: tb.Optional(tb.String({ description: "Fields to return" })),
       },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      tags: {
-        type: "string",
-        required: false,
-        description: "Comma-separated tags",
-      },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Fields to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { folderId, name, parentId, description, tags, fields } =
         input as Record<string, unknown>;

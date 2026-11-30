@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { circleciCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -64,23 +65,14 @@ export default function circleci(rl: CodemodePluginAPI) {
   rl.registerAction("pipeline.get", {
     access: "read",
     description: "Get a specific pipeline by number",
-    inputSchema: {
-      vcs: {
-        type: "string",
-        required: true,
-        description: "VCS type: github or bitbucket",
+    inputSchema: t.Object(
+      {
+        vcs: t.String({ description: "VCS type: github or bitbucket" }),
+        projectSlug: t.String({ description: "Project slug (org/repo)" }),
+        pipelineNumber: t.Number({ description: "Pipeline number" }),
       },
-      projectSlug: {
-        type: "string",
-        required: true,
-        description: "Project slug (org/repo)",
-      },
-      pipelineNumber: {
-        type: "number",
-        required: true,
-        description: "Pipeline number",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { vcs, projectSlug, pipelineNumber } = input as {
         vcs: string;
@@ -98,28 +90,15 @@ export default function circleci(rl: CodemodePluginAPI) {
   rl.registerAction("pipeline.list", {
     access: "read",
     description: "List pipelines for a project",
-    inputSchema: {
-      vcs: {
-        type: "string",
-        required: true,
-        description: "VCS type: github or bitbucket",
+    inputSchema: t.Object(
+      {
+        vcs: t.String({ description: "VCS type: github or bitbucket" }),
+        projectSlug: t.String({ description: "Project slug (org/repo)" }),
+        branch: t.Optional(t.String({ description: "Filter by branch" })),
+        limit: t.Optional(t.Number({ description: "Max results (omit for all)" })),
       },
-      projectSlug: {
-        type: "string",
-        required: true,
-        description: "Project slug (org/repo)",
-      },
-      branch: {
-        type: "string",
-        required: false,
-        description: "Filter by branch",
-      },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (omit for all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { vcs, projectSlug, branch, limit } = (input ?? {}) as Record<
         string,
@@ -147,24 +126,15 @@ export default function circleci(rl: CodemodePluginAPI) {
   rl.registerAction("pipeline.trigger", {
     access: "write",
     description: "Trigger a new pipeline",
-    inputSchema: {
-      vcs: {
-        type: "string",
-        required: true,
-        description: "VCS type: github or bitbucket",
+    inputSchema: t.Object(
+      {
+        vcs: t.String({ description: "VCS type: github or bitbucket" }),
+        projectSlug: t.String({ description: "Project slug (org/repo)" }),
+        branch: t.Optional(t.String({ description: "Branch to build" })),
+        tag: t.Optional(t.String({ description: "Tag to build" })),
       },
-      projectSlug: {
-        type: "string",
-        required: true,
-        description: "Project slug (org/repo)",
-      },
-      branch: {
-        type: "string",
-        required: false,
-        description: "Branch to build",
-      },
-      tag: { type: "string", required: false, description: "Tag to build" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { vcs, projectSlug, branch, tag } = (input ?? {}) as Record<
         string,

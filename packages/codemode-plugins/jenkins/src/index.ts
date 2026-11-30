@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { jenkinsCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function jk(
   ctx: ActionContext,
@@ -64,18 +65,13 @@ export default function jenkins(rl: CodemodePluginAPI) {
   rl.registerAction("job.trigger", {
     access: "write",
     description: "Trigger a job build",
-    inputSchema: {
-      jobName: {
-        type: "string",
-        required: true,
-        description: "Job name; a job in a folder as folder/job/name",
+    inputSchema: t.Object(
+      {
+        jobName: t.String({ description: "Job name; a job in a folder as folder/job/name" }),
+        parameters: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Build parameters as key-value pairs" })),
       },
-      parameters: {
-        type: "object",
-        required: false,
-        description: "Build parameters as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { jobName, parameters } = input as Record<string, unknown>;
       if (
@@ -101,9 +97,12 @@ export default function jenkins(rl: CodemodePluginAPI) {
   rl.registerAction("job.getParameters", {
     access: "read",
     description: "Get build parameters for a job",
-    inputSchema: {
-      jobName: { type: "string", required: true, description: "Job name" },
-    },
+    inputSchema: t.Object(
+      {
+        jobName: t.String({ description: "Job name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await jk(
         ctx,
@@ -120,14 +119,13 @@ export default function jenkins(rl: CodemodePluginAPI) {
   rl.registerAction("job.copy", {
     access: "write",
     description: "Copy/create a job from an existing one",
-    inputSchema: {
-      fromJob: {
-        type: "string",
-        required: true,
-        description: "Source job name",
+    inputSchema: t.Object(
+      {
+        fromJob: t.String({ description: "Source job name" }),
+        newName: t.String({ description: "New job name" }),
       },
-      newName: { type: "string", required: true, description: "New job name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { fromJob, newName } = input as {
         fromJob: string;
@@ -145,14 +143,13 @@ export default function jenkins(rl: CodemodePluginAPI) {
   rl.registerAction("job.create", {
     access: "write",
     description: "Create a job from XML config",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Job name" },
-      xml: {
-        type: "string",
-        required: true,
-        description: "Jenkins job config XML",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Job name" }),
+        xml: t.String({ description: "Jenkins job config XML" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, xml } = input as { name: string; xml: string };
       await jk(ctx, "POST", "/createItem", xml, "application/xml", { name });
@@ -165,10 +162,13 @@ export default function jenkins(rl: CodemodePluginAPI) {
   rl.registerAction("build.list", {
     access: "read",
     description: "List builds for a job",
-    inputSchema: {
-      jobName: { type: "string", required: true, description: "Job name" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        jobName: t.String({ description: "Job name" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { jobName, limit } = input as Record<string, unknown>;
       const tree = limit ? `builds[*]{0,${limit}}` : "builds[*]";

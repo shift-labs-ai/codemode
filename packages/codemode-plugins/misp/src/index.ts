@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mispCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function req(
   ctx: ActionContext,
@@ -51,21 +52,15 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.create", {
     access: "write",
     description: "Add an attribute to an event",
-    inputSchema: {
-      eventId: { type: "string", required: true },
-      type: {
-        type: "string",
-        required: true,
-        description: "Attribute type (ip-src, domain, md5, etc.)",
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+        type: t.String({ description: "Attribute type (ip-src, domain, md5, etc.)" }),
+        value: t.String(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "category, comment, to_ids, distribution, sharing_group_id, etc." })),
       },
-      value: { type: "string", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "category, comment, to_ids, distribution, sharing_group_id, etc.",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventId, type, value, additionalFields } = input as Record<
         string,
@@ -86,7 +81,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.get", {
     access: "read",
     description: "Get an attribute by ID",
-    inputSchema: { attributeId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        attributeId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -100,7 +100,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.list", {
     access: "read",
     description: "List all attributes",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "attributes")) as unknown[];
       if ((input as Record<string, unknown>)?.limit)
@@ -115,14 +120,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.search", {
     access: "read",
     description: "Search attributes via restSearch",
-    inputSchema: {
-      value: { type: "string", required: false },
-      searchBody: {
-        type: "object",
-        required: false,
-        description: "Full search body (value, type, category, tags, etc.)",
+    inputSchema: t.Object(
+      {
+        value: t.Optional(t.String()),
+        searchBody: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Full search body (value, type, category, tags, etc.)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { value, searchBody } = (input ?? {}) as Record<string, unknown>;
       const body = (searchBody as Record<string, unknown>) ?? {};
@@ -140,10 +144,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.update", {
     access: "write",
     description: "Update an attribute",
-    inputSchema: {
-      attributeId: { type: "string", required: true },
-      updateFields: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        attributeId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { attributeId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -159,7 +166,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("attribute.delete", {
     access: "write",
     description: "Delete an attribute",
-    inputSchema: { attributeId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        attributeId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -174,19 +186,14 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.create", {
     access: "write",
     description: "Create an event",
-    inputSchema: {
-      orgId: { type: "string", required: true, description: "Organisation ID" },
-      info: {
-        type: "string",
-        required: true,
-        description: "Event description/info",
+    inputSchema: t.Object(
+      {
+        orgId: t.String({ description: "Organisation ID" }),
+        info: t.String({ description: "Event description/info" }),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "distribution, threat_level_id, analysis, date, etc." })),
       },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description: "distribution, threat_level_id, analysis, date, etc.",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { orgId, info, additionalFields } = input as Record<
         string,
@@ -205,7 +212,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.get", {
     access: "read",
     description: "Get an event by ID",
-    inputSchema: { eventId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -221,7 +233,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.list", {
     access: "read",
     description: "List all events",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "events")) as unknown[];
       if ((input as Record<string, unknown>)?.limit)
@@ -236,14 +253,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.search", {
     access: "read",
     description: "Search events via restSearch",
-    inputSchema: {
-      value: { type: "string", required: false },
-      searchBody: {
-        type: "object",
-        required: false,
-        description: "Full search body",
+    inputSchema: t.Object(
+      {
+        value: t.Optional(t.String()),
+        searchBody: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Full search body" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { value, searchBody } = (input ?? {}) as Record<string, unknown>;
       const body = (searchBody as Record<string, unknown>) ?? {};
@@ -264,10 +280,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.update", {
     access: "write",
     description: "Update an event",
-    inputSchema: {
-      eventId: { type: "string", required: true },
-      updateFields: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -285,7 +304,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.publish", {
     access: "write",
     description: "Publish an event",
-    inputSchema: { eventId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -298,7 +322,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.unpublish", {
     access: "write",
     description: "Unpublish an event",
-    inputSchema: { eventId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -311,7 +340,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("event.delete", {
     access: "write",
     description: "Delete an event",
-    inputSchema: { eventId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -326,10 +360,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("eventTag.add", {
     access: "write",
     description: "Add a tag to an event",
-    inputSchema: {
-      eventId: { type: "string", required: true },
-      tagId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+        tagId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventId, tagId } = input as Record<string, unknown>;
       return req(ctx, "POST", "events/addTag", { event: eventId, tag: tagId });
@@ -339,10 +376,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("eventTag.remove", {
     access: "write",
     description: "Remove a tag from an event",
-    inputSchema: {
-      eventId: { type: "string", required: true },
-      tagId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        eventId: t.String(),
+        tagId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventId, tagId } = input as Record<string, unknown>;
       return req(
@@ -358,16 +398,15 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("feed.create", {
     access: "write",
     description: "Create a feed",
-    inputSchema: {
-      name: { type: "string", required: true },
-      provider: { type: "string", required: true },
-      url: { type: "string", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description: "input_source, source_format, enabled, distribution, etc.",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        provider: t.String(),
+        url: t.String(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "input_source, source_format, enabled, distribution, etc." })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, provider, url, additionalFields } = input as Record<
         string,
@@ -386,7 +425,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("feed.get", {
     access: "read",
     description: "Get a feed by ID",
-    inputSchema: { feedId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        feedId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -400,7 +444,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("feed.list", {
     access: "read",
     description: "List all feeds",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "feeds")) as Array<
         Record<string, unknown>
@@ -418,10 +467,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("feed.update", {
     access: "write",
     description: "Update a feed",
-    inputSchema: {
-      feedId: { type: "string", required: true },
-      updateFields: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        feedId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { feedId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -437,7 +489,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("feed.enable", {
     access: "write",
     description: "Enable a feed",
-    inputSchema: { feedId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        feedId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -450,7 +507,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("feed.disable", {
     access: "write",
     description: "Disable a feed",
-    inputSchema: { feedId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        feedId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -465,7 +527,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("galaxy.get", {
     access: "read",
     description: "Get a galaxy by ID",
-    inputSchema: { galaxyId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        galaxyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -479,7 +546,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("galaxy.list", {
     access: "read",
     description: "List all galaxies",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "galaxies")) as Array<
         Record<string, unknown>
@@ -497,7 +569,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("galaxy.delete", {
     access: "write",
     description: "Delete a galaxy",
-    inputSchema: { galaxyId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        galaxyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -512,7 +589,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("noticelist.get", {
     access: "read",
     description: "Get a noticelist by ID",
-    inputSchema: { noticelistId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        noticelistId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -526,7 +608,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("noticelist.list", {
     access: "read",
     description: "List all noticelists",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "noticelists")) as Array<
         Record<string, unknown>
@@ -546,10 +633,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("object.search", {
     access: "read",
     description: "Search objects via restSearch",
-    inputSchema: {
-      value: { type: "string", required: false },
-      searchBody: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        value: t.Optional(t.String()),
+        searchBody: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { value, searchBody } = (input ?? {}) as Record<string, unknown>;
       const body = (searchBody as Record<string, unknown>) ?? {};
@@ -572,15 +662,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("organisation.create", {
     access: "write",
     description: "Create an organisation",
-    inputSchema: {
-      name: { type: "string", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "description, type, nationality, sector, contacts, uuid, local",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "description, type, nationality, sector, contacts, uuid, local" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, additionalFields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name };
@@ -598,7 +686,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("organisation.get", {
     access: "read",
     description: "Get an organisation by ID",
-    inputSchema: { organisationId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        organisationId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -612,7 +705,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("organisation.list", {
     access: "read",
     description: "List all organisations",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "organisations")) as Array<
         Record<string, unknown>
@@ -630,10 +728,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("organisation.update", {
     access: "write",
     description: "Update an organisation",
-    inputSchema: {
-      organisationId: { type: "string", required: true },
-      updateFields: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        organisationId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organisationId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -649,7 +750,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("organisation.delete", {
     access: "write",
     description: "Delete an organisation",
-    inputSchema: { organisationId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        organisationId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -664,14 +770,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("tag.create", {
     access: "write",
     description: "Create a tag",
-    inputSchema: {
-      name: { type: "string", required: true },
-      colour: {
-        type: "string",
-        required: false,
-        description: "Hex colour (e.g. #ff0000)",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        colour: t.Optional(t.String({ description: "Hex colour (e.g. #ff0000)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, colour } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name };
@@ -690,7 +795,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List all tags",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(ctx, "GET", "tags")) as Record<string, unknown>;
       let tags = data.Tag as unknown[];
@@ -706,11 +816,14 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("tag.update", {
     access: "write",
     description: "Update a tag",
-    inputSchema: {
-      tagId: { type: "string", required: true },
-      name: { type: "string", required: false },
-      colour: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        tagId: t.String(),
+        name: t.Optional(t.String()),
+        colour: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId, name, colour } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -732,7 +845,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("tag.delete", {
     access: "write",
     description: "Delete a tag",
-    inputSchema: { tagId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        tagId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -747,15 +865,14 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user",
-    inputSchema: {
-      email: { type: "string", required: true },
-      roleId: { type: "string", required: true, description: "Role ID" },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description: "org_id, password, termsaccepted, change_pw, etc.",
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        roleId: t.String({ description: "Role ID" }),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "org_id, password, termsaccepted, change_pw, etc." })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, roleId, additionalFields } = input as Record<
         string,
@@ -774,7 +891,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by ID",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -788,7 +910,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List all users",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       let data = (await req(ctx, "GET", "admin/users")) as Array<
         Record<string, unknown>
@@ -806,10 +933,13 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user",
-    inputSchema: {
-      userId: { type: "string", required: true },
-      updateFields: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, updateFields } = input as Record<string, unknown>;
       const data = (await req(
@@ -825,7 +955,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete a user",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -840,7 +975,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("warninglist.get", {
     access: "read",
     description: "Get a warninglist by ID",
-    inputSchema: { warninglistId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        warninglistId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(
         ctx,
@@ -854,7 +994,12 @@ export default function misp(rl: CodemodePluginAPI) {
   rl.registerAction("warninglist.list", {
     access: "read",
     description: "List all warninglists",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await req(ctx, "GET", "warninglists")) as Record<
         string,

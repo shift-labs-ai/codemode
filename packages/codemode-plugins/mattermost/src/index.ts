@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { mattermostCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -68,24 +69,15 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.create", {
     access: "write",
     description: "Create a channel",
-    inputSchema: {
-      teamId: { type: "string", required: true },
-      displayName: {
-        type: "string",
-        required: true,
-        description: "Display name",
+    inputSchema: t.Object(
+      {
+        teamId: t.String(),
+        displayName: t.String({ description: "Display name" }),
+        name: t.String({ description: "URL-safe channel name" }),
+        type: t.String({ description: "'public' or 'private'" }),
       },
-      name: {
-        type: "string",
-        required: true,
-        description: "URL-safe channel name",
-      },
-      type: {
-        type: "string",
-        required: true,
-        description: "'public' or 'private'",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, displayName, name, type } = input as Record<
         string,
@@ -103,7 +95,12 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.delete", {
     access: "write",
     description: "Delete (archive) a channel",
-    inputSchema: { channelId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -116,10 +113,13 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.addUser", {
     access: "write",
     description: "Add a user to a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true },
-      userId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, userId } = input as Record<string, unknown>;
       return apiRequest(
@@ -136,15 +136,14 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.members", {
     access: "read",
     description: "List members of a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      resolveData: {
-        type: "boolean",
-        required: false,
-        description: "Resolve user IDs to full user objects",
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+        limit: t.Optional(t.Number()),
+        resolveData: t.Optional(t.Boolean({ description: "Resolve user IDs to full user objects" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, limit, resolveData } = (input ?? {}) as Record<
         string,
@@ -178,7 +177,12 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.restore", {
     access: "write",
     description: "Restore (unarchive) a channel",
-    inputSchema: { channelId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -191,11 +195,14 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.search", {
     access: "read",
     description: "Search channels in a team",
-    inputSchema: {
-      teamId: { type: "string", required: true },
-      term: { type: "string", required: true, description: "Search term" },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        teamId: t.String(),
+        term: t.String({ description: "Search term" }),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, term, limit } = input as Record<string, unknown>;
       let data = (await apiRequest(
@@ -212,7 +219,12 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("channel.statistics", {
     access: "read",
     description: "Get channel statistics",
-    inputSchema: { channelId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -227,20 +239,15 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("message.post", {
     access: "write",
     description: "Post a message to a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true },
-      message: { type: "string", required: true },
-      attachments: {
-        type: "array",
-        required: false,
-        description: "Array of Mattermost attachment objects",
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+        message: t.String(),
+        attachments: t.Optional(t.Array(t.Unknown(), { description: "Array of Mattermost attachment objects" })),
+        rootId: t.Optional(t.String({ description: "Post ID to reply to (thread)" })),
       },
-      rootId: {
-        type: "string",
-        required: false,
-        description: "Post ID to reply to (thread)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, message, attachments, rootId } = input as Record<
         string,
@@ -256,7 +263,12 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message (post)",
-    inputSchema: { postId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        postId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -269,15 +281,14 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("message.postEphemeral", {
     access: "write",
     description: "Post an ephemeral message (visible only to one user)",
-    inputSchema: {
-      channelId: { type: "string", required: true },
-      userId: {
-        type: "string",
-        required: true,
-        description: "User who will see the message",
+    inputSchema: t.Object(
+      {
+        channelId: t.String(),
+        userId: t.String({ description: "User who will see the message" }),
+        message: t.String(),
       },
-      message: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, userId, message } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "posts/ephemeral", {
@@ -292,15 +303,14 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("reaction.create", {
     access: "write",
     description: "Add a reaction to a post",
-    inputSchema: {
-      userId: { type: "string", required: true },
-      postId: { type: "string", required: true },
-      emojiName: {
-        type: "string",
-        required: true,
-        description: "Emoji name without colons (e.g. 'thumbsup')",
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+        postId: t.String(),
+        emojiName: t.String({ description: "Emoji name without colons (e.g. 'thumbsup')" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, postId, emojiName } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "reactions", {
@@ -315,11 +325,14 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("reaction.delete", {
     access: "write",
     description: "Remove a reaction from a post",
-    inputSchema: {
-      userId: { type: "string", required: true },
-      postId: { type: "string", required: true },
-      emojiName: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+        postId: t.String(),
+        emojiName: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, postId, emojiName } = input as Record<string, unknown>;
       const name = (emojiName as string).replace(/:/g, "");
@@ -334,10 +347,13 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("reaction.list", {
     access: "read",
     description: "List reactions on a post",
-    inputSchema: {
-      postId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        postId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { postId, limit } = input as Record<string, unknown>;
       let data = (await apiRequest(
@@ -356,34 +372,17 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user",
-    inputSchema: {
-      username: { type: "string", required: true },
-      authService: {
-        type: "string",
-        required: true,
-        description: "'email' for email/password, or an SSO service name",
+    inputSchema: t.Object(
+      {
+        username: t.String(),
+        authService: t.String({ description: "'email' for email/password, or an SSO service name" }),
+        email: t.Optional(t.String({ description: "Required if authService is 'email'" })),
+        password: t.Optional(t.String({ description: "Required if authService is 'email'" })),
+        authData: t.Optional(t.String({ description: "Required if authService is not 'email'" })),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "first_name, last_name, nickname, locale, position, etc." })),
       },
-      email: {
-        type: "string",
-        required: false,
-        description: "Required if authService is 'email'",
-      },
-      password: {
-        type: "string",
-        required: false,
-        description: "Required if authService is 'email'",
-      },
-      authData: {
-        type: "string",
-        required: false,
-        description: "Required if authService is not 'email'",
-      },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description: "first_name, last_name, nickname, locale, position, etc.",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         username,
@@ -411,7 +410,12 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("user.deactivate", {
     access: "write",
     description: "Deactivate (delete) a user",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -424,26 +428,17 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      inTeam: {
-        type: "string",
-        required: false,
-        description: "Filter by team ID",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        inTeam: t.Optional(t.String({ description: "Filter by team ID" })),
+        notInTeam: t.Optional(t.String()),
+        inChannel: t.Optional(t.String({ description: "Filter by channel ID" })),
+        notInChannel: t.Optional(t.String()),
+        sort: t.Optional(t.String({ description: "last_activity_at, created_at, username, status" })),
       },
-      notInTeam: { type: "string", required: false },
-      inChannel: {
-        type: "string",
-        required: false,
-        description: "Filter by channel ID",
-      },
-      notInChannel: { type: "string", required: false },
-      sort: {
-        type: "string",
-        required: false,
-        description: "last_activity_at, created_at, username, status",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -463,7 +458,12 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("user.getByEmail", {
     access: "read",
     description: "Get a user by email",
-    inputSchema: { email: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -476,18 +476,13 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("user.getByIds", {
     access: "read",
     description: "Get users by IDs",
-    inputSchema: {
-      userIds: {
-        type: "array",
-        required: true,
-        description: "Array of user IDs",
+    inputSchema: t.Object(
+      {
+        userIds: t.Array(t.Unknown(), { description: "Array of user IDs" }),
+        since: t.Optional(t.String({ description: "ISO datetime — only return users updated since" })),
       },
-      since: {
-        type: "string",
-        required: false,
-        description: "ISO datetime — only return users updated since",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userIds, since } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -499,14 +494,13 @@ export default function mattermost(rl: CodemodePluginAPI) {
   rl.registerAction("user.invite", {
     access: "write",
     description: "Invite users to a team by email",
-    inputSchema: {
-      teamId: { type: "string", required: true },
-      emails: {
-        type: "array",
-        required: true,
-        description: "Array of email addresses",
+    inputSchema: t.Object(
+      {
+        teamId: t.String(),
+        emails: t.Array(t.Unknown(), { description: "Array of email addresses" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { teamId, emails } = input as Record<string, unknown>;
       return apiRequest(

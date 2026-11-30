@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { phantombusterCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -39,7 +40,12 @@ export default function phantombuster(rl: CodemodePluginAPI) {
   rl.registerAction("agent.delete", {
     access: "write",
     description: "Delete an agent",
-    inputSchema: { agentId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        agentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { agentId } = input as Record<string, unknown>;
       await api(ctx, "POST", "agents/delete", { id: agentId });
@@ -50,7 +56,12 @@ export default function phantombuster(rl: CodemodePluginAPI) {
   rl.registerAction("agent.get", {
     access: "read",
     description: "Get agent details",
-    inputSchema: { agentId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        agentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { agentId } = input as Record<string, unknown>;
       return api(ctx, "GET", "agents/fetch", undefined, { id: agentId });
@@ -60,14 +71,13 @@ export default function phantombuster(rl: CodemodePluginAPI) {
   rl.registerAction("agent.getOutput", {
     access: "read",
     description: "Get the output of the last agent run",
-    inputSchema: {
-      agentId: { type: "string", required: true },
-      resolveData: {
-        type: "boolean",
-        required: false,
-        description: "Resolve the result object (default false)",
+    inputSchema: t.Object(
+      {
+        agentId: t.String(),
+        resolveData: t.Optional(t.Boolean({ description: "Resolve the result object (default false)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(ctx, "GET", "agents/fetch-output", undefined, {
@@ -91,7 +101,12 @@ export default function phantombuster(rl: CodemodePluginAPI) {
   rl.registerAction("agent.list", {
     access: "read",
     description: "List all agents",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const agents = (await api(ctx, "GET", "agents/fetch-all")) as unknown[];
       const limit = (input as Record<string, unknown>)?.limit;
@@ -103,24 +118,15 @@ export default function phantombuster(rl: CodemodePluginAPI) {
   rl.registerAction("agent.launch", {
     access: "write",
     description: "Launch an agent",
-    inputSchema: {
-      agentId: { type: "string", required: true },
-      arguments: {
-        type: "object",
-        required: false,
-        description: "Arguments object to pass to the agent",
+    inputSchema: t.Object(
+      {
+        agentId: t.String(),
+        arguments: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Arguments object to pass to the agent" })),
+        bonusArgument: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Bonus argument object" })),
+        resolveData: t.Optional(t.Boolean({ description: "Wait and return the container data (default false)" })),
       },
-      bonusArgument: {
-        type: "object",
-        required: false,
-        description: "Bonus argument object",
-      },
-      resolveData: {
-        type: "boolean",
-        required: false,
-        description: "Wait and return the container data (default false)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { id: p.agentId };

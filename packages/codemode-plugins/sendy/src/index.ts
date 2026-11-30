@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { sendyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Sendy form call; Sendy answers in plain text, `boolean` asking for 1 on success. */
 async function apiRequest(
@@ -43,36 +44,23 @@ export default function sendy(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.create", {
     access: "write",
     description: "Create (and optionally send) an email campaign",
-    inputSchema: {
-      fromName: { type: "string", required: true },
-      fromEmail: { type: "string", required: true },
-      replyTo: { type: "string", required: true },
-      title: { type: "string", required: true },
-      subject: { type: "string", required: true },
-      htmlText: {
-        type: "string",
-        required: true,
-        description: "HTML content of the email",
+    inputSchema: t.Object(
+      {
+        fromName: t.String(),
+        fromEmail: t.String(),
+        replyTo: t.String(),
+        title: t.String(),
+        subject: t.String(),
+        htmlText: t.String({ description: "HTML content of the email" }),
+        sendCampaign: t.Optional(t.Boolean({ description: "Send immediately (default false)" })),
+        brandId: t.Optional(t.String({ description: "Brand ID (required if not sending)" })),
+        listIds: t.Optional(t.String({ description: "Comma-separated list IDs" })),
+        plainText: t.Optional(t.String()),
+        trackOpens: t.Optional(t.Boolean()),
+        trackClicks: t.Optional(t.Boolean()),
       },
-      sendCampaign: {
-        type: "boolean",
-        required: false,
-        description: "Send immediately (default false)",
-      },
-      brandId: {
-        type: "string",
-        required: false,
-        description: "Brand ID (required if not sending)",
-      },
-      listIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated list IDs",
-      },
-      plainText: { type: "string", required: false },
-      trackOpens: { type: "boolean", required: false },
-      trackClicks: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -99,11 +87,14 @@ export default function sendy(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.add", {
     access: "write",
     description: "Add a subscriber to a list",
-    inputSchema: {
-      email: { type: "string", required: true },
-      listId: { type: "string", required: true },
-      name: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        listId: t.String(),
+        name: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { email: p.email, list: p.listId };
@@ -117,7 +108,12 @@ export default function sendy(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.count", {
     access: "read",
     description: "Get active subscriber count for a list",
-    inputSchema: { listId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId } = input as Record<string, unknown>;
       const resp = await apiRequest(
@@ -133,10 +129,13 @@ export default function sendy(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.delete", {
     access: "write",
     description: "Delete a subscriber from a list",
-    inputSchema: {
-      email: { type: "string", required: true },
-      listId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, listId } = input as Record<string, unknown>;
       const resp = await apiRequest(ctx, "api/subscribers/delete.php", {
@@ -151,10 +150,13 @@ export default function sendy(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.unsubscribe", {
     access: "write",
     description: "Unsubscribe an email from a list",
-    inputSchema: {
-      email: { type: "string", required: true },
-      listId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, listId } = input as Record<string, unknown>;
       const resp = await apiRequest(ctx, "unsubscribe", {
@@ -169,10 +171,13 @@ export default function sendy(rl: CodemodePluginAPI) {
   rl.registerAction("subscriber.status", {
     access: "read",
     description: "Get subscription status of an email",
-    inputSchema: {
-      email: { type: "string", required: true },
-      listId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, listId } = input as Record<string, unknown>;
       const resp = await apiRequest(

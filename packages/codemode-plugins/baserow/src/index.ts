@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { baserowCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A path beneath the host's /api/ base, signed through the credential. */
 function apiRequest(
@@ -76,15 +77,13 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.create", {
     access: "write",
     description: "Create a row in a table",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      fields: {
-        type: "object",
-        required: true,
-        description:
-          "Field values as key-value pairs (use field_N keys or field names)",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values as key-value pairs (use field_N keys or field names)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, fields } = input as {
         tableId: string;
@@ -102,10 +101,13 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.get", {
     access: "read",
     description: "Get a row by ID",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rowId } = input as { tableId: string; rowId: string };
       return apiRequest(
@@ -119,21 +121,15 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.list", {
     access: "read",
     description: "List rows from a table with optional filtering and sorting",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      search: { type: "string", required: false, description: "Search query" },
-      orderBy: {
-        type: "string",
-        required: false,
-        description:
-          "Comma-separated field IDs prefixed with +/- (e.g. +field_1,-field_2)",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        search: t.Optional(t.String({ description: "Search query" })),
+        orderBy: t.Optional(t.String({ description: "Comma-separated field IDs prefixed with +/- (e.g. +field_1,-field_2)" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, search, orderBy, limit } = input as Record<
         string,
@@ -154,15 +150,14 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.update", {
     access: "write",
     description: "Update a row (PATCH — only updates specified fields)",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rowId, fields } = input as {
         tableId: string;
@@ -181,10 +176,13 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.delete", {
     access: "write",
     description: "Delete a row",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rowId } = input as { tableId: string; rowId: string };
       await apiRequest(
@@ -199,14 +197,13 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.batchCreate", {
     access: "write",
     description: "Create up to 200 rows in one request",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      items: {
-        type: "array",
-        required: true,
-        description: "Array of row objects with field values",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        items: t.Array(t.Unknown(), { description: "Array of row objects with field values" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, items } = input as { tableId: string; items: unknown[] };
       return apiRequest(
@@ -223,14 +220,13 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.batchUpdate", {
     access: "write",
     description: "Update up to 200 rows in one request",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      items: {
-        type: "array",
-        required: true,
-        description: "Array of { id, ...fields } objects",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        items: t.Array(t.Unknown(), { description: "Array of { id, ...fields } objects" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, items } = input as { tableId: string; items: unknown[] };
       return apiRequest(
@@ -245,14 +241,13 @@ export default function baserow(rl: CodemodePluginAPI) {
   rl.registerAction("row.batchDelete", {
     access: "write",
     description: "Delete up to 200 rows in one request",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowIds: {
-        type: "array",
-        required: true,
-        description: "Array of row IDs to delete",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rowIds: t.Array(t.Unknown(), { description: "Array of row IDs to delete" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rowIds } = input as {
         tableId: string;

@@ -8,6 +8,7 @@ import {
   requestFailed,
 } from "@shiftlabs/codemode";
 import { autopilotCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -74,23 +75,18 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contact.upsert", {
     access: "write",
     description: "Create or update a contact",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Contact email" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      company: { type: "string", required: false, description: "Company" },
-      phone: { type: "string", required: false, description: "Phone" },
-      listId: {
-        type: "string",
-        required: false,
-        description: "Add to this list",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Contact email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        company: t.Optional(t.String({ description: "Company" })),
+        phone: t.Optional(t.String({ description: "Phone" })),
+        listId: t.Optional(t.String({ description: "Add to this list" })),
+        newEmail: t.Optional(t.String({ description: "Change email address" })),
       },
-      newEmail: {
-        type: "string",
-        required: false,
-        description: "Change email address",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         email,
@@ -116,13 +112,12 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID or email",
-    inputSchema: {
-      contactId: {
-        type: "string",
-        required: true,
-        description: "Contact ID or email",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID or email" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId } = input as { contactId: string };
       return apiRequest(ctx, "GET", `contact/${pathSegment(contactId)}`);
@@ -132,13 +127,12 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List all contacts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       return paginateAll(ctx, "contacts", "contacts", limit);
@@ -148,9 +142,12 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId } = input as { contactId: string };
       await apiRequest(ctx, "DELETE", `contact/${pathSegment(contactId)}`);
@@ -163,14 +160,13 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contactJourney.add", {
     access: "write",
     description: "Add a contact to a journey/trigger",
-    inputSchema: {
-      triggerId: {
-        type: "string",
-        required: true,
-        description: "Trigger/journey ID",
+    inputSchema: t.Object(
+      {
+        triggerId: t.String({ description: "Trigger/journey ID" }),
+        contactId: t.String({ description: "Contact ID" }),
       },
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { triggerId, contactId } = input as {
         triggerId: string;
@@ -190,10 +186,13 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.add", {
     access: "write",
     description: "Add a contact to a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, contactId } = input as {
         listId: string;
@@ -211,10 +210,13 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.remove", {
     access: "write",
     description: "Remove a contact from a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, contactId } = input as {
         listId: string;
@@ -232,10 +234,13 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.exists", {
     access: "read",
     description: "Check if a contact is in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, contactId } = input as {
         listId: string;
@@ -256,14 +261,13 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.list", {
     access: "read",
     description: "List all contacts in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, limit } = input as { listId: string; limit?: number };
       return paginateAll(
@@ -280,9 +284,12 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("list.create", {
     access: "write",
     description: "Create a new list",
-    inputSchema: {
-      name: { type: "string", required: true, description: "List name" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "List name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name } = input as { name: string };
       return apiRequest(ctx, "POST", "list", { name });
@@ -292,13 +299,12 @@ export default function autopilot(rl: CodemodePluginAPI) {
   rl.registerAction("list.list", {
     access: "read",
     description: "List all lists",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(ctx, "GET", "lists")) as {

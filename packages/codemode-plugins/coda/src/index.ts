@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { codaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -69,25 +70,16 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.createRow", {
     access: "write",
     description: "Create/upsert a row in a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      cells: {
-        type: "object",
-        required: true,
-        description: "Column-value pairs",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        cells: t.Record(t.String(), t.Unknown(), { description: "Column-value pairs" }),
+        keyColumns: t.Optional(t.Array(t.Unknown(), { description: "Key columns for upsert" })),
+        disableParsing: t.Optional(t.Boolean({ description: "Disable value parsing" })),
       },
-      keyColumns: {
-        type: "array",
-        required: false,
-        description: "Key columns for upsert",
-      },
-      disableParsing: {
-        type: "boolean",
-        required: false,
-        description: "Disable value parsing",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, cells, keyColumns, disableParsing } =
         input as Record<string, unknown>;
@@ -111,21 +103,16 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.getRow", {
     access: "read",
     description: "Get a row by ID",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID or name" },
-      useColumnNames: {
-        type: "boolean",
-        required: false,
-        description: "Use column names (default: true)",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID or name" }),
+        useColumnNames: t.Optional(t.Boolean({ description: "Use column names (default: true)" })),
+        valueFormat: t.Optional(t.String({ description: "Value format: simple, simpleWithArrays, rich" })),
       },
-      valueFormat: {
-        type: "string",
-        required: false,
-        description: "Value format: simple, simpleWithArrays, rich",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         docId,
@@ -150,28 +137,19 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.listRows", {
     access: "read",
     description: "List rows in a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      query: { type: "string", required: false, description: "Search query" },
-      sortBy: { type: "string", required: false, description: "Sort column" },
-      useColumnNames: {
-        type: "boolean",
-        required: false,
-        description: "Use column names (default: true)",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        query: t.Optional(t.String({ description: "Search query" })),
+        sortBy: t.Optional(t.String({ description: "Sort column" })),
+        useColumnNames: t.Optional(t.Boolean({ description: "Use column names (default: true)" })),
+        valueFormat: t.Optional(t.String({ description: "Value format" })),
+        visibleOnly: t.Optional(t.Boolean({ description: "Only visible rows" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      valueFormat: {
-        type: "string",
-        required: false,
-        description: "Value format",
-      },
-      visibleOnly: {
-        type: "boolean",
-        required: false,
-        description: "Only visible rows",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         docId,
@@ -204,11 +182,14 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.deleteRow", {
     access: "write",
     description: "Delete a row",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, rowId } = input as Record<string, string>;
       return apiRequest(
@@ -223,16 +204,15 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.pushButton", {
     access: "write",
     description: "Push a button on a row",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-      columnId: {
-        type: "string",
-        required: true,
-        description: "Button column ID",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID" }),
+        columnId: t.String({ description: "Button column ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, rowId, columnId } = input as Record<
         string,
@@ -251,11 +231,14 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.getColumn", {
     access: "read",
     description: "Get a column",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      columnId: { type: "string", required: true, description: "Column ID" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        columnId: t.String({ description: "Column ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, columnId } = input as Record<string, string>;
       return apiRequest(
@@ -269,11 +252,14 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("table.listColumns", {
     access: "read",
     description: "List columns in a table",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      tableId: { type: "string", required: true, description: "Table ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        tableId: t.String({ description: "Table ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, tableId, limit } = (input ?? {}) as Record<
         string,
@@ -293,10 +279,13 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("formula.get", {
     access: "read",
     description: "Get a formula",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      formulaId: { type: "string", required: true, description: "Formula ID" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        formulaId: t.String({ description: "Formula ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, formulaId } = input as Record<string, string>;
       return apiRequest(
@@ -310,10 +299,13 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("formula.list", {
     access: "read",
     description: "List formulas in a doc",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginateAll(
@@ -330,10 +322,13 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("control.get", {
     access: "read",
     description: "Get a control",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      controlId: { type: "string", required: true, description: "Control ID" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        controlId: t.String({ description: "Control ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, controlId } = input as Record<string, string>;
       return apiRequest(
@@ -347,10 +342,13 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("control.list", {
     access: "read",
     description: "List controls in a doc",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginateAll(
@@ -367,10 +365,13 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.get", {
     access: "read",
     description: "Get a view",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      viewId: { type: "string", required: true, description: "View ID" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        viewId: t.String({ description: "View ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, viewId } = input as Record<string, string>;
       return apiRequest(
@@ -384,10 +385,13 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.list", {
     access: "read",
     description: "List views in a doc",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginateAll(
@@ -402,23 +406,18 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.listRows", {
     access: "read",
     description: "List rows in a view",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      viewId: { type: "string", required: true, description: "View ID" },
-      query: { type: "string", required: false, description: "Search query" },
-      sortBy: { type: "string", required: false, description: "Sort column" },
-      useColumnNames: {
-        type: "boolean",
-        required: false,
-        description: "Use column names (default: true)",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        viewId: t.String({ description: "View ID" }),
+        query: t.Optional(t.String({ description: "Search query" })),
+        sortBy: t.Optional(t.String({ description: "Sort column" })),
+        useColumnNames: t.Optional(t.Boolean({ description: "Use column names (default: true)" })),
+        valueFormat: t.Optional(t.String({ description: "Value format" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      valueFormat: {
-        type: "string",
-        required: false,
-        description: "Value format",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         docId,
@@ -449,11 +448,14 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.deleteRow", {
     access: "write",
     description: "Delete a row from a view",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      viewId: { type: "string", required: true, description: "View ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        viewId: t.String({ description: "View ID" }),
+        rowId: t.String({ description: "Row ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, viewId, rowId } = input as Record<string, string>;
       return apiRequest(
@@ -467,21 +469,16 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.updateRow", {
     access: "write",
     description: "Update a row in a view",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      viewId: { type: "string", required: true, description: "View ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-      cells: {
-        type: "object",
-        required: true,
-        description: "Column-value pairs to update",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        viewId: t.String({ description: "View ID" }),
+        rowId: t.String({ description: "Row ID" }),
+        cells: t.Record(t.String(), t.Unknown(), { description: "Column-value pairs to update" }),
+        disableParsing: t.Optional(t.Boolean({ description: "Disable value parsing" })),
       },
-      disableParsing: {
-        type: "boolean",
-        required: false,
-        description: "Disable value parsing",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, viewId, rowId, cells, disableParsing } = input as Record<
         string,
@@ -505,16 +502,15 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.pushButton", {
     access: "write",
     description: "Push a button on a view row",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      viewId: { type: "string", required: true, description: "View ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-      columnId: {
-        type: "string",
-        required: true,
-        description: "Button column ID",
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        viewId: t.String({ description: "View ID" }),
+        rowId: t.String({ description: "Row ID" }),
+        columnId: t.String({ description: "Button column ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, viewId, rowId, columnId } = input as Record<
         string,
@@ -531,11 +527,14 @@ export default function coda(rl: CodemodePluginAPI) {
   rl.registerAction("view.listColumns", {
     access: "read",
     description: "List columns in a view",
-    inputSchema: {
-      docId: { type: "string", required: true, description: "Doc ID" },
-      viewId: { type: "string", required: true, description: "View ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        docId: t.String({ description: "Doc ID" }),
+        viewId: t.String({ description: "View ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docId, viewId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginateAll(

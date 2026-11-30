@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { thehiveProjectCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -62,19 +63,14 @@ function searchAction(
   rl.registerAction(name, {
     access: "read",
     description,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      filters: {
-        type: "object",
-        required: false,
-        description: "Array of filter objects",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        filters: t.Optional(t.Array(t.Unknown(), { description: "Array of filter objects" })),
+        sort: t.Optional(t.Array(t.Unknown(), { description: "Array of sort field objects" })),
       },
-      sort: {
-        type: "object",
-        required: false,
-        description: "Array of sort field objects",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       return query(
@@ -112,17 +108,20 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.create", {
     access: "write",
     description: "Create an alert",
-    inputSchema: {
-      type: { type: "string", required: true },
-      source: { type: "string", required: true },
-      sourceRef: { type: "string", required: true },
-      title: { type: "string", required: true },
-      description: { type: "string", required: false },
-      severity: { type: "number", required: false },
-      tlp: { type: "number", required: false },
-      tags: { type: "object", required: false },
-      customFields: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        type: t.String(),
+        source: t.String(),
+        sourceRef: t.String(),
+        title: t.String(),
+        description: t.Optional(t.String()),
+        severity: t.Optional(t.Number()),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/alert", input as Record<string, unknown>);
     },
@@ -131,7 +130,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.get", {
     access: "read",
     description: "Get an alert by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -144,16 +148,19 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.update", {
     access: "write",
     description: "Update an alert by ID",
-    inputSchema: {
-      id: { type: "string", required: true },
-      title: { type: "string", required: false },
-      description: { type: "string", required: false },
-      severity: { type: "number", required: false },
-      tlp: { type: "number", required: false },
-      tags: { type: "object", required: false },
-      status: { type: "string", required: false },
-      customFields: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        title: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+        severity: t.Optional(t.Number()),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        status: t.Optional(t.String()),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       await api(ctx, "PATCH", `v1/alert/${pathSegment(id)}`, body);
@@ -164,7 +171,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.delete", {
     access: "write",
     description: "Delete an alert",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -180,10 +192,13 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.merge", {
     access: "write",
     description: "Merge an alert into a case",
-    inputSchema: {
-      alertId: { type: "string", required: true },
-      caseId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        alertId: t.String(),
+        caseId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -197,10 +212,13 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.promote", {
     access: "write",
     description: "Promote an alert to a case",
-    inputSchema: {
-      id: { type: "string", required: true },
-      caseTemplate: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        caseTemplate: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -212,10 +230,13 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("alert.setStatus", {
     access: "write",
     description: "Set alert status",
-    inputSchema: {
-      id: { type: "string", required: true },
-      status: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        status: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await api(ctx, "PATCH", `v1/alert/${pathSegment(p.id)}`, {
@@ -230,15 +251,18 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("case.create", {
     access: "write",
     description: "Create a case",
-    inputSchema: {
-      title: { type: "string", required: true },
-      description: { type: "string", required: false },
-      severity: { type: "number", required: false },
-      tlp: { type: "number", required: false },
-      tags: { type: "object", required: false },
-      assignee: { type: "string", required: false },
-      customFields: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        title: t.String(),
+        description: t.Optional(t.String()),
+        severity: t.Optional(t.Number()),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        assignee: t.Optional(t.String()),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/case", input as Record<string, unknown>);
     },
@@ -247,7 +271,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("case.get", {
     access: "read",
     description: "Get a case by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/query", {
         query: [
@@ -261,17 +290,20 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("case.update", {
     access: "write",
     description: "Update a case by ID",
-    inputSchema: {
-      id: { type: "string", required: true },
-      title: { type: "string", required: false },
-      description: { type: "string", required: false },
-      severity: { type: "number", required: false },
-      tlp: { type: "number", required: false },
-      tags: { type: "object", required: false },
-      status: { type: "string", required: false },
-      assignee: { type: "string", required: false },
-      customFields: { type: "object", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        title: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+        severity: t.Optional(t.Number()),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        status: t.Optional(t.String()),
+        assignee: t.Optional(t.String()),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       await api(ctx, "PATCH", `v1/case/${pathSegment(id)}`, body);
@@ -282,7 +314,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("case.delete", {
     access: "write",
     description: "Delete a case",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -298,7 +335,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("case.getTimeline", {
     access: "read",
     description: "Get case timeline",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -313,14 +355,17 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task in a case",
-    inputSchema: {
-      caseId: { type: "string", required: true },
-      title: { type: "string", required: true },
-      description: { type: "string", required: false },
-      status: { type: "string", required: false },
-      flag: { type: "boolean", required: false },
-      assignee: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        caseId: t.String(),
+        title: t.String(),
+        description: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        flag: t.Optional(t.Boolean()),
+        assignee: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { caseId, ...body } = input as Record<string, unknown>;
       return api(ctx, "POST", `v1/case/${pathSegment(caseId)}/task`, body);
@@ -330,7 +375,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/query", {
         query: [
@@ -343,14 +393,17 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task by ID",
-    inputSchema: {
-      id: { type: "string", required: true },
-      title: { type: "string", required: false },
-      description: { type: "string", required: false },
-      status: { type: "string", required: false },
-      flag: { type: "boolean", required: false },
-      assignee: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        title: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        flag: t.Optional(t.Boolean()),
+        assignee: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       await api(ctx, "PATCH", `v1/task/${pathSegment(id)}`, body);
@@ -361,7 +414,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("task.delete", {
     access: "write",
     description: "Delete a task",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -379,28 +437,19 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("observable.create", {
     access: "write",
     description: "Create an observable in a case or alert",
-    inputSchema: {
-      createIn: {
-        type: "string",
-        required: true,
-        description: "case or alert",
+    inputSchema: t.Object(
+      {
+        createIn: t.String({ description: "case or alert" }),
+        parentId: t.String({ description: "Case or alert ID" }),
+        dataType: t.String(),
+        data: t.Optional(t.String({ description: "Value (for non-file types)" })),
+        message: t.Optional(t.String()),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        ioc: t.Optional(t.Boolean()),
       },
-      parentId: {
-        type: "string",
-        required: true,
-        description: "Case or alert ID",
-      },
-      dataType: { type: "string", required: true },
-      data: {
-        type: "string",
-        required: false,
-        description: "Value (for non-file types)",
-      },
-      message: { type: "string", required: false },
-      tlp: { type: "number", required: false },
-      tags: { type: "object", required: false },
-      ioc: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { createIn, parentId, ...body } = input as Record<string, unknown>;
       return api(
@@ -415,7 +464,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("observable.get", {
     access: "read",
     description: "Get an observable by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/query", {
         query: [
@@ -431,14 +485,17 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("observable.update", {
     access: "write",
     description: "Update an observable by ID",
-    inputSchema: {
-      id: { type: "string", required: true },
-      message: { type: "string", required: false },
-      tlp: { type: "number", required: false },
-      tags: { type: "object", required: false },
-      ioc: { type: "boolean", required: false },
-      sighted: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        message: t.Optional(t.String()),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.Array(t.Unknown())),
+        ioc: t.Optional(t.Boolean()),
+        sighted: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...body } = input as Record<string, unknown>;
       await api(ctx, "PATCH", `v1/observable/${pathSegment(id)}`, body);
@@ -449,7 +506,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("observable.delete", {
     access: "write",
     description: "Delete an observable",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -467,11 +529,14 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("comment.add", {
     access: "write",
     description: "Add a comment to a case or alert",
-    inputSchema: {
-      addTo: { type: "string", required: true, description: "case or alert" },
-      parentId: { type: "string", required: true },
-      message: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        addTo: t.String({ description: "case or alert" }),
+        parentId: t.String(),
+        message: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -488,10 +553,13 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("comment.update", {
     access: "write",
     description: "Update a comment",
-    inputSchema: {
-      id: { type: "string", required: true },
-      message: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        message: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "PATCH", `v1/comment/${pathSegment(p.id)}`, {
@@ -503,7 +571,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("comment.delete", {
     access: "write",
     description: "Delete a comment",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -521,12 +594,15 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("log.create", {
     access: "write",
     description: "Create a task log entry",
-    inputSchema: {
-      taskId: { type: "string", required: true },
-      message: { type: "string", required: true },
-      startDate: { type: "string", required: false },
-      includeInTimeline: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        taskId: t.String(),
+        message: t.String(),
+        startDate: t.Optional(t.String()),
+        includeInTimeline: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { taskId, ...body } = input as Record<string, unknown>;
       return api(ctx, "POST", `v1/task/${pathSegment(taskId)}/log`, body);
@@ -536,7 +612,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("log.get", {
     access: "read",
     description: "Get a log entry by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/query", {
         query: [
@@ -549,7 +630,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("log.delete", {
     access: "write",
     description: "Delete a log entry",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -567,16 +653,15 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("page.create", {
     access: "write",
     description: "Create a page (case page or knowledge base)",
-    inputSchema: {
-      caseId: {
-        type: "string",
-        required: false,
-        description: "If omitted, creates in knowledge base",
+    inputSchema: t.Object(
+      {
+        caseId: t.Optional(t.String({ description: "If omitted, creates in knowledge base" })),
+        title: t.String(),
+        category: t.String(),
+        content: t.String(),
       },
-      title: { type: "string", required: true },
-      category: { type: "string", required: true },
-      content: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { caseId, ...body } = input as Record<string, unknown>;
       const endpoint = caseId
@@ -589,14 +674,17 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("page.update", {
     access: "write",
     description: "Update a page",
-    inputSchema: {
-      pageId: { type: "string", required: true },
-      caseId: { type: "string", required: false },
-      content: { type: "string", required: false },
-      title: { type: "string", required: false },
-      category: { type: "string", required: false },
-      order: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        pageId: t.String(),
+        caseId: t.Optional(t.String()),
+        content: t.Optional(t.String()),
+        title: t.Optional(t.String()),
+        category: t.Optional(t.String()),
+        order: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { pageId, caseId, ...body } = input as Record<string, unknown>;
       const endpoint = caseId
@@ -609,10 +697,13 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("page.delete", {
     access: "write",
     description: "Delete a page",
-    inputSchema: {
-      pageId: { type: "string", required: true },
-      caseId: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        pageId: t.String(),
+        caseId: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const endpoint = p.caseId
@@ -630,13 +721,12 @@ export default function theHiveProject(rl: CodemodePluginAPI) {
   rl.registerAction("query.execute", {
     access: "read",
     description: "Execute a raw TheHive Query API request",
-    inputSchema: {
-      query: {
-        type: "object",
-        required: true,
-        description: "Array of query operations",
+    inputSchema: t.Object(
+      {
+        query: t.Array(t.Unknown(), { description: "Array of query operations" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "v1/query", {
         query: (input as Record<string, unknown>).query,

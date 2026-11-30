@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { veroCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 /** A Vero form call; object values travel JSON-encoded. */
 function apiRequest(
@@ -43,15 +44,14 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create/identify a user",
-    inputSchema: {
-      id: { type: "string", required: true },
-      email: { type: "string", required: false },
-      data: {
-        type: "object",
-        required: false,
-        description: "Custom attributes",
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        email: tb.Optional(tb.String()),
+        data: tb.Optional(tb.Record(tb.String(), tb.Unknown(), { description: "Custom attributes" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { id: p.id };
@@ -64,10 +64,13 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.alias", {
     access: "write",
     description: "Alias (re-identify) a user",
-    inputSchema: {
-      id: { type: "string", required: true },
-      newId: { type: "string", required: true },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        newId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", "users/reidentify", {
@@ -81,7 +84,12 @@ export default function vero(rl: CodemodePluginAPI) {
     rl.registerAction(`user.${op}`, {
       access: "write",
       description: `${op.charAt(0).toUpperCase() + op.slice(1)} a user`,
-      inputSchema: { id: { type: "string", required: true } },
+      inputSchema: tb.Object(
+        {
+          id: tb.String(),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         return apiRequest(ctx, "POST", `users/${op}`, {
           id: (input as Record<string, unknown>).id,
@@ -93,14 +101,13 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.addTags", {
     access: "write",
     description: "Add tags to a user",
-    inputSchema: {
-      id: { type: "string", required: true },
-      tags: {
-        type: "string",
-        required: true,
-        description: "Comma-separated tags",
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        tags: tb.String({ description: "Comma-separated tags" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", "users/tags/edit", {
@@ -113,14 +120,13 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.removeTags", {
     access: "write",
     description: "Remove tags from a user",
-    inputSchema: {
-      id: { type: "string", required: true },
-      tags: {
-        type: "string",
-        required: true,
-        description: "Comma-separated tags",
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        tags: tb.String({ description: "Comma-separated tags" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", "users/tags/edit", {
@@ -135,13 +141,16 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("event.track", {
     access: "write",
     description: "Track an event",
-    inputSchema: {
-      id: { type: "string", required: true },
-      email: { type: "string", required: true },
-      eventName: { type: "string", required: true },
-      data: { type: "object", required: false },
-      extras: { type: "object", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        id: tb.String(),
+        email: tb.String(),
+        eventName: tb.String(),
+        data: tb.Optional(tb.Record(tb.String(), tb.Unknown())),
+        extras: tb.Optional(tb.Record(tb.String(), tb.Unknown())),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

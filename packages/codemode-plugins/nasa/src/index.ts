@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { nasaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -45,13 +46,12 @@ export default function nasa(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Get the Astronomy Picture of the Day (returns metadata; image URL in 'hdurl' field)",
-    inputSchema: {
-      date: {
-        type: "string",
-        required: false,
-        description: "Date (YYYY-MM-DD), defaults to today",
+    inputSchema: t.Object(
+      {
+        date: t.Optional(t.String({ description: "Date (YYYY-MM-DD), defaults to today" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {
         date: formatDate((input as Record<string, unknown>)?.date) ?? today(),
@@ -64,18 +64,13 @@ export default function nasa(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Get a list of asteroids based on closest approach date to Earth",
-    inputSchema: {
-      startDate: {
-        type: "string",
-        required: false,
-        description: "Start date (YYYY-MM-DD), defaults to today",
+    inputSchema: t.Object(
+      {
+        startDate: t.Optional(t.String({ description: "Start date (YYYY-MM-DD), defaults to today" })),
+        endDate: t.Optional(t.String({ description: "End date (YYYY-MM-DD), defaults to today" })),
       },
-      endDate: {
-        type: "string",
-        required: false,
-        description: "End date (YYYY-MM-DD), defaults to today",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -93,14 +88,13 @@ export default function nasa(rl: CodemodePluginAPI) {
   rl.registerAction("asteroidNeoLookup.get", {
     access: "read",
     description: "Look up an asteroid by its NASA SPK-ID",
-    inputSchema: {
-      asteroidId: { type: "string", required: true },
-      includeCloseApproachData: {
-        type: "boolean",
-        required: false,
-        description: "Include close approach data (default false)",
+    inputSchema: t.Object(
+      {
+        asteroidId: t.String(),
+        includeCloseApproachData: t.Optional(t.Boolean({ description: "Include close approach data (default false)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { asteroidId, includeCloseApproachData } = input as Record<
         string,
@@ -118,13 +112,12 @@ export default function nasa(rl: CodemodePluginAPI) {
   rl.registerAction("asteroidNeoBrowse.list", {
     access: "read",
     description: "Browse the overall asteroid dataset",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default 20)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default 20)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -191,18 +184,13 @@ export default function nasa(rl: CodemodePluginAPI) {
     rl.registerAction(`donki.${ep.name}`, {
       access: "read",
       description: ep.description,
-      inputSchema: {
-        startDate: {
-          type: "string",
-          required: false,
-          description: "Start date (YYYY-MM-DD), defaults to 30 days ago",
+      inputSchema: t.Object(
+        {
+          startDate: t.Optional(t.String({ description: "Start date (YYYY-MM-DD), defaults to 30 days ago" })),
+          endDate: t.Optional(t.String({ description: "End date (YYYY-MM-DD), defaults to today" })),
         },
-        endDate: {
-          type: "string",
-          required: false,
-          description: "End date (YYYY-MM-DD), defaults to today",
-        },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const p = (input ?? {}) as Record<string, unknown>;
         const qs: Record<string, unknown> = {};
@@ -216,21 +204,15 @@ export default function nasa(rl: CodemodePluginAPI) {
   rl.registerAction("donki.interplanetaryShock", {
     access: "read",
     description: "DONKI Interplanetary Shock data",
-    inputSchema: {
-      startDate: { type: "string", required: false },
-      endDate: { type: "string", required: false },
-      location: {
-        type: "string",
-        required: false,
-        description: "ALL (default), earth, MESSENGER, STEREO A, STEREO B",
+    inputSchema: t.Object(
+      {
+        startDate: t.Optional(t.String()),
+        endDate: t.Optional(t.String()),
+        location: t.Optional(t.String({ description: "ALL (default), earth, MESSENGER, STEREO A, STEREO B" })),
+        catalog: t.Optional(t.String({ description: "ALL (default), SWRC_CATALOG, WINSLOW_MESSENGER_ICME_CATALOG" })),
       },
-      catalog: {
-        type: "string",
-        required: false,
-        description:
-          "ALL (default), SWRC_CATALOG, WINSLOW_MESSENGER_ICME_CATALOG",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -247,20 +229,15 @@ export default function nasa(rl: CodemodePluginAPI) {
   rl.registerAction("earthAssets.get", {
     access: "read",
     description: "Get Earth asset metadata for a location",
-    inputSchema: {
-      lat: { type: "number", required: true, description: "Latitude" },
-      lon: { type: "number", required: true, description: "Longitude" },
-      date: {
-        type: "string",
-        required: false,
-        description: "Date (YYYY-MM-DD)",
+    inputSchema: t.Object(
+      {
+        lat: t.Number({ description: "Latitude" }),
+        lon: t.Number({ description: "Longitude" }),
+        date: t.Optional(t.String({ description: "Date (YYYY-MM-DD)" })),
+        dim: t.Optional(t.Number({ description: "Width/height in degrees (default 0.025)" })),
       },
-      dim: {
-        type: "number",
-        required: false,
-        description: "Width/height in degrees (default 0.025)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { lat, lon, date, dim } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { lat, lon, dim: dim ?? 0.025 };

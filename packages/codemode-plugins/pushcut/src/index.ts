@@ -1,5 +1,6 @@
 import { credentialJson, pathSegment, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { pushcutCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function pushcut(rl: CodemodePluginAPI) {
   rl.setName("pushcut");
@@ -18,33 +19,16 @@ export default function pushcut(rl: CodemodePluginAPI) {
   rl.registerAction("notification.send", {
     access: "write",
     description: "Send a Pushcut notification",
-    inputSchema: {
-      notificationName: {
-        type: "string",
-        required: true,
-        description: "Notification name or ID",
+    inputSchema: t.Object(
+      {
+        notificationName: t.String({ description: "Notification name or ID" }),
+        text: t.Optional(t.String({ description: "Override notification text" })),
+        title: t.Optional(t.String({ description: "Override notification title" })),
+        input: t.Optional(t.String({ description: "Value passed as input to the action" })),
+        devices: t.Optional(t.Array(t.Unknown(), { description: "Array of device IDs (default: all)" })),
       },
-      text: {
-        type: "string",
-        required: false,
-        description: "Override notification text",
-      },
-      title: {
-        type: "string",
-        required: false,
-        description: "Override notification title",
-      },
-      input: {
-        type: "string",
-        required: false,
-        description: "Value passed as input to the action",
-      },
-      devices: {
-        type: "object",
-        required: false,
-        description: "Array of device IDs (default: all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};

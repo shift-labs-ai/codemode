@@ -6,6 +6,8 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { zammadCredential } from "./credentials.js";
+import * as t from "typebox";
+import type { TSchema } from "typebox";
 
 async function api(
   ctx: ActionContext,
@@ -27,15 +29,12 @@ function registerCrud(
   rl: CodemodePluginAPI,
   resource: string,
   plural: string,
-  createSchema: Record<
-    string,
-    { type: string; required: boolean; description?: string }
-  >,
+  createSchema: Record<string, TSchema>,
 ) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: createSchema,
+    inputSchema: t.Object(createSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       return api(ctx, "POST", plural, input as Record<string, unknown>);
     },
@@ -44,7 +43,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -57,7 +61,12 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${plural}`,
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { per_page: p.limit ?? 100 };
@@ -68,10 +77,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -86,7 +98,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -118,15 +135,15 @@ export default function zammad(rl: CodemodePluginAPI) {
   });
 
   registerCrud(rl, "user", "users", {
-    firstname: { type: "string", required: true },
-    lastname: { type: "string", required: true },
-    email: { type: "string", required: false },
+    firstname: t.String(),
+    lastname: t.String(),
+    email: t.Optional(t.String()),
   });
   registerCrud(rl, "organization", "organizations", {
-    name: { type: "string", required: true },
+    name: t.String(),
   });
   registerCrud(rl, "group", "groups", {
-    name: { type: "string", required: true },
+    name: t.String(),
   });
 
   // ── Ticket (special: includes article) ──────────────
@@ -134,18 +151,17 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.create", {
     access: "write",
     description: "Create a ticket",
-    inputSchema: {
-      title: { type: "string", required: true },
-      group: { type: "string", required: true },
-      customer: {
-        type: "string",
-        required: true,
-        description: "Customer email",
+    inputSchema: t.Object(
+      {
+        title: t.String(),
+        group: t.String(),
+        customer: t.String({ description: "Customer email" }),
+        articleBody: t.String(),
+        articleSubject: t.Optional(t.String()),
+        articleInternal: t.Optional(t.Boolean()),
       },
-      articleBody: { type: "string", required: true },
-      articleSubject: { type: "string", required: false },
-      articleInternal: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -163,7 +179,12 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.get", {
     access: "read",
     description: "Get a ticket with articles",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const id = (input as Record<string, unknown>).id;
       const ticket = (await api(
@@ -183,7 +204,12 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.list", {
     access: "read",
     description: "List tickets",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {
         per_page: ((input ?? {}) as Record<string, unknown>).limit ?? 100,
@@ -195,10 +221,13 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.update", {
     access: "write",
     description: "Update a ticket",
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -213,7 +242,12 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.delete", {
     access: "write",
     description: "Delete a ticket",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -229,7 +263,7 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("user.getSelf", {
     access: "read",
     description: "Get the current user",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "GET", "users/me");
     },
@@ -238,10 +272,13 @@ export default function zammad(rl: CodemodePluginAPI) {
   rl.registerAction("user.search", {
     access: "read",
     description: "Search users",
-    inputSchema: {
-      query: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        query: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { query: p.query };

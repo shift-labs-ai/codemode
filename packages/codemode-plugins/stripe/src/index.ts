@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { stripeCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** Stripe's form keys for nested objects: `metadata[plan]`. */
 function flatten(
@@ -55,7 +56,7 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("balance.get", {
     access: "read",
     description: "Get current balance",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return apiRequest(ctx, "GET", "balance");
     },
@@ -66,12 +67,15 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customer.create", {
     access: "write",
     description: "Create a customer",
-    inputSchema: {
-      name: { type: "string", required: true },
-      email: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        email: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -85,7 +89,12 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customer.get", {
     access: "read",
     description: "Get a customer by ID",
-    inputSchema: { customerId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -98,10 +107,13 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customer.list", {
     access: "read",
     description: "List customers",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      email: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        email: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -121,13 +133,16 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customer.update", {
     access: "write",
     description: "Update a customer",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      name: { type: "string", required: false },
-      email: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        name: t.Optional(t.String()),
+        email: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { customerId, ...fields } = input as Record<string, unknown>;
       return apiRequest(
@@ -142,7 +157,12 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customer.delete", {
     access: "write",
     description: "Delete a customer",
-    inputSchema: { customerId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -157,21 +177,16 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("charge.create", {
     access: "write",
     description: "Create a charge",
-    inputSchema: {
-      amount: {
-        type: "number",
-        required: true,
-        description: "Amount in smallest currency unit (e.g. cents)",
+    inputSchema: t.Object(
+      {
+        amount: t.Number({ description: "Amount in smallest currency unit (e.g. cents)" }),
+        currency: t.String(),
+        source: t.String({ description: "Payment source token or ID" }),
+        customer: t.Optional(t.String()),
+        description: t.Optional(t.String()),
       },
-      currency: { type: "string", required: true },
-      source: {
-        type: "string",
-        required: true,
-        description: "Payment source token or ID",
-      },
-      customer: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -185,7 +200,12 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("charge.get", {
     access: "read",
     description: "Get a charge by ID",
-    inputSchema: { chargeId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        chargeId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -198,7 +218,12 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("charge.list", {
     access: "read",
     description: "List charges",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -217,10 +242,13 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("charge.update", {
     access: "write",
     description: "Update a charge",
-    inputSchema: {
-      chargeId: { type: "string", required: true },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        chargeId: t.String(),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { chargeId, ...fields } = input as Record<string, unknown>;
       return apiRequest(
@@ -237,20 +265,15 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("coupon.create", {
     access: "write",
     description: "Create a coupon",
-    inputSchema: {
-      duration: {
-        type: "string",
-        required: true,
-        description: "forever, once, or repeating",
+    inputSchema: t.Object(
+      {
+        duration: t.String({ description: "forever, once, or repeating" }),
+        percentOff: t.Optional(t.Number()),
+        amountOff: t.Optional(t.Number({ description: "In smallest currency unit" })),
+        currency: t.Optional(t.String()),
       },
-      percentOff: { type: "number", required: false },
-      amountOff: {
-        type: "number",
-        required: false,
-        description: "In smallest currency unit",
-      },
-      currency: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { duration: p.duration };
@@ -264,7 +287,12 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("coupon.list", {
     access: "read",
     description: "List coupons",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -285,14 +313,13 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customerCard.add", {
     access: "write",
     description: "Add a card to a customer",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      token: {
-        type: "string",
-        required: true,
-        description: "Card token from Stripe.js/Elements",
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        token: t.String({ description: "Card token from Stripe.js/Elements" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -309,10 +336,13 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customerCard.get", {
     access: "read",
     description: "Get a customer's card/source",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      sourceId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        sourceId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -326,10 +356,13 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("customerCard.remove", {
     access: "write",
     description: "Remove a card from a customer",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -345,12 +378,15 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("source.create", {
     access: "write",
     description: "Create a source and attach to customer",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      type: { type: "string", required: true },
-      amount: { type: "number", required: true },
-      currency: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        type: t.String(),
+        amount: t.Number(),
+        currency: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const source = (await apiRequest(ctx, "POST", "sources", {
@@ -373,7 +409,12 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("source.get", {
     access: "read",
     description: "Get a source by ID",
-    inputSchema: { sourceId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        sourceId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -386,10 +427,13 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("source.delete", {
     access: "write",
     description: "Detach a source from a customer",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      sourceId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        sourceId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -405,12 +449,15 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("token.createCard", {
     access: "write",
     description: "Create a card token",
-    inputSchema: {
-      number: { type: "string", required: true },
-      expMonth: { type: "number", required: true },
-      expYear: { type: "number", required: true },
-      cvc: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        number: t.String(),
+        expMonth: t.Number(),
+        expYear: t.Number(),
+        cvc: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "tokens", {
@@ -429,17 +476,16 @@ export default function stripe(rl: CodemodePluginAPI) {
   rl.registerAction("meterEvent.create", {
     access: "write",
     description: "Create a billing meter event",
-    inputSchema: {
-      eventName: { type: "string", required: true },
-      customerId: { type: "string", required: true },
-      value: { type: "number", required: true },
-      identifier: { type: "string", required: false },
-      timestamp: {
-        type: "string",
-        required: false,
-        description: "ISO datetime",
+    inputSchema: t.Object(
+      {
+        eventName: t.String(),
+        customerId: t.String(),
+        value: t.Number(),
+        identifier: t.Optional(t.String()),
+        timestamp: t.Optional(t.String({ description: "ISO datetime" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

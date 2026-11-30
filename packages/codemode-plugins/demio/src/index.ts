@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { demioCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -48,14 +49,13 @@ export default function demio(rl: CodemodePluginAPI) {
   rl.registerAction("event.get", {
     access: "read",
     description: "Get an event (optionally a specific session/date)",
-    inputSchema: {
-      eventId: { type: "string", required: true, description: "Event ID" },
-      dateId: {
-        type: "string",
-        required: false,
-        description: "Date/session ID (for specific session)",
+    inputSchema: t.Object(
+      {
+        eventId: t.String({ description: "Event ID" }),
+        dateId: t.Optional(t.String({ description: "Date/session ID (for specific session)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventId, dateId } = input as { eventId: string; dateId?: string };
       if (dateId) {
@@ -72,14 +72,13 @@ export default function demio(rl: CodemodePluginAPI) {
   rl.registerAction("event.list", {
     access: "read",
     description: "List events",
-    inputSchema: {
-      type: {
-        type: "string",
-        required: false,
-        description: "Filter: upcoming, past, all",
+    inputSchema: t.Object(
+      {
+        type: t.Optional(t.String({ description: "Filter: upcoming, past, all" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { type, limit } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -99,26 +98,17 @@ export default function demio(rl: CodemodePluginAPI) {
   rl.registerAction("event.register", {
     access: "write",
     description: "Register a person for an event",
-    inputSchema: {
-      eventId: { type: "string", required: true, description: "Event ID" },
-      email: {
-        type: "string",
-        required: true,
-        description: "Registrant email",
+    inputSchema: t.Object(
+      {
+        eventId: t.String({ description: "Event ID" }),
+        email: t.String({ description: "Registrant email" }),
+        firstName: t.String({ description: "First name" }),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        dateId: t.Optional(t.String({ description: "Specific session date ID" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom field key-value pairs" })),
       },
-      firstName: { type: "string", required: true, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      dateId: {
-        type: "string",
-        required: false,
-        description: "Specific session date ID",
-      },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom field key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { eventId, email, firstName, lastName, dateId, customFields } =
         input as Record<string, unknown>;
@@ -137,18 +127,13 @@ export default function demio(rl: CodemodePluginAPI) {
   rl.registerAction("report.getParticipants", {
     access: "read",
     description: "Get participants report for a session",
-    inputSchema: {
-      dateId: {
-        type: "string",
-        required: true,
-        description: "Session/date ID",
+    inputSchema: t.Object(
+      {
+        dateId: t.String({ description: "Session/date ID" }),
+        status: t.Optional(t.String({ description: "Filter: attended, did-not-attend, banned, left-early" })),
       },
-      status: {
-        type: "string",
-        required: false,
-        description: "Filter: attended, did-not-attend, banned, left-early",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dateId, status } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};

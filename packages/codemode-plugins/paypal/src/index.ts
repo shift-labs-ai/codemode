@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { paypalCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -52,22 +53,16 @@ export default function paypal(rl: CodemodePluginAPI) {
   rl.registerAction("payout.create", {
     access: "write",
     description: "Create a batch payout",
-    inputSchema: {
-      senderBatchId: {
-        type: "string",
-        required: true,
-        description: "Unique batch ID",
+    inputSchema: t.Object(
+      {
+        senderBatchId: t.String({ description: "Unique batch ID" }),
+        items: t.Array(t.Unknown(), { description: "Array of payout items [{receiver, amount: {value, currency}, recipient_type, note}]" }),
+        emailSubject: t.Optional(t.String()),
+        emailMessage: t.Optional(t.String()),
+        note: t.Optional(t.String()),
       },
-      items: {
-        type: "object",
-        required: true,
-        description:
-          "Array of payout items [{receiver, amount: {value, currency}, recipient_type, note}]",
-      },
-      emailSubject: { type: "string", required: false },
-      emailMessage: { type: "string", required: false },
-      note: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const header: Record<string, unknown> = {
@@ -86,14 +81,13 @@ export default function paypal(rl: CodemodePluginAPI) {
   rl.registerAction("payout.get", {
     access: "read",
     description: "Get a batch payout by ID (returns items)",
-    inputSchema: {
-      payoutBatchId: { type: "string", required: true },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max items to return",
+    inputSchema: t.Object(
+      {
+        payoutBatchId: t.String(),
+        limit: t.Optional(t.Number({ description: "Max items to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -112,7 +106,12 @@ export default function paypal(rl: CodemodePluginAPI) {
   rl.registerAction("payoutItem.get", {
     access: "read",
     description: "Get a payout item by ID",
-    inputSchema: { payoutItemId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        payoutItemId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { payoutItemId } = input as Record<string, unknown>;
       return apiRequest(
@@ -126,7 +125,12 @@ export default function paypal(rl: CodemodePluginAPI) {
   rl.registerAction("payoutItem.cancel", {
     access: "write",
     description: "Cancel an unclaimed payout item",
-    inputSchema: { payoutItemId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        payoutItemId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { payoutItemId } = input as Record<string, unknown>;
       return apiRequest(

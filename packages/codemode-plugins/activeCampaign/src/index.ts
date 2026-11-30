@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { activeCampaignCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -79,17 +80,16 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create a new contact (or update if exists with updateIfExists flag)",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Contact email" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      phone: { type: "string", required: false, description: "Phone number" },
-      updateIfExists: {
-        type: "boolean",
-        required: false,
-        description: "Update if contact exists",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Contact email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+        updateIfExists: t.Optional(t.Boolean({ description: "Update if contact exists" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, firstName, lastName, phone, updateIfExists, ...rest } =
         input as Record<string, unknown>;
@@ -105,9 +105,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId } = input as { contactId: string };
       return apiRequest(ctx, "GET", `contacts/${pathSegment(contactId)}`);
@@ -117,13 +120,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List all contacts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "contacts", "contacts", limit);
@@ -133,13 +135,16 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      email: { type: "string", required: false, description: "Email" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      phone: { type: "string", required: false, description: "Phone number" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        email: t.Optional(t.String({ description: "Email" })),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `contacts/${pathSegment(contactId)}`, {
@@ -151,9 +156,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId } = input as { contactId: string };
       return apiRequest(ctx, "DELETE", `contacts/${pathSegment(contactId)}`);
@@ -165,9 +173,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("account.create", {
     access: "write",
     description: "Create a new account",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Account name" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Account name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, ...rest } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "accounts", {
@@ -179,9 +190,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("account.get", {
     access: "read",
     description: "Get an account by ID",
-    inputSchema: {
-      accountId: { type: "string", required: true, description: "Account ID" },
-    },
+    inputSchema: t.Object(
+      {
+        accountId: t.String({ description: "Account ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { accountId } = input as { accountId: string };
       return apiRequest(ctx, "GET", `accounts/${pathSegment(accountId)}`);
@@ -191,13 +205,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("account.list", {
     access: "read",
     description: "List all accounts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "accounts", "accounts", limit);
@@ -207,10 +220,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("account.update", {
     access: "write",
     description: "Update an account",
-    inputSchema: {
-      accountId: { type: "string", required: true, description: "Account ID" },
-      name: { type: "string", required: false, description: "Account name" },
-    },
+    inputSchema: t.Object(
+      {
+        accountId: t.String({ description: "Account ID" }),
+        name: t.Optional(t.String({ description: "Account name" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { accountId, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `accounts/${pathSegment(accountId)}`, {
@@ -222,9 +238,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("account.delete", {
     access: "write",
     description: "Delete an account",
-    inputSchema: {
-      accountId: { type: "string", required: true, description: "Account ID" },
-    },
+    inputSchema: t.Object(
+      {
+        accountId: t.String({ description: "Account ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { accountId } = input as { accountId: string };
       return apiRequest(ctx, "DELETE", `accounts/${pathSegment(accountId)}`);
@@ -236,11 +255,14 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("accountContact.create", {
     access: "write",
     description: "Associate a contact with an account",
-    inputSchema: {
-      contact: { type: "string", required: true, description: "Contact ID" },
-      account: { type: "string", required: true, description: "Account ID" },
-      jobTitle: { type: "string", required: false, description: "Job title" },
-    },
+    inputSchema: t.Object(
+      {
+        contact: t.String({ description: "Contact ID" }),
+        account: t.String({ description: "Account ID" }),
+        jobTitle: t.Optional(t.String({ description: "Job title" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contact, account, ...rest } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "accountContacts", {
@@ -252,14 +274,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("accountContact.update", {
     access: "write",
     description: "Update an account-contact association",
-    inputSchema: {
-      accountContactId: {
-        type: "string",
-        required: true,
-        description: "Account Contact ID",
+    inputSchema: t.Object(
+      {
+        accountContactId: t.String({ description: "Account Contact ID" }),
+        jobTitle: t.Optional(t.String({ description: "Job title" })),
       },
-      jobTitle: { type: "string", required: false, description: "Job title" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { accountContactId, ...fields } = input as Record<string, unknown>;
       return apiRequest(
@@ -276,13 +297,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("accountContact.delete", {
     access: "write",
     description: "Remove a contact from an account",
-    inputSchema: {
-      accountContactId: {
-        type: "string",
-        required: true,
-        description: "Account Contact ID",
+    inputSchema: t.Object(
+      {
+        accountContactId: t.String({ description: "Account Contact ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { accountContactId } = input as { accountContactId: string };
       return apiRequest(
@@ -298,10 +318,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contactTag.add", {
     access: "write",
     description: "Add a tag to a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      tagId: { type: "string", required: true, description: "Tag ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        tagId: t.String({ description: "Tag ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, tagId } = input as {
         contactId: string;
@@ -316,13 +339,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contactTag.remove", {
     access: "write",
     description: "Remove a tag from a contact",
-    inputSchema: {
-      contactTagId: {
-        type: "string",
-        required: true,
-        description: "Contact Tag ID",
+    inputSchema: t.Object(
+      {
+        contactTagId: t.String({ description: "Contact Tag ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactTagId } = input as { contactTagId: string };
       return apiRequest(
@@ -338,10 +360,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.add", {
     access: "write",
     description: "Add a contact to a list",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, listId } = input as {
         contactId: string;
@@ -356,10 +381,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.remove", {
     access: "write",
     description: "Remove a contact from a list",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, listId } = input as {
         contactId: string;
@@ -376,13 +404,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("list.list", {
     access: "read",
     description: "List all lists",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "lists", "lists", limit);
@@ -394,14 +421,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("tag.create", {
     access: "write",
     description: "Create a new tag",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Tag name" },
-      tagType: {
-        type: "string",
-        required: true,
-        description: "Tag type (contact, template, etc)",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Tag name" }),
+        tagType: t.String({ description: "Tag type (contact, template, etc)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, tagType, ...rest } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "tags", {
@@ -413,9 +439,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("tag.get", {
     access: "read",
     description: "Get a tag by ID",
-    inputSchema: {
-      tagId: { type: "string", required: true, description: "Tag ID" },
-    },
+    inputSchema: t.Object(
+      {
+        tagId: t.String({ description: "Tag ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId } = input as { tagId: string };
       return apiRequest(ctx, "GET", `tags/${pathSegment(tagId)}`);
@@ -425,13 +454,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List all tags",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "tags", "tags", limit);
@@ -441,11 +469,14 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("tag.update", {
     access: "write",
     description: "Update a tag",
-    inputSchema: {
-      tagId: { type: "string", required: true, description: "Tag ID" },
-      name: { type: "string", required: false, description: "Tag name" },
-      tagType: { type: "string", required: false, description: "Tag type" },
-    },
+    inputSchema: t.Object(
+      {
+        tagId: t.String({ description: "Tag ID" }),
+        name: t.Optional(t.String({ description: "Tag name" })),
+        tagType: t.Optional(t.String({ description: "Tag type" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId, name, tagType, ...rest } = input as Record<
         string,
@@ -463,9 +494,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("tag.delete", {
     access: "write",
     description: "Delete a tag",
-    inputSchema: {
-      tagId: { type: "string", required: true, description: "Tag ID" },
-    },
+    inputSchema: t.Object(
+      {
+        tagId: t.String({ description: "Tag ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId } = input as { tagId: string };
       return apiRequest(ctx, "DELETE", `tags/${pathSegment(tagId)}`);
@@ -477,27 +511,18 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.create", {
     access: "write",
     description: "Create a new deal",
-    inputSchema: {
-      title: { type: "string", required: true, description: "Deal title" },
-      contact: { type: "string", required: true, description: "Contact ID" },
-      value: {
-        type: "number",
-        required: true,
-        description: "Deal value in cents",
+    inputSchema: t.Object(
+      {
+        title: t.String({ description: "Deal title" }),
+        contact: t.String({ description: "Contact ID" }),
+        value: t.Number({ description: "Deal value in cents" }),
+        currency: t.String({ description: "Currency code (e.g. USD)" }),
+        group: t.Optional(t.String({ description: "Pipeline/group ID" })),
+        stage: t.Optional(t.String({ description: "Stage ID" })),
+        owner: t.Optional(t.String({ description: "Owner ID" })),
       },
-      currency: {
-        type: "string",
-        required: true,
-        description: "Currency code (e.g. USD)",
-      },
-      group: {
-        type: "string",
-        required: false,
-        description: "Pipeline/group ID",
-      },
-      stage: { type: "string", required: false, description: "Stage ID" },
-      owner: { type: "string", required: false, description: "Owner ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { title, contact, value, currency, ...rest } = input as Record<
         string,
@@ -512,9 +537,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.get", {
     access: "read",
     description: "Get a deal by ID",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId } = input as { dealId: string };
       return apiRequest(ctx, "GET", `deals/${pathSegment(dealId)}`);
@@ -524,13 +552,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.list", {
     access: "read",
     description: "List all deals",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "deals", "deals", limit);
@@ -540,15 +567,14 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.update", {
     access: "write",
     description: "Update a deal",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-      title: { type: "string", required: false, description: "Deal title" },
-      value: {
-        type: "number",
-        required: false,
-        description: "Deal value in cents",
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+        title: t.Optional(t.String({ description: "Deal title" })),
+        value: t.Optional(t.Number({ description: "Deal value in cents" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `deals/${pathSegment(dealId)}`, {
@@ -560,9 +586,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.delete", {
     access: "write",
     description: "Delete a deal",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId } = input as { dealId: string };
       return apiRequest(ctx, "DELETE", `deals/${pathSegment(dealId)}`);
@@ -572,10 +601,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.createNote", {
     access: "write",
     description: "Add a note to a deal",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-      note: { type: "string", required: true, description: "Note content" },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+        note: t.String({ description: "Note content" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId, note } = input as { dealId: string; note: string };
       return apiRequest(ctx, "POST", `deals/${pathSegment(dealId)}/notes`, {
@@ -587,11 +619,14 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("deal.updateNote", {
     access: "write",
     description: "Update a note on a deal",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-      noteId: { type: "string", required: true, description: "Note ID" },
-      note: { type: "string", required: true, description: "Note content" },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+        noteId: t.String({ description: "Note ID" }),
+        note: t.String({ description: "Note content" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId, noteId, note } = input as {
         dealId: string;
@@ -614,17 +649,16 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("connection.create", {
     access: "write",
     description: "Create a new connection (e-commerce integration)",
-    inputSchema: {
-      service: { type: "string", required: true, description: "Service name" },
-      externalid: {
-        type: "string",
-        required: true,
-        description: "External ID",
+    inputSchema: t.Object(
+      {
+        service: t.String({ description: "Service name" }),
+        externalid: t.String({ description: "External ID" }),
+        name: t.String({ description: "Connection name" }),
+        logoUrl: t.String({ description: "Logo URL" }),
+        linkUrl: t.String({ description: "Link URL" }),
       },
-      name: { type: "string", required: true, description: "Connection name" },
-      logoUrl: { type: "string", required: true, description: "Logo URL" },
-      linkUrl: { type: "string", required: true, description: "Link URL" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", "connections", {
         connection: input as Record<string, unknown>,
@@ -635,13 +669,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("connection.get", {
     access: "read",
     description: "Get a connection by ID",
-    inputSchema: {
-      connectionId: {
-        type: "string",
-        required: true,
-        description: "Connection ID",
+    inputSchema: t.Object(
+      {
+        connectionId: t.String({ description: "Connection ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { connectionId } = input as { connectionId: string };
       return apiRequest(ctx, "GET", `connections/${pathSegment(connectionId)}`);
@@ -651,13 +684,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("connection.list", {
     access: "read",
     description: "List all connections",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "connections", "connections", limit);
@@ -667,13 +699,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("connection.update", {
     access: "write",
     description: "Update a connection",
-    inputSchema: {
-      connectionId: {
-        type: "string",
-        required: true,
-        description: "Connection ID",
+    inputSchema: t.Object(
+      {
+        connectionId: t.String({ description: "Connection ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { connectionId, ...fields } = input as Record<string, unknown>;
       return apiRequest(
@@ -690,13 +721,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("connection.delete", {
     access: "write",
     description: "Delete a connection",
-    inputSchema: {
-      connectionId: {
-        type: "string",
-        required: true,
-        description: "Connection ID",
+    inputSchema: t.Object(
+      {
+        connectionId: t.String({ description: "Connection ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { connectionId } = input as { connectionId: string };
       return apiRequest(
@@ -712,24 +742,15 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomCustomer.create", {
     access: "write",
     description: "Create an e-commerce customer",
-    inputSchema: {
-      connectionid: {
-        type: "string",
-        required: true,
-        description: "Connection ID",
+    inputSchema: t.Object(
+      {
+        connectionid: t.String({ description: "Connection ID" }),
+        externalid: t.String({ description: "External customer ID" }),
+        email: t.String({ description: "Customer email" }),
+        acceptsMarketing: t.Optional(t.Boolean({ description: "Accepts marketing" })),
       },
-      externalid: {
-        type: "string",
-        required: true,
-        description: "External customer ID",
-      },
-      email: { type: "string", required: true, description: "Customer email" },
-      acceptsMarketing: {
-        type: "boolean",
-        required: false,
-        description: "Accepts marketing",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { acceptsMarketing, ...rest } = input as Record<string, unknown>;
       const customer: Record<string, unknown> = { ...rest };
@@ -745,13 +766,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomCustomer.get", {
     access: "read",
     description: "Get an e-commerce customer by ID",
-    inputSchema: {
-      customerId: {
-        type: "string",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.String({ description: "Customer ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { customerId } = input as { customerId: string };
       return apiRequest(ctx, "GET", `ecomCustomers/${pathSegment(customerId)}`);
@@ -761,13 +781,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomCustomer.list", {
     access: "read",
     description: "List all e-commerce customers",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "ecomCustomers", "ecomCustomers", limit);
@@ -777,18 +796,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomCustomer.update", {
     access: "write",
     description: "Update an e-commerce customer",
-    inputSchema: {
-      customerId: {
-        type: "string",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.String({ description: "Customer ID" }),
+        acceptsMarketing: t.Optional(t.Boolean({ description: "Accepts marketing" })),
       },
-      acceptsMarketing: {
-        type: "boolean",
-        required: false,
-        description: "Accepts marketing",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { customerId, acceptsMarketing, ...rest } = input as Record<
         string,
@@ -812,13 +826,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomCustomer.delete", {
     access: "write",
     description: "Delete an e-commerce customer",
-    inputSchema: {
-      customerId: {
-        type: "string",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.String({ description: "Customer ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { customerId } = input as { customerId: string };
       return apiRequest(
@@ -834,40 +847,19 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrder.create", {
     access: "write",
     description: "Create an e-commerce order",
-    inputSchema: {
-      source: { type: "string", required: true, description: "Order source" },
-      email: { type: "string", required: true, description: "Customer email" },
-      totalPrice: {
-        type: "number",
-        required: true,
-        description: "Total price in cents",
+    inputSchema: t.Object(
+      {
+        source: t.String({ description: "Order source" }),
+        email: t.String({ description: "Customer email" }),
+        totalPrice: t.Number({ description: "Total price in cents" }),
+        currency: t.String({ description: "Currency code (e.g. USD)" }),
+        externalCreatedDate: t.String({ description: "ISO date string" }),
+        connectionid: t.String({ description: "Connection ID" }),
+        customerid: t.String({ description: "Customer ID" }),
+        orderProducts: t.Optional(t.Array(t.Unknown(), { description: "Array of order products" })),
       },
-      currency: {
-        type: "string",
-        required: true,
-        description: "Currency code (e.g. USD)",
-      },
-      externalCreatedDate: {
-        type: "string",
-        required: true,
-        description: "ISO date string",
-      },
-      connectionid: {
-        type: "string",
-        required: true,
-        description: "Connection ID",
-      },
-      customerid: {
-        type: "string",
-        required: true,
-        description: "Customer ID",
-      },
-      orderProducts: {
-        type: "array",
-        required: false,
-        description: "Array of order products",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { currency, ...rest } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "ecomOrders", {
@@ -879,9 +871,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrder.get", {
     access: "read",
     description: "Get an e-commerce order by ID",
-    inputSchema: {
-      orderId: { type: "string", required: true, description: "Order ID" },
-    },
+    inputSchema: t.Object(
+      {
+        orderId: t.String({ description: "Order ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { orderId } = input as { orderId: string };
       return apiRequest(ctx, "GET", `ecomOrders/${pathSegment(orderId)}`);
@@ -891,13 +886,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrder.list", {
     access: "read",
     description: "List all e-commerce orders",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "ecomOrders", "ecomOrders", limit);
@@ -907,9 +901,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrder.update", {
     access: "write",
     description: "Update an e-commerce order",
-    inputSchema: {
-      orderId: { type: "string", required: true, description: "Order ID" },
-    },
+    inputSchema: t.Object(
+      {
+        orderId: t.String({ description: "Order ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { orderId, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `ecomOrders/${pathSegment(orderId)}`, {
@@ -921,9 +918,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrder.delete", {
     access: "write",
     description: "Delete an e-commerce order",
-    inputSchema: {
-      orderId: { type: "string", required: true, description: "Order ID" },
-    },
+    inputSchema: t.Object(
+      {
+        orderId: t.String({ description: "Order ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { orderId } = input as { orderId: string };
       return apiRequest(ctx, "DELETE", `ecomOrders/${pathSegment(orderId)}`);
@@ -935,9 +935,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrderProduct.getByProductId", {
     access: "read",
     description: "Get an order product by product ID",
-    inputSchema: {
-      productId: { type: "string", required: true, description: "Product ID" },
-    },
+    inputSchema: t.Object(
+      {
+        productId: t.String({ description: "Product ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { productId } = input as { productId: string };
       return apiRequest(
@@ -951,9 +954,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrderProduct.getByOrderId", {
     access: "read",
     description: "Get order products for an order",
-    inputSchema: {
-      orderId: { type: "string", required: true, description: "Order ID" },
-    },
+    inputSchema: t.Object(
+      {
+        orderId: t.String({ description: "Order ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { orderId } = input as { orderId: string };
       return apiRequest(
@@ -967,13 +973,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
   rl.registerAction("ecomOrderProduct.list", {
     access: "read",
     description: "List all e-commerce order products",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginate(ctx, "ecomOrderProducts", "ecomOrderProducts", limit);

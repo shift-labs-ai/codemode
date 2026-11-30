@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { GITHUB_API_VERSION, githubCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function gh(
   ctx: ActionContext,
@@ -57,20 +58,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get a file's content from a repository",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        path: t.String({ description: "File path" }),
+        ref: t.Optional(t.String({ description: "Branch, tag, or commit SHA" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      path: { type: "string", required: true, description: "File path" },
-      ref: {
-        type: "string",
-        required: false,
-        description: "Branch, tag, or commit SHA",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, path, ref } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -88,31 +84,18 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("file.createOrUpdate", {
     access: "write",
     description: "Create or update a file in a repository",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        path: t.String({ description: "File path" }),
+        content: t.String({ description: "File content (will be base64 encoded)" }),
+        message: t.String({ description: "Commit message" }),
+        sha: t.Optional(t.String({ description: "SHA of file being replaced (required for updates)" })),
+        branch: t.Optional(t.String({ description: "Branch name" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      path: { type: "string", required: true, description: "File path" },
-      content: {
-        type: "string",
-        required: true,
-        description: "File content (will be base64 encoded)",
-      },
-      message: {
-        type: "string",
-        required: true,
-        description: "Commit message",
-      },
-      sha: {
-        type: "string",
-        required: false,
-        description: "SHA of file being replaced (required for updates)",
-      },
-      branch: { type: "string", required: false, description: "Branch name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, path, content, message, sha, branch } =
         input as Record<string, unknown>;
@@ -134,26 +117,17 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file from a repository",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        path: t.String({ description: "File path" }),
+        sha: t.String({ description: "SHA of file to delete" }),
+        message: t.String({ description: "Commit message" }),
+        branch: t.Optional(t.String({ description: "Branch name" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      path: { type: "string", required: true, description: "File path" },
-      sha: {
-        type: "string",
-        required: true,
-        description: "SHA of file to delete",
-      },
-      message: {
-        type: "string",
-        required: true,
-        description: "Commit message",
-      },
-      branch: { type: "string", required: false, description: "Branch name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, path, sha, message, branch } = input as Record<
         string,
@@ -173,24 +147,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List contents of a directory",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        path: t.Optional(t.String({ description: "Directory path (default: root)" })),
+        ref: t.Optional(t.String({ description: "Branch, tag, or SHA" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      path: {
-        type: "string",
-        required: false,
-        description: "Directory path (default: root)",
-      },
-      ref: {
-        type: "string",
-        required: false,
-        description: "Branch, tag, or SHA",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, path, ref } = (input ?? {}) as Record<
         string,
@@ -213,31 +178,18 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("issue.create", {
     access: "write",
     description: "Create an issue",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        title: t.String({ description: "Issue title" }),
+        body: t.Optional(t.String({ description: "Issue body (markdown)" })),
+        labels: t.Optional(t.Array(t.Unknown(), { description: "Label names" })),
+        assignees: t.Optional(t.Array(t.Unknown(), { description: "Assignee usernames" })),
+        milestone: t.Optional(t.Number({ description: "Milestone number" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      title: { type: "string", required: true, description: "Issue title" },
-      body: {
-        type: "string",
-        required: false,
-        description: "Issue body (markdown)",
-      },
-      labels: { type: "array", required: false, description: "Label names" },
-      assignees: {
-        type: "array",
-        required: false,
-        description: "Assignee usernames",
-      },
-      milestone: {
-        type: "number",
-        required: false,
-        description: "Milestone number",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -265,19 +217,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("issue.get", {
     access: "read",
     description: "Get an issue",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        issueNumber: t.Number({ description: "Issue number" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      issueNumber: {
-        type: "number",
-        required: true,
-        description: "Issue number",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, issueNumber } = input as Record<string, unknown>;
       return gh(
@@ -291,24 +238,19 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("issue.update", {
     access: "write",
     description: "Update an issue",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        issueNumber: t.Number({ description: "Issue number" }),
+        title: t.Optional(t.String({ description: "New title" })),
+        body: t.Optional(t.String({ description: "New body" })),
+        state: t.Optional(t.String({ description: "open or closed" })),
+        labels: t.Optional(t.Array(t.Unknown(), { description: "Labels" })),
+        assignees: t.Optional(t.Array(t.Unknown(), { description: "Assignees" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      issueNumber: {
-        type: "number",
-        required: true,
-        description: "Issue number",
-      },
-      title: { type: "string", required: false, description: "New title" },
-      body: { type: "string", required: false, description: "New body" },
-      state: { type: "string", required: false, description: "open or closed" },
-      labels: { type: "array", required: false, description: "Labels" },
-      assignees: { type: "array", required: false, description: "Assignees" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, issueNumber, ...fields } = input as Record<
         string,
@@ -326,24 +268,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("issue.createComment", {
     access: "write",
     description: "Create a comment on an issue",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        issueNumber: t.Number({ description: "Issue number" }),
+        body: t.String({ description: "Comment body (markdown)" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      issueNumber: {
-        type: "number",
-        required: true,
-        description: "Issue number",
-      },
-      body: {
-        type: "string",
-        required: true,
-        description: "Comment body (markdown)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -363,24 +296,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("issue.lock", {
     access: "write",
     description: "Lock an issue",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        issueNumber: t.Number({ description: "Issue number" }),
+        lockReason: t.Optional(t.String({ description: "Reason: off-topic, too heated, resolved, spam" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      issueNumber: {
-        type: "number",
-        required: true,
-        description: "Issue number",
-      },
-      lockReason: {
-        type: "string",
-        required: false,
-        description: "Reason: off-topic, too heated, resolved, spam",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, issueNumber, lockReason } = input as Record<
         string,
@@ -403,36 +327,19 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("release.create", {
     access: "write",
     description: "Create a release",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        tagName: t.String({ description: "Tag name" }),
+        name: t.Optional(t.String({ description: "Release name" })),
+        body: t.Optional(t.String({ description: "Release notes (markdown)" })),
+        draft: t.Optional(t.Boolean({ description: "Create as draft" })),
+        prerelease: t.Optional(t.Boolean({ description: "Mark as pre-release" })),
+        targetCommitish: t.Optional(t.String({ description: "Branch or commit SHA for the tag" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      tagName: { type: "string", required: true, description: "Tag name" },
-      name: { type: "string", required: false, description: "Release name" },
-      body: {
-        type: "string",
-        required: false,
-        description: "Release notes (markdown)",
-      },
-      draft: {
-        type: "boolean",
-        required: false,
-        description: "Create as draft",
-      },
-      prerelease: {
-        type: "boolean",
-        required: false,
-        description: "Mark as pre-release",
-      },
-      targetCommitish: {
-        type: "string",
-        required: false,
-        description: "Branch or commit SHA for the tag",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -462,15 +369,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("release.get", {
     access: "read",
     description: "Get a release",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        releaseId: t.String({ description: "Release ID" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      releaseId: { type: "string", required: true, description: "Release ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, releaseId } = input as Record<string, unknown>;
       return gh(
@@ -484,20 +390,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("release.list", {
     access: "read",
     description: "List releases",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        perPage: t.Optional(t.Number({ description: "Results per page (max: 100)" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page (max: 100)",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, perPage, page } = (input ?? {}) as Record<
         string,
@@ -519,28 +420,19 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("release.update", {
     access: "write",
     description: "Update a release",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        releaseId: t.String({ description: "Release ID" }),
+        tagName: t.Optional(t.String({ description: "New tag name" })),
+        name: t.Optional(t.String({ description: "New name" })),
+        body: t.Optional(t.String({ description: "New release notes" })),
+        draft: t.Optional(t.Boolean({ description: "Draft flag" })),
+        prerelease: t.Optional(t.Boolean({ description: "Pre-release flag" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      releaseId: { type: "string", required: true, description: "Release ID" },
-      tagName: { type: "string", required: false, description: "New tag name" },
-      name: { type: "string", required: false, description: "New name" },
-      body: {
-        type: "string",
-        required: false,
-        description: "New release notes",
-      },
-      draft: { type: "boolean", required: false, description: "Draft flag" },
-      prerelease: {
-        type: "boolean",
-        required: false,
-        description: "Pre-release flag",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -570,15 +462,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("release.delete", {
     access: "write",
     description: "Delete a release",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        releaseId: t.String({ description: "Release ID" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      releaseId: { type: "string", required: true, description: "Release ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, releaseId } = input as Record<string, unknown>;
       await gh(
@@ -596,45 +487,20 @@ export default function github(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "List repository commits, including latest commits on a branch or path",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        sha: t.Optional(t.String({ description: "SHA or branch to start listing commits from" })),
+        path: t.Optional(t.String({ description: "Only commits containing this file path" })),
+        author: t.Optional(t.String({ description: "GitHub username or email address" })),
+        since: t.Optional(t.String({ description: "Only commits after this ISO 8601 timestamp" })),
+        until: t.Optional(t.String({ description: "Only commits before this ISO 8601 timestamp" })),
+        perPage: t.Optional(t.Number({ description: "Results per page (max: 100)" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      sha: {
-        type: "string",
-        required: false,
-        description: "SHA or branch to start listing commits from",
-      },
-      path: {
-        type: "string",
-        required: false,
-        description: "Only commits containing this file path",
-      },
-      author: {
-        type: "string",
-        required: false,
-        description: "GitHub username or email address",
-      },
-      since: {
-        type: "string",
-        required: false,
-        description: "Only commits after this ISO 8601 timestamp",
-      },
-      until: {
-        type: "string",
-        required: false,
-        description: "Only commits before this ISO 8601 timestamp",
-      },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page (max: 100)",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, sha, path, author, since, until, perPage, page } =
         (input ?? {}) as Record<string, unknown>;
@@ -659,19 +525,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("commit.get", {
     access: "read",
     description: "Get a repository commit by SHA, branch, or tag ref",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        ref: t.String({ description: "Commit SHA, branch name, or tag name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      ref: {
-        type: "string",
-        required: true,
-        description: "Commit SHA, branch name, or tag name",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, ref } = input as Record<string, unknown>;
       return gh(
@@ -685,15 +546,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("branch.get", {
     access: "read",
     description: "Get a repository branch, including its latest commit",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        branch: t.String({ description: "Branch name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      branch: { type: "string", required: true, description: "Branch name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, branch } = input as Record<string, unknown>;
       return gh(
@@ -707,14 +567,13 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("repository.get", {
     access: "read",
     description: "Get repository details",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo } = input as { owner: string; repo: string };
       return gh(ctx, "GET", `repos/${pathSegment(owner)}/${pathSegment(repo)}`);
@@ -724,14 +583,13 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("repository.getLicense", {
     access: "read",
     description: "Get a repository's license",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo } = input as { owner: string; repo: string };
       return gh(
@@ -745,40 +603,19 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("repository.listIssues", {
     access: "read",
     description: "List issues for a repository",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        state: t.Optional(t.String({ description: "open, closed, or all" })),
+        labels: t.Optional(t.String({ description: "Comma-separated label names" })),
+        sort: t.Optional(t.String({ description: "created, updated, comments" })),
+        direction: t.Optional(t.String({ description: "asc or desc" })),
+        perPage: t.Optional(t.Number({ description: "Results per page" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      state: {
-        type: "string",
-        required: false,
-        description: "open, closed, or all",
-      },
-      labels: {
-        type: "string",
-        required: false,
-        description: "Comma-separated label names",
-      },
-      sort: {
-        type: "string",
-        required: false,
-        description: "created, updated, comments",
-      },
-      direction: {
-        type: "string",
-        required: false,
-        description: "asc or desc",
-      },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, state, labels, sort, direction, perPage, page } =
         (input ?? {}) as Record<string, unknown>;
@@ -802,35 +639,18 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("repository.listPullRequests", {
     access: "read",
     description: "List pull requests",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        state: t.Optional(t.String({ description: "open, closed, or all" })),
+        sort: t.Optional(t.String({ description: "created, updated, popularity, long-running" })),
+        direction: t.Optional(t.String({ description: "asc or desc" })),
+        perPage: t.Optional(t.Number({ description: "Results per page" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      state: {
-        type: "string",
-        required: false,
-        description: "open, closed, or all",
-      },
-      sort: {
-        type: "string",
-        required: false,
-        description: "created, updated, popularity, long-running",
-      },
-      direction: {
-        type: "string",
-        required: false,
-        description: "asc or desc",
-      },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, state, sort, direction, perPage, page } = (input ??
         {}) as Record<string, unknown>;
@@ -853,14 +673,13 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("repository.listPopularPaths", {
     access: "read",
     description: "List popular content paths (traffic)",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo } = input as { owner: string; repo: string };
       return gh(
@@ -874,14 +693,13 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("repository.listReferrers", {
     access: "read",
     description: "List top referral sources (traffic)",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo } = input as { owner: string; repo: string };
       return gh(
@@ -897,20 +715,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("review.get", {
     access: "read",
     description: "Get a pull request review",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        pullNumber: t.Number({ description: "Pull request number" }),
+        reviewId: t.Number({ description: "Review ID" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      pullNumber: {
-        type: "number",
-        required: true,
-        description: "Pull request number",
-      },
-      reviewId: { type: "number", required: true, description: "Review ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, pullNumber, reviewId } = input as Record<
         string,
@@ -927,19 +740,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("review.list", {
     access: "read",
     description: "List reviews on a pull request",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        pullNumber: t.Number({ description: "Pull request number" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      pullNumber: {
-        type: "number",
-        required: true,
-        description: "Pull request number",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, pullNumber } = input as Record<string, unknown>;
       return gh(
@@ -953,25 +761,16 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("review.create", {
     access: "write",
     description: "Create a review on a pull request",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        pullNumber: t.Number({ description: "Pull request number" }),
+        event: t.String({ description: "APPROVE, REQUEST_CHANGES, or COMMENT" }),
+        body: t.Optional(t.String({ description: "Review body" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      pullNumber: {
-        type: "number",
-        required: true,
-        description: "Pull request number",
-      },
-      event: {
-        type: "string",
-        required: true,
-        description: "APPROVE, REQUEST_CHANGES, or COMMENT",
-      },
-      body: { type: "string", required: false, description: "Review body" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -994,25 +793,16 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("review.update", {
     access: "write",
     description: "Update a review",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        pullNumber: t.Number({ description: "Pull request number" }),
+        reviewId: t.Number({ description: "Review ID" }),
+        body: t.String({ description: "Updated review body" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      pullNumber: {
-        type: "number",
-        required: true,
-        description: "Pull request number",
-      },
-      reviewId: { type: "number", required: true, description: "Review ID" },
-      body: {
-        type: "string",
-        required: true,
-        description: "Updated review body",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -1035,29 +825,16 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("user.listRepos", {
     access: "read",
     description: "List repositories for a user",
-    inputSchema: {
-      username: {
-        type: "string",
-        required: false,
-        description: "Username (omit for authenticated user)",
+    inputSchema: t.Object(
+      {
+        username: t.Optional(t.String({ description: "Username (omit for authenticated user)" })),
+        type: t.Optional(t.String({ description: "all, owner, member" })),
+        sort: t.Optional(t.String({ description: "created, updated, pushed, full_name" })),
+        perPage: t.Optional(t.Number({ description: "Results per page" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      type: {
-        type: "string",
-        required: false,
-        description: "all, owner, member",
-      },
-      sort: {
-        type: "string",
-        required: false,
-        description: "created, updated, pushed, full_name",
-      },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { username, type, sort, perPage, page } = (input ?? {}) as Record<
         string,
@@ -1078,23 +855,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("user.listIssues", {
     access: "read",
     description: "List issues assigned to the authenticated user",
-    inputSchema: {
-      state: {
-        type: "string",
-        required: false,
-        description: "open, closed, or all",
+    inputSchema: t.Object(
+      {
+        state: t.Optional(t.String({ description: "open, closed, or all" })),
+        sort: t.Optional(t.String({ description: "created, updated, comments" })),
+        perPage: t.Optional(t.Number({ description: "Results per page" })),
       },
-      sort: {
-        type: "string",
-        required: false,
-        description: "created, updated, comments",
-      },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { state, sort, perPage } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -1108,24 +876,15 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("user.invite", {
     access: "write",
     description: "Invite a user to a repository",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        username: t.String({ description: "Username to invite" }),
+        permission: t.Optional(t.String({ description: "pull, push, admin, maintain, triage" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      username: {
-        type: "string",
-        required: true,
-        description: "Username to invite",
-      },
-      permission: {
-        type: "string",
-        required: false,
-        description: "pull, push, admin, maintain, triage",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, username, permission } = input as Record<
         string,
@@ -1147,25 +906,16 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("organization.listRepos", {
     access: "read",
     description: "List repositories for an organization",
-    inputSchema: {
-      org: { type: "string", required: true, description: "Organization name" },
-      type: {
-        type: "string",
-        required: false,
-        description: "all, public, private, forks, sources, member",
+    inputSchema: t.Object(
+      {
+        org: t.String({ description: "Organization name" }),
+        type: t.Optional(t.String({ description: "all, public, private, forks, sources, member" })),
+        sort: t.Optional(t.String({ description: "created, updated, pushed, full_name" })),
+        perPage: t.Optional(t.Number({ description: "Results per page" })),
+        page: t.Optional(t.Number({ description: "Page number" })),
       },
-      sort: {
-        type: "string",
-        required: false,
-        description: "created, updated, pushed, full_name",
-      },
-      perPage: {
-        type: "number",
-        required: false,
-        description: "Results per page",
-      },
-      page: { type: "number", required: false, description: "Page number" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { org, type, sort, perPage, page } = (input ?? {}) as Record<
         string,
@@ -1185,14 +935,13 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("workflow.list", {
     access: "read",
     description: "List workflows in a repository",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo } = input as { owner: string; repo: string };
       const data = (await gh(
@@ -1207,19 +956,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("workflow.get", {
     access: "read",
     description: "Get a workflow",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        workflowId: t.String({ description: "Workflow ID or filename" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      workflowId: {
-        type: "string",
-        required: true,
-        description: "Workflow ID or filename",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, workflowId } = input as Record<string, unknown>;
       return gh(
@@ -1233,29 +977,16 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("workflow.dispatch", {
     access: "write",
     description: "Trigger a workflow dispatch event",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        workflowId: t.String({ description: "Workflow ID or filename" }),
+        ref: t.String({ description: "Branch or tag to run on" }),
+        inputs: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Workflow input parameters" })),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      workflowId: {
-        type: "string",
-        required: true,
-        description: "Workflow ID or filename",
-      },
-      ref: {
-        type: "string",
-        required: true,
-        description: "Branch or tag to run on",
-      },
-      inputs: {
-        type: "object",
-        required: false,
-        description: "Workflow input parameters",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, workflowId, ref, inputs } = input as Record<
         string,
@@ -1276,19 +1007,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("workflow.enable", {
     access: "write",
     description: "Enable a workflow",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        workflowId: t.String({ description: "Workflow ID" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      workflowId: {
-        type: "string",
-        required: true,
-        description: "Workflow ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, workflowId } = input as Record<string, unknown>;
       await gh(
@@ -1303,19 +1029,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("workflow.disable", {
     access: "write",
     description: "Disable a workflow",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        workflowId: t.String({ description: "Workflow ID" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      workflowId: {
-        type: "string",
-        required: true,
-        description: "Workflow ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, workflowId } = input as Record<string, unknown>;
       await gh(
@@ -1330,19 +1051,14 @@ export default function github(rl: CodemodePluginAPI) {
   rl.registerAction("workflow.getUsage", {
     access: "read",
     description: "Get workflow usage billing",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Repository owner",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Repository owner" }),
+        repo: t.String({ description: "Repository name" }),
+        workflowId: t.String({ description: "Workflow ID" }),
       },
-      repo: { type: "string", required: true, description: "Repository name" },
-      workflowId: {
-        type: "string",
-        required: true,
-        description: "Workflow ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, workflowId } = input as Record<string, unknown>;
       return gh(

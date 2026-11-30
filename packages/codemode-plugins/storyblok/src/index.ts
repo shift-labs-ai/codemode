@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { storyblokCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function contentApi(
   ctx: ActionContext,
@@ -60,13 +61,12 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("content.story.get", {
     access: "read",
     description: "Get a published story by slug or ID (Content API)",
-    inputSchema: {
-      identifier: {
-        type: "string",
-        required: true,
-        description: "Story slug or numeric ID",
+    inputSchema: t.Object(
+      {
+        identifier: t.String({ description: "Story slug or numeric ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await contentApi(
         ctx,
@@ -79,14 +79,13 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("content.story.list", {
     access: "read",
     description: "List published stories (Content API)",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      startsWith: {
-        type: "string",
-        required: false,
-        description: "Filter by slug prefix",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        startsWith: t.Optional(t.String({ description: "Filter by slug prefix" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -105,10 +104,13 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("management.story.get", {
     access: "read",
     description: "Get a story by ID (Management API)",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      storyId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        storyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await managementApi(
@@ -123,10 +125,13 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("management.story.list", {
     access: "read",
     description: "List stories in a space (Management API)",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -144,10 +149,13 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("management.story.delete", {
     access: "write",
     description: "Delete a story (Management API)",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      storyId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        storyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await managementApi(
@@ -162,12 +170,15 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("management.story.publish", {
     access: "write",
     description: "Publish a story (Management API)",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      storyId: { type: "string", required: true },
-      releaseId: { type: "string", required: false },
-      language: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        storyId: t.String(),
+        releaseId: t.Optional(t.String()),
+        language: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -186,10 +197,13 @@ export default function storyblok(rl: CodemodePluginAPI) {
   rl.registerAction("management.story.unpublish", {
     access: "write",
     description: "Unpublish a story (Management API)",
-    inputSchema: {
-      spaceId: { type: "string", required: true },
-      storyId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        spaceId: t.String(),
+        storyId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await managementApi(

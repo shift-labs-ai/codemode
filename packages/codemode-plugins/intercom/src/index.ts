@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { intercomCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -46,22 +47,17 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact (lead or user)",
-    inputSchema: {
-      role: { type: "string", required: true, description: "lead or user" },
-      email: { type: "string", required: false, description: "Email" },
-      name: { type: "string", required: false, description: "Full name" },
-      phone: { type: "string", required: false, description: "Phone" },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID (for users)",
+    inputSchema: t.Object(
+      {
+        role: t.String({ description: "lead or user" }),
+        email: t.Optional(t.String({ description: "Email" })),
+        name: t.Optional(t.String({ description: "Full name" })),
+        phone: t.Optional(t.String({ description: "Phone" })),
+        externalId: t.Optional(t.String({ description: "External ID (for users)" })),
+        customAttributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom attributes" })),
       },
-      customAttributes: {
-        type: "object",
-        required: false,
-        description: "Custom attributes",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { role, email, name, phone, externalId, customAttributes } =
         input as Record<string, unknown>;
@@ -78,9 +74,12 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -93,14 +92,13 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      startingAfter: {
-        type: "string",
-        required: false,
-        description: "Pagination cursor",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        startingAfter: t.Optional(t.String({ description: "Pagination cursor" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, startingAfter } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -113,17 +111,16 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      email: { type: "string", required: false, description: "Email" },
-      name: { type: "string", required: false, description: "Name" },
-      phone: { type: "string", required: false, description: "Phone" },
-      customAttributes: {
-        type: "object",
-        required: false,
-        description: "Custom attributes",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        email: t.Optional(t.String({ description: "Email" })),
+        name: t.Optional(t.String({ description: "Name" })),
+        phone: t.Optional(t.String({ description: "Phone" })),
+        customAttributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom attributes" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, email, name, phone, customAttributes } =
         input as Record<string, unknown>;
@@ -139,9 +136,12 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -154,18 +154,13 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("contact.search", {
     access: "read",
     description: "Search contacts",
-    inputSchema: {
-      query: {
-        type: "object",
-        required: true,
-        description: "Search query object (Intercom search format)",
+    inputSchema: t.Object(
+      {
+        query: t.Record(t.String(), t.Unknown(), { description: "Search query object (Intercom search format)" }),
+        limit: t.Optional(t.Number({ description: "Max results per page" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results per page",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, limit } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { query };
@@ -179,20 +174,15 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("company.create", {
     access: "write",
     description: "Create or update a company",
-    inputSchema: {
-      companyId: {
-        type: "string",
-        required: true,
-        description: "Company ID (your identifier)",
+    inputSchema: t.Object(
+      {
+        companyId: t.String({ description: "Company ID (your identifier)" }),
+        name: t.Optional(t.String({ description: "Company name" })),
+        plan: t.Optional(t.String({ description: "Plan name" })),
+        customAttributes: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom attributes" })),
       },
-      name: { type: "string", required: false, description: "Company name" },
-      plan: { type: "string", required: false, description: "Plan name" },
-      customAttributes: {
-        type: "object",
-        required: false,
-        description: "Custom attributes",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyId, name, plan, customAttributes } = input as Record<
         string,
@@ -209,13 +199,12 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("company.get", {
     access: "read",
     description: "Get a company",
-    inputSchema: {
-      companyId: {
-        type: "string",
-        required: true,
-        description: "Intercom company ID",
+    inputSchema: t.Object(
+      {
+        companyId: t.String({ description: "Intercom company ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -228,10 +217,13 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("company.list", {
     access: "read",
     description: "List companies",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -244,9 +236,12 @@ export default function intercom(rl: CodemodePluginAPI) {
   rl.registerAction("company.listUsers", {
     access: "read",
     description: "List users of a company",
-    inputSchema: {
-      companyId: { type: "string", required: true, description: "Company ID" },
-    },
+    inputSchema: t.Object(
+      {
+        companyId: t.String({ description: "Company ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,

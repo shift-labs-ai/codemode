@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { redditCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /**
  * A Reddit call; every answer is asked for as JSON (`api_type=json`). A
@@ -48,26 +49,17 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("post.create", {
     access: "write",
     description: "Submit a new post to a subreddit (requires auth)",
-    inputSchema: {
-      subreddit: { type: "string", required: true },
-      title: { type: "string", required: true },
-      kind: {
-        type: "string",
-        required: true,
-        description: "self (text) or link",
+    inputSchema: t.Object(
+      {
+        subreddit: t.String(),
+        title: t.String(),
+        kind: t.String({ description: "self (text) or link" }),
+        text: t.Optional(t.String({ description: "Post body (for self posts)" })),
+        url: t.Optional(t.String({ description: "URL (for link posts)" })),
+        resubmit: t.Optional(t.Boolean()),
       },
-      text: {
-        type: "string",
-        required: false,
-        description: "Post body (for self posts)",
-      },
-      url: {
-        type: "string",
-        required: false,
-        description: "URL (for link posts)",
-      },
-      resubmit: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -89,10 +81,13 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("post.get", {
     access: "read",
     description: "Get a post by ID",
-    inputSchema: {
-      subreddit: { type: "string", required: true },
-      postId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        subreddit: t.String(),
+        postId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { subreddit, postId } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -111,19 +106,14 @@ export default function reddit(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "List posts from a subreddit (no auth required for public subreddits)",
-    inputSchema: {
-      subreddit: { type: "string", required: true },
-      category: {
-        type: "string",
-        required: false,
-        description: "hot (default), new, rising, top, controversial",
+    inputSchema: t.Object(
+      {
+        subreddit: t.String(),
+        category: t.Optional(t.String({ description: "hot (default), new, rising, top, controversial" })),
+        limit: t.Optional(t.Number({ description: "Max results (default 25)" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default 25)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const cat = (p.category as string) ?? "";
@@ -144,7 +134,12 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("post.delete", {
     access: "write",
     description: "Delete a post (requires auth)",
-    inputSchema: { postId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        postId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { postId } = input as Record<string, unknown>;
       await apiRequest(ctx, "POST", "api/del", {
@@ -157,20 +152,15 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("post.search", {
     access: "read",
     description: "Search posts",
-    inputSchema: {
-      keyword: { type: "string", required: true },
-      subreddit: {
-        type: "string",
-        required: false,
-        description: "Limit search to subreddit",
+    inputSchema: t.Object(
+      {
+        keyword: t.String(),
+        subreddit: t.Optional(t.String({ description: "Limit search to subreddit" })),
+        sort: t.Optional(t.String({ description: "relevance, hot, top, new, comments" })),
+        limit: t.Optional(t.Number()),
       },
-      sort: {
-        type: "string",
-        required: false,
-        description: "relevance, hot, top, new, comments",
-      },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { q: p.keyword };
@@ -194,10 +184,13 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("comment.create", {
     access: "write",
     description: "Add a comment to a post (requires auth)",
-    inputSchema: {
-      postId: { type: "string", required: true },
-      text: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        postId: t.String(),
+        text: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { postId, text } = input as Record<string, unknown>;
       const data = (await apiRequest(ctx, "POST", "api/comment", {
@@ -214,10 +207,13 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("comment.reply", {
     access: "write",
     description: "Reply to a comment (requires auth)",
-    inputSchema: {
-      commentId: { type: "string", required: true },
-      text: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        commentId: t.String(),
+        text: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { commentId, text } = input as Record<string, unknown>;
       const data = (await apiRequest(ctx, "POST", "api/comment", {
@@ -234,7 +230,12 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("comment.delete", {
     access: "write",
     description: "Delete a comment (requires auth)",
-    inputSchema: { commentId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        commentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { commentId } = input as Record<string, unknown>;
       await apiRequest(ctx, "POST", "api/del", {
@@ -249,14 +250,13 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("subreddit.get", {
     access: "read",
     description: "Get subreddit info or rules (no auth required)",
-    inputSchema: {
-      subreddit: { type: "string", required: true },
-      content: {
-        type: "string",
-        required: false,
-        description: "about (default) or rules",
+    inputSchema: t.Object(
+      {
+        subreddit: t.String(),
+        content: t.Optional(t.String({ description: "about (default) or rules" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const content = (p.content as string) ?? "about";
@@ -275,7 +275,12 @@ export default function reddit(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get user profile info (no auth required)",
-    inputSchema: { username: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        username: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { username } = input as Record<string, unknown>;
       const data = (await apiRequest(

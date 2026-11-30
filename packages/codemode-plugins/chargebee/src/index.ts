@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { chargebeeCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** Chargebee takes write parameters as query-string params, never a body. */
 function apiRequest(
@@ -47,22 +48,17 @@ export default function chargebee(rl: CodemodePluginAPI) {
   rl.registerAction("customer.create", {
     access: "write",
     description: "Create a customer",
-    inputSchema: {
-      id: {
-        type: "string",
-        required: false,
-        description: "Customer ID (auto-generated if omitted)",
+    inputSchema: t.Object(
+      {
+        id: t.Optional(t.String({ description: "Customer ID (auto-generated if omitted)" })),
+        first_name: t.Optional(t.String({ description: "First name" })),
+        last_name: t.Optional(t.String({ description: "Last name" })),
+        email: t.Optional(t.String({ description: "Email" })),
+        phone: t.Optional(t.String({ description: "Phone" })),
+        company: t.Optional(t.String({ description: "Company" })),
       },
-      first_name: {
-        type: "string",
-        required: false,
-        description: "First name",
-      },
-      last_name: { type: "string", required: false, description: "Last name" },
-      email: { type: "string", required: false, description: "Email" },
-      phone: { type: "string", required: false, description: "Phone" },
-      company: { type: "string", required: false, description: "Company" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const params = (input ?? {}) as Record<string, unknown>;
       return apiRequest(ctx, "POST", "customers", params);
@@ -74,13 +70,12 @@ export default function chargebee(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.list", {
     access: "read",
     description: "List invoices",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 10, max: 100)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 10, max: 100)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit = 10 } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -99,9 +94,12 @@ export default function chargebee(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.getPdfUrl", {
     access: "write",
     description: "Get the PDF download URL for an invoice",
-    inputSchema: {
-      invoiceId: { type: "string", required: true, description: "Invoice ID" },
-    },
+    inputSchema: t.Object(
+      {
+        invoiceId: t.String({ description: "Invoice ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { invoiceId } = input as { invoiceId: string };
       const data = (await apiRequest(
@@ -119,19 +117,13 @@ export default function chargebee(rl: CodemodePluginAPI) {
   rl.registerAction("subscription.cancel", {
     access: "write",
     description: "Cancel a subscription",
-    inputSchema: {
-      subscriptionId: {
-        type: "string",
-        required: true,
-        description: "Subscription ID",
+    inputSchema: t.Object(
+      {
+        subscriptionId: t.String({ description: "Subscription ID" }),
+        endOfTerm: t.Optional(t.Boolean({ description: "Schedule cancellation at end of term instead of immediate" })),
       },
-      endOfTerm: {
-        type: "boolean",
-        required: false,
-        description:
-          "Schedule cancellation at end of term instead of immediate",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { subscriptionId, endOfTerm } = input as {
         subscriptionId: string;
@@ -151,13 +143,12 @@ export default function chargebee(rl: CodemodePluginAPI) {
   rl.registerAction("subscription.delete", {
     access: "write",
     description: "Delete a subscription",
-    inputSchema: {
-      subscriptionId: {
-        type: "string",
-        required: true,
-        description: "Subscription ID",
+    inputSchema: t.Object(
+      {
+        subscriptionId: t.String({ description: "Subscription ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { subscriptionId } = input as { subscriptionId: string };
       return apiRequest(

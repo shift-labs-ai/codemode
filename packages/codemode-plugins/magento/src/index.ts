@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { magentoCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** Magento uses nested query params like search_criteria[page_size]=10. */
 function flattenQuery(qs: Record<string, unknown>): Record<string, string> {
@@ -96,29 +97,18 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("customer.create", {
     access: "write",
     description: "Create a customer",
-    inputSchema: {
-      email: { type: "string", required: true },
-      firstname: { type: "string", required: true },
-      lastname: { type: "string", required: true },
-      password: { type: "string", required: false },
-      addresses: {
-        type: "array",
-        required: false,
-        description:
-          "Array of address objects (street as string, city, postcode, country_id, firstname, lastname, telephone required)",
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        firstname: t.String(),
+        lastname: t.String(),
+        password: t.Optional(t.String()),
+        addresses: t.Optional(t.Array(t.Unknown(), { description: "Array of address objects (street as string, city, postcode, country_id, firstname, lastname, telephone required)" })),
+        customAttributes: t.Optional(t.Array(t.Unknown(), { description: "Array of {attribute_code, value} objects" })),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "middlename, prefix, suffix, dob, gender (1=male,2=female,3=unspecified), group_id, store_id, website_id, etc." })),
       },
-      customAttributes: {
-        type: "array",
-        required: false,
-        description: "Array of {attribute_code, value} objects",
-      },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "middlename, prefix, suffix, dob, gender (1=male,2=female,3=unspecified), group_id, store_id, website_id, etc.",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         email,
@@ -149,7 +139,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("customer.get", {
     access: "read",
     description: "Get a customer by ID",
-    inputSchema: { customerId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        customerId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -162,19 +157,13 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("customer.list", {
     access: "read",
     description: "Search/list customers using Magento search_criteria",
-    inputSchema: {
-      searchCriteria: {
-        type: "object",
-        required: false,
-        description:
-          "Magento search_criteria object (filter_groups, sort_orders, page_size). Omit for all.",
+    inputSchema: t.Object(
+      {
+        searchCriteria: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Magento search_criteria object (filter_groups, sort_orders, page_size). Omit for all." })),
+        limit: t.Optional(t.Number({ description: "Max results (if not using searchCriteria)" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (if not using searchCriteria)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { searchCriteria, limit } = (input ?? {}) as Record<
         string,
@@ -207,20 +196,18 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("customer.update", {
     access: "write",
     description: "Update a customer",
-    inputSchema: {
-      customerId: { type: "number", required: true },
-      email: { type: "string", required: true },
-      firstname: { type: "string", required: true },
-      lastname: { type: "string", required: true },
-      updateFields: {
-        type: "object",
-        required: false,
-        description:
-          "Fields to update (middlename, dob, gender, group_id, etc.)",
+    inputSchema: t.Object(
+      {
+        customerId: t.Number(),
+        email: t.String(),
+        firstname: t.String(),
+        lastname: t.String(),
+        updateFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Fields to update (middlename, dob, gender, group_id, etc.)" })),
+        addresses: t.Optional(t.Array(t.Unknown())),
+        customAttributes: t.Optional(t.Array(t.Unknown())),
       },
-      addresses: { type: "array", required: false },
-      customAttributes: { type: "array", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         customerId,
@@ -257,7 +244,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("customer.delete", {
     access: "write",
     description: "Delete a customer",
-    inputSchema: { customerId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        customerId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -273,7 +265,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("invoice.create", {
     access: "write",
     description: "Create an invoice for an order",
-    inputSchema: { orderId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -289,7 +286,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("order.get", {
     access: "read",
     description: "Get an order by ID",
-    inputSchema: { orderId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -302,14 +304,13 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("order.list", {
     access: "read",
     description: "Search/list orders",
-    inputSchema: {
-      searchCriteria: {
-        type: "object",
-        required: false,
-        description: "Magento search_criteria object",
+    inputSchema: t.Object(
+      {
+        searchCriteria: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Magento search_criteria object" })),
+        limit: t.Optional(t.Number()),
       },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { searchCriteria, limit } = (input ?? {}) as Record<
         string,
@@ -334,7 +335,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("order.cancel", {
     access: "write",
     description: "Cancel an order",
-    inputSchema: { orderId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -348,7 +354,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("order.ship", {
     access: "write",
     description: "Ship an order",
-    inputSchema: { orderId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        orderId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -364,23 +375,17 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("product.create", {
     access: "write",
     description: "Create a product",
-    inputSchema: {
-      sku: { type: "string", required: true },
-      name: { type: "string", required: true },
-      attributeSetId: { type: "number", required: true },
-      price: { type: "number", required: true },
-      additionalFields: {
-        type: "object",
-        required: false,
-        description:
-          "status (1=enabled,2=disabled), visibility (1-4), weight, type_id, etc.",
+    inputSchema: t.Object(
+      {
+        sku: t.String(),
+        name: t.String(),
+        attributeSetId: t.Number(),
+        price: t.Number(),
+        additionalFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "status (1=enabled,2=disabled), visibility (1-4), weight, type_id, etc." })),
+        customAttributes: t.Optional(t.Array(t.Unknown(), { description: "Array of {attribute_code, value}" })),
       },
-      customAttributes: {
-        type: "array",
-        required: false,
-        description: "Array of {attribute_code, value}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         sku,
@@ -405,7 +410,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("product.get", {
     access: "read",
     description: "Get a product by SKU",
-    inputSchema: { sku: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        sku: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -418,10 +428,13 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("product.list", {
     access: "read",
     description: "Search/list products",
-    inputSchema: {
-      searchCriteria: { type: "object", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        searchCriteria: t.Optional(t.Record(t.String(), t.Unknown())),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { searchCriteria, limit } = (input ?? {}) as Record<
         string,
@@ -446,16 +459,14 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("product.update", {
     access: "write",
     description: "Update a product by SKU",
-    inputSchema: {
-      sku: { type: "string", required: true },
-      updateFields: {
-        type: "object",
-        required: true,
-        description:
-          "Fields to update (name, price, status, visibility, weight, attribute_set_id, etc.)",
+    inputSchema: t.Object(
+      {
+        sku: t.String(),
+        updateFields: t.Record(t.String(), t.Unknown(), { description: "Fields to update (name, price, status, visibility, weight, attribute_set_id, etc.)" }),
+        customAttributes: t.Optional(t.Array(t.Unknown())),
       },
-      customAttributes: { type: "array", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sku, updateFields, customAttributes } = input as Record<
         string,
@@ -473,7 +484,12 @@ export default function magento(rl: CodemodePluginAPI) {
   rl.registerAction("product.delete", {
     access: "write",
     description: "Delete a product by SKU",
-    inputSchema: { sku: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        sku: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,

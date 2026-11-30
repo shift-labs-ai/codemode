@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { getresponseCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -47,30 +48,17 @@ export default function getresponse(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Email address" },
-      campaignId: {
-        type: "string",
-        required: true,
-        description: "Campaign ID to subscribe to",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email address" }),
+        campaignId: t.String({ description: "Campaign ID to subscribe to" }),
+        name: t.Optional(t.String({ description: "Contact name" })),
+        dayOfCycle: t.Optional(t.Number({ description: "Day of autoresponder cycle" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of {tagId} objects" })),
+        customFieldValues: t.Optional(t.Array(t.Unknown(), { description: "Custom fields as [{customFieldId, value: [values]}]" })),
       },
-      name: { type: "string", required: false, description: "Contact name" },
-      dayOfCycle: {
-        type: "number",
-        required: false,
-        description: "Day of autoresponder cycle",
-      },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of {tagId} objects",
-      },
-      customFieldValues: {
-        type: "array",
-        required: false,
-        description: "Custom fields as [{customFieldId, value: [values]}]",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, campaignId, name, dayOfCycle, tags, customFieldValues } =
         input as Record<string, unknown>;
@@ -87,14 +75,13 @@ export default function getresponse(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields to return",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        fields: t.Optional(t.String({ description: "Comma-separated fields to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, fields } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -112,34 +99,17 @@ export default function getresponse(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 100)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 100)" })),
+        email: t.Optional(t.String({ description: "Filter by email" })),
+        name: t.Optional(t.String({ description: "Filter by name" })),
+        campaignId: t.Optional(t.String({ description: "Filter by campaign ID" })),
+        sortBy: t.Optional(t.String({ description: "Sort field: email, name, createdOn" })),
+        sortOrder: t.Optional(t.String({ description: "ASC or DESC" })),
       },
-      email: {
-        type: "string",
-        required: false,
-        description: "Filter by email",
-      },
-      name: { type: "string", required: false, description: "Filter by name" },
-      campaignId: {
-        type: "string",
-        required: false,
-        description: "Filter by campaign ID",
-      },
-      sortBy: {
-        type: "string",
-        required: false,
-        description: "Sort field: email, name, createdOn",
-      },
-      sortOrder: {
-        type: "string",
-        required: false,
-        description: "ASC or DESC",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, email, name, campaignId, sortBy, sortOrder } = (input ??
         {}) as Record<string, unknown>;
@@ -156,25 +126,16 @@ export default function getresponse(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      name: { type: "string", required: false, description: "New name" },
-      campaignId: {
-        type: "string",
-        required: false,
-        description: "Move to campaign",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        name: t.Optional(t.String({ description: "New name" })),
+        campaignId: t.Optional(t.String({ description: "Move to campaign" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tags as [{tagId}]" })),
+        customFieldValues: t.Optional(t.Array(t.Unknown(), { description: "Custom fields as [{customFieldId, value: [values]}]" })),
       },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Tags as [{tagId}]",
-      },
-      customFieldValues: {
-        type: "array",
-        required: false,
-        description: "Custom fields as [{customFieldId, value: [values]}]",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, name, campaignId, tags, customFieldValues } =
         input as Record<string, unknown>;
@@ -195,19 +156,14 @@ export default function getresponse(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      messageId: {
-        type: "string",
-        required: false,
-        description: "ID of removal confirmation message",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        messageId: t.Optional(t.String({ description: "ID of removal confirmation message" })),
+        ipAddress: t.Optional(t.String({ description: "IP address for GDPR consent" })),
       },
-      ipAddress: {
-        type: "string",
-        required: false,
-        description: "IP address for GDPR consent",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, messageId, ipAddress } = (input ?? {}) as Record<
         string,

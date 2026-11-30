@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { agileCrmCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -95,24 +96,19 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a new contact",
-    inputSchema: {
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      email: { type: "string", required: false, description: "Email address" },
-      company: { type: "string", required: false, description: "Company name" },
-      title: { type: "string", required: false, description: "Job title" },
-      phone: { type: "string", required: false, description: "Phone number" },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings",
+    inputSchema: t.Object(
+      {
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        email: t.Optional(t.String({ description: "Email address" })),
+        company: t.Optional(t.String({ description: "Company name" })),
+        title: t.Optional(t.String({ description: "Job title" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings" })),
+        starValue: t.Optional(t.Number({ description: "Star rating (0-5)" })),
       },
-      starValue: {
-        type: "number",
-        required: false,
-        description: "Star rating (0-5)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         firstName,
@@ -154,9 +150,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId } = input as { contactId: string };
       return apiRequest(ctx, "GET", `api/contacts/${pathSegment(contactId)}`);
@@ -166,13 +165,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List/filter contacts",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       const body = {
@@ -194,24 +192,19 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact's properties",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      email: { type: "string", required: false, description: "Email address" },
-      company: { type: "string", required: false, description: "Company name" },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings",
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        email: t.Optional(t.String({ description: "Email address" })),
+        company: t.Optional(t.String({ description: "Company name" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings" })),
+        starValue: t.Optional(t.Number({ description: "Star rating (0-5)" })),
+        leadScore: t.Optional(t.Number({ description: "Lead score" })),
       },
-      starValue: {
-        type: "number",
-        required: false,
-        description: "Star rating (0-5)",
-      },
-      leadScore: { type: "number", required: false, description: "Lead score" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         contactId,
@@ -271,9 +264,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId } = input as { contactId: string };
       return apiRequest(
@@ -289,16 +285,15 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("company.create", {
     access: "write",
     description: "Create a new company",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Company name" },
-      email: { type: "string", required: false, description: "Company email" },
-      phone: { type: "string", required: false, description: "Phone number" },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Company name" }),
+        email: t.Optional(t.String({ description: "Company email" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         name,
@@ -324,9 +319,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("company.get", {
     access: "read",
     description: "Get a company by ID",
-    inputSchema: {
-      companyId: { type: "string", required: true, description: "Company ID" },
-    },
+    inputSchema: t.Object(
+      {
+        companyId: t.String({ description: "Company ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyId } = input as { companyId: string };
       return apiRequest(ctx, "GET", `api/contacts/${pathSegment(companyId)}`);
@@ -336,13 +334,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("company.list", {
     access: "read",
     description: "List/filter companies",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       const body = {
@@ -364,22 +361,17 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("company.update", {
     access: "write",
     description: "Update a company's properties",
-    inputSchema: {
-      companyId: { type: "string", required: true, description: "Company ID" },
-      name: { type: "string", required: false, description: "Company name" },
-      email: { type: "string", required: false, description: "Company email" },
-      phone: { type: "string", required: false, description: "Phone number" },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings",
+    inputSchema: t.Object(
+      {
+        companyId: t.String({ description: "Company ID" }),
+        name: t.Optional(t.String({ description: "Company name" })),
+        email: t.Optional(t.String({ description: "Company email" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings" })),
+        starValue: t.Optional(t.Number({ description: "Star rating (0-5)" })),
       },
-      starValue: {
-        type: "number",
-        required: false,
-        description: "Star rating (0-5)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         companyId,
@@ -424,9 +416,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("company.delete", {
     access: "write",
     description: "Delete a company",
-    inputSchema: {
-      companyId: { type: "string", required: true, description: "Company ID" },
-    },
+    inputSchema: t.Object(
+      {
+        companyId: t.String({ description: "Company ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { companyId } = input as { companyId: string };
       return apiRequest(
@@ -442,34 +437,17 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("deal.create", {
     access: "write",
     description: "Create a new deal",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Deal name" },
-      expectedValue: {
-        type: "number",
-        required: true,
-        description: "Expected value",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Deal name" }),
+        expectedValue: t.Number({ description: "Expected value" }),
+        probability: t.Number({ description: "Probability (0-100)" }),
+        milestone: t.String({ description: "Milestone/stage name" }),
+        closeDate: t.String({ description: "Close date (ISO string)" }),
+        contactIds: t.Optional(t.Array(t.Unknown(), { description: "Array of contact IDs" })),
       },
-      probability: {
-        type: "number",
-        required: true,
-        description: "Probability (0-100)",
-      },
-      milestone: {
-        type: "string",
-        required: true,
-        description: "Milestone/stage name",
-      },
-      closeDate: {
-        type: "string",
-        required: true,
-        description: "Close date (ISO string)",
-      },
-      contactIds: {
-        type: "array",
-        required: false,
-        description: "Array of contact IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         name,
@@ -494,9 +472,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("deal.get", {
     access: "read",
     description: "Get a deal by ID",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId } = input as { dealId: string };
       return apiRequest(ctx, "GET", `api/opportunity/${pathSegment(dealId)}`);
@@ -506,13 +487,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("deal.list", {
     access: "read",
     description: "List all deals",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       return paginateAll(
@@ -529,25 +509,16 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("deal.update", {
     access: "write",
     description: "Update a deal",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-      name: { type: "string", required: false, description: "Deal name" },
-      expectedValue: {
-        type: "number",
-        required: false,
-        description: "Expected value",
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+        name: t.Optional(t.String({ description: "Deal name" })),
+        expectedValue: t.Optional(t.Number({ description: "Expected value" })),
+        probability: t.Optional(t.Number({ description: "Probability (0-100)" })),
+        contactIds: t.Optional(t.Array(t.Unknown(), { description: "Array of contact IDs" })),
       },
-      probability: {
-        type: "number",
-        required: false,
-        description: "Probability (0-100)",
-      },
-      contactIds: {
-        type: "array",
-        required: false,
-        description: "Array of contact IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId, name, expectedValue, probability, contactIds } =
         input as Record<string, unknown>;
@@ -563,9 +534,12 @@ export default function agileCrm(rl: CodemodePluginAPI) {
   rl.registerAction("deal.delete", {
     access: "write",
     description: "Delete a deal",
-    inputSchema: {
-      dealId: { type: "string", required: true, description: "Deal ID" },
-    },
+    inputSchema: t.Object(
+      {
+        dealId: t.String({ description: "Deal ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { dealId } = input as { dealId: string };
       return apiRequest(

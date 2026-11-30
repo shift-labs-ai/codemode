@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { pagerdutyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -70,24 +71,19 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("incident.create", {
     access: "write",
     description: "Create a new incident",
-    inputSchema: {
-      title: { type: "string", required: true },
-      serviceId: { type: "string", required: true, description: "Service ID" },
-      from: {
-        type: "string",
-        required: true,
-        description: "Email of the user creating the incident",
+    inputSchema: t.Object(
+      {
+        title: t.String(),
+        serviceId: t.String({ description: "Service ID" }),
+        from: t.String({ description: "Email of the user creating the incident" }),
+        urgency: t.Optional(t.String({ description: "high or low" })),
+        details: t.Optional(t.String({ description: "Incident body details" })),
+        priorityId: t.Optional(t.String()),
+        escalationPolicyId: t.Optional(t.String()),
+        incidentKey: t.Optional(t.String()),
       },
-      urgency: { type: "string", required: false, description: "high or low" },
-      details: {
-        type: "string",
-        required: false,
-        description: "Incident body details",
-      },
-      priorityId: { type: "string", required: false },
-      escalationPolicyId: { type: "string", required: false },
-      incidentKey: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const incident: Record<string, unknown> = {
@@ -121,7 +117,12 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("incident.get", {
     access: "read",
     description: "Get an incident by ID",
-    inputSchema: { incidentId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        incidentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { incidentId } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -136,15 +137,14 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("incident.list", {
     access: "read",
     description: "List incidents",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      statuses: {
-        type: "string",
-        required: false,
-        description: "Comma-separated: triggered,acknowledged,resolved",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        statuses: t.Optional(t.String({ description: "Comma-separated: triggered,acknowledged,resolved" })),
+        sortBy: t.Optional(t.String()),
       },
-      sortBy: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -168,25 +168,20 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("incident.update", {
     access: "write",
     description: "Update an incident",
-    inputSchema: {
-      incidentId: { type: "string", required: true },
-      from: {
-        type: "string",
-        required: true,
-        description: "Email of the user updating",
+    inputSchema: t.Object(
+      {
+        incidentId: t.String(),
+        from: t.String({ description: "Email of the user updating" }),
+        title: t.Optional(t.String()),
+        status: t.Optional(t.String({ description: "acknowledged, resolved" })),
+        urgency: t.Optional(t.String()),
+        resolution: t.Optional(t.String()),
+        escalationLevel: t.Optional(t.Number()),
+        priorityId: t.Optional(t.String()),
+        escalationPolicyId: t.Optional(t.String()),
       },
-      title: { type: "string", required: false },
-      status: {
-        type: "string",
-        required: false,
-        description: "acknowledged, resolved",
-      },
-      urgency: { type: "string", required: false },
-      resolution: { type: "string", required: false },
-      escalationLevel: { type: "number", required: false },
-      priorityId: { type: "string", required: false },
-      escalationPolicyId: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const incident: Record<string, unknown> = { type: "incident" };
@@ -219,15 +214,14 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("incidentNote.create", {
     access: "write",
     description: "Add a note to an incident",
-    inputSchema: {
-      incidentId: { type: "string", required: true },
-      from: {
-        type: "string",
-        required: true,
-        description: "Email of the user",
+    inputSchema: t.Object(
+      {
+        incidentId: t.String(),
+        from: t.String({ description: "Email of the user" }),
+        content: t.String(),
       },
-      content: { type: "string", required: true },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { incidentId, from, content } = input as Record<string, unknown>;
       return apiRequest(
@@ -244,10 +238,13 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("incidentNote.list", {
     access: "read",
     description: "List notes for an incident",
-    inputSchema: {
-      incidentId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        incidentId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -268,7 +265,12 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("logEntry.get", {
     access: "read",
     description: "Get a log entry by ID",
-    inputSchema: { logEntryId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        logEntryId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { logEntryId } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -283,7 +285,12 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("logEntry.list", {
     access: "read",
     description: "List log entries",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       if (p.limit) {
@@ -301,7 +308,12 @@ export default function pagerduty(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by ID",
-    inputSchema: { userId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId } = input as Record<string, unknown>;
       const data = (await apiRequest(

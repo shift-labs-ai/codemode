@@ -19,6 +19,7 @@ import {
   credentialJson,
   multipartBody,
 } from "@shiftlabs/codemode";
+import * as t from "typebox";
 import {
   IMAGE_TYPES,
   mediaDir,
@@ -78,45 +79,38 @@ export default function recraft(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Generate an image with Recraft. Best for design, vector graphics, and brand-consistent work. Writes the image(s) to disk and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Detailed description of the image",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({ description: "Detailed description of the image" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description: `${MODEL} (default) | recraftv4_1_pro | recraftv4_1_vector | recraftv4_1_pro_vector | recraftv4_1_flash_v2 | recraftv4 | recraftv4_pro | recraftv4_vector | recraftv4_pro_vector | recraftv3 | recraftv3_vector. A _vector model writes SVG.`,
+          }),
+        ),
+        style: t.Optional(
+          t.String({
+            description:
+              "V2/V3 models only — Photorealism | Illustration | Vector art | Hand-drawn | Icon | Recraft V3 Raw",
+          }),
+        ),
+        styleId: t.Optional(
+          t.String({
+            description: "ID of a custom style created in your Recraft account",
+          }),
+        ),
+        size: t.Optional(
+          t.String({
+            description:
+              "Aspect ratio (1:1 | 16:9 | 9:16 | 4:3 | 3:4 | 3:2 | 2:3 | 2:1 | 1:2) or an exact WxH the model lists; 1024x1024 works on every model. Omit for the model's default.",
+          }),
+        ),
+        n: t.Optional(
+          t.Number({ description: "Number of images (default: 1, max: 6)" }),
+        ),
       },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `${MODEL} (default) | recraftv4_1_pro | recraftv4_1_vector | recraftv4_1_pro_vector | recraftv4_1_flash_v2 | recraftv4 | recraftv4_pro | recraftv4_vector | recraftv4_pro_vector | recraftv3 | recraftv3_vector. A _vector model writes SVG.`,
-      },
-      style: {
-        type: "string",
-        required: false,
-        description:
-          "V2/V3 models only — Photorealism | Illustration | Vector art | Hand-drawn | Icon | Recraft V3 Raw",
-      },
-      styleId: {
-        type: "string",
-        required: false,
-        description: "ID of a custom style created in your Recraft account",
-      },
-      size: {
-        type: "string",
-        required: false,
-        description:
-          "Aspect ratio (1:1 | 16:9 | 9:16 | 4:3 | 3:4 | 3:2 | 2:3 | 2:1 | 1:2) or an exact WxH the model lists; 1024x1024 works on every model. Omit for the model's default.",
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of images (default: 1, max: 6)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as CreateInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {
@@ -159,52 +153,47 @@ export default function recraft(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Edit a local image with Recraft (imageToImage): give the file path, describe the change, and tune `strength` for how far to depart from the original. Writes the edited image(s) to disk and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Instruction describing the transformation",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({
+          description: "Instruction describing the transformation",
+        }),
+        imagePath: t.String({
+          description:
+            "Path to the source image file (PNG, JPG, WEBP, or SVG; under 20 MB, up to 16 MP, sides 256–4096 px)",
+        }),
+        strength: t.Optional(
+          t.Number({
+            description:
+              "0–1: how strongly to alter the input (default: 0.2 — close to the original)",
+          }),
+        ),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description: `Any Recraft V3 / V4 / V4.1 model, raster or vector (e.g. recraftv3, recraftv4_pro, recraftv4_1_vector). Default: ${MODEL}.`,
+          }),
+        ),
+        style: t.Optional(
+          t.String({
+            description:
+              "V3 models only — Photorealism | Illustration | Vector art | Hand-drawn | Recraft V3 Raw",
+          }),
+        ),
+        styleId: t.Optional(
+          t.String({
+            description:
+              "V3 models only — ID of a custom style created in your Recraft account",
+          }),
+        ),
+        n: t.Optional(
+          t.Number({
+            description: "Number of edited variants (default: 1, max: 6)",
+          }),
+        ),
       },
-      imagePath: {
-        type: "string",
-        required: true,
-        description:
-          "Path to the source image file (PNG, JPG, WEBP, or SVG; under 20 MB, up to 16 MP, sides 256–4096 px)",
-      },
-      strength: {
-        type: "number",
-        required: false,
-        description:
-          "0–1: how strongly to alter the input (default: 0.2 — close to the original)",
-      },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `Any Recraft V3 / V4 / V4.1 model, raster or vector (e.g. recraftv3, recraftv4_pro, recraftv4_1_vector). Default: ${MODEL}.`,
-      },
-      style: {
-        type: "string",
-        required: false,
-        description:
-          "V3 models only — Photorealism | Illustration | Vector art | Hand-drawn | Recraft V3 Raw",
-      },
-      styleId: {
-        type: "string",
-        required: false,
-        description:
-          "V3 models only — ID of a custom style created in your Recraft account",
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of edited variants (default: 1, max: 6)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as EditInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {

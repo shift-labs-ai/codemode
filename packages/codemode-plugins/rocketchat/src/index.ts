@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { rocketchatCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function rocketchat(rl: CodemodePluginAPI) {
   rl.setName("rocketchat");
@@ -30,34 +31,17 @@ export default function rocketchat(rl: CodemodePluginAPI) {
   rl.registerAction("chat.postMessage", {
     access: "write",
     description: "Post a message to a Rocket.Chat channel or DM",
-    inputSchema: {
-      channel: {
-        type: "string",
-        required: true,
-        description: "Channel name with prefix (e.g. #general or @username)",
+    inputSchema: t.Object(
+      {
+        channel: t.String({ description: "Channel name with prefix (e.g. #general or @username)" }),
+        text: t.String(),
+        alias: t.Optional(t.String({ description: "Display name alias" })),
+        emoji: t.Optional(t.String({ description: "Emoji avatar (e.g. :smile:)" })),
+        avatar: t.Optional(t.String({ description: "Avatar image URL" })),
+        attachments: t.Optional(t.Array(t.Unknown(), { description: "Array of attachment objects" })),
       },
-      text: { type: "string", required: true },
-      alias: {
-        type: "string",
-        required: false,
-        description: "Display name alias",
-      },
-      emoji: {
-        type: "string",
-        required: false,
-        description: "Emoji avatar (e.g. :smile:)",
-      },
-      avatar: {
-        type: "string",
-        required: false,
-        description: "Avatar image URL",
-      },
-      attachments: {
-        type: "object",
-        required: false,
-        description: "Array of attachment objects",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

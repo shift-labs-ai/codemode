@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { ouraCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -39,7 +40,7 @@ export default function oura(rl: CodemodePluginAPI) {
   rl.registerAction("profile.get", {
     access: "read",
     description: "Get the user's personal information",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return apiRequest(ctx, "usercollection/personal_info");
     },
@@ -67,23 +68,14 @@ export default function oura(rl: CodemodePluginAPI) {
     rl.registerAction(ep.name, {
       access: "read",
       description: ep.description,
-      inputSchema: {
-        startDate: {
-          type: "string",
-          required: false,
-          description: "Start date (YYYY-MM-DD), defaults to a week ago",
+      inputSchema: t.Object(
+        {
+          startDate: t.Optional(t.String({ description: "Start date (YYYY-MM-DD), defaults to a week ago" })),
+          endDate: t.Optional(t.String({ description: "End date (YYYY-MM-DD), defaults to today" })),
+          limit: t.Optional(t.Number({ description: "Max results (default all)" })),
         },
-        endDate: {
-          type: "string",
-          required: false,
-          description: "End date (YYYY-MM-DD), defaults to today",
-        },
-        limit: {
-          type: "number",
-          required: false,
-          description: "Max results (default all)",
-        },
-      },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const p = (input ?? {}) as Record<string, unknown>;
         const qs: Record<string, unknown> = {};

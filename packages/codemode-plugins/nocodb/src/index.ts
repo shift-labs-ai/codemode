@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { nocodbCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -72,14 +73,13 @@ export default function nocodb(rl: CodemodePluginAPI) {
   rl.registerAction("row.create", {
     access: "write",
     description: "Create one or more rows in a NocoDB table (v2 API)",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rows: {
-        type: "object",
-        required: true,
-        description: "Array of row objects to create",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rows: t.Array(t.Unknown(), { description: "Array of row objects to create" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rows } = input as Record<string, unknown>;
       return apiRequest(
@@ -94,10 +94,13 @@ export default function nocodb(rl: CodemodePluginAPI) {
   rl.registerAction("row.get", {
     access: "read",
     description: "Get a single row by ID",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rowId: { type: "string", required: true, description: "Row ID" },
-    },
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rowId: t.String({ description: "Row ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rowId } = input as Record<string, unknown>;
       return apiRequest(
@@ -111,39 +114,18 @@ export default function nocodb(rl: CodemodePluginAPI) {
   rl.registerAction("row.list", {
     access: "read",
     description: "List rows from a NocoDB table",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max rows to return (default: all)",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        limit: t.Optional(t.Number({ description: "Max rows to return (default: all)" })),
+        where: t.Optional(t.String({ description: "Filter formula, e.g. (name,like,example%)" })),
+        sort: t.Optional(t.String({ description: "Sort string, e.g. -fieldName for desc" })),
+        fields: t.Optional(t.String({ description: "Comma-separated field names to return" })),
+        viewId: t.Optional(t.String({ description: "View ID to filter by" })),
+        offset: t.Optional(t.Number({ description: "Offset for pagination" })),
       },
-      where: {
-        type: "string",
-        required: false,
-        description: "Filter formula, e.g. (name,like,example%)",
-      },
-      sort: {
-        type: "string",
-        required: false,
-        description: "Sort string, e.g. -fieldName for desc",
-      },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated field names to return",
-      },
-      viewId: {
-        type: "string",
-        required: false,
-        description: "View ID to filter by",
-      },
-      offset: {
-        type: "number",
-        required: false,
-        description: "Offset for pagination",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const endpoint = `tables/${pathSegment(p.tableId)}/records`;
@@ -173,14 +155,13 @@ export default function nocodb(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Update one or more rows (include primary key in each row object)",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      rows: {
-        type: "object",
-        required: true,
-        description: "Array of row objects with primary key included",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        rows: t.Array(t.Unknown(), { description: "Array of row objects with primary key included" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, rows } = input as Record<string, unknown>;
       return apiRequest(
@@ -195,15 +176,13 @@ export default function nocodb(rl: CodemodePluginAPI) {
   rl.registerAction("row.delete", {
     access: "write",
     description: "Delete one or more rows by ID",
-    inputSchema: {
-      tableId: { type: "string", required: true, description: "Table ID" },
-      ids: {
-        type: "object",
-        required: true,
-        description:
-          "Array of objects with primary key, e.g. [{Id: 1}, {Id: 2}]",
+    inputSchema: t.Object(
+      {
+        tableId: t.String({ description: "Table ID" }),
+        ids: t.Array(t.Unknown(), { description: "Array of objects with primary key, e.g. [{Id: 1}, {Id: 2}]" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tableId, ids } = input as Record<string, unknown>;
       return apiRequest(

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { strapiCredential, strapiVersion } from "./credentials.js";
+import * as t from "typebox";
 
 /** Whether the connection speaks Strapi v4, whose answers wrap entries in `data`. */
 function isV4(ctx: ActionContext): boolean {
@@ -84,14 +85,13 @@ export default function strapi(rl: CodemodePluginAPI) {
   rl.registerAction("entry.create", {
     access: "write",
     description: "Create an entry in a content type",
-    inputSchema: {
-      contentType: {
-        type: "string",
-        required: true,
-        description: "Content type plural name (e.g. articles)",
+    inputSchema: t.Object(
+      {
+        contentType: t.String({ description: "Content type plural name (e.g. articles)" }),
+        data: t.Record(t.String(), t.Unknown(), { description: "Entry fields" }),
       },
-      data: { type: "object", required: true, description: "Entry fields" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = isV4(ctx)
@@ -104,10 +104,13 @@ export default function strapi(rl: CodemodePluginAPI) {
   rl.registerAction("entry.get", {
     access: "read",
     description: "Get an entry by ID",
-    inputSchema: {
-      contentType: { type: "string", required: true },
-      entryId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        contentType: t.String(),
+        entryId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -122,25 +125,16 @@ export default function strapi(rl: CodemodePluginAPI) {
   rl.registerAction("entry.list", {
     access: "read",
     description: "List entries of a content type",
-    inputSchema: {
-      contentType: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      sort: {
-        type: "string",
-        required: false,
-        description: "Comma-separated sort fields",
+    inputSchema: t.Object(
+      {
+        contentType: t.String(),
+        limit: t.Optional(t.Number()),
+        sort: t.Optional(t.String({ description: "Comma-separated sort fields" })),
+        filters: t.Optional(t.String({ description: "JSON filter object" })),
+        publicationState: t.Optional(t.String({ description: "live or preview" })),
       },
-      filters: {
-        type: "string",
-        required: false,
-        description: "JSON filter object",
-      },
-      publicationState: {
-        type: "string",
-        required: false,
-        description: "live or preview",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -169,11 +163,14 @@ export default function strapi(rl: CodemodePluginAPI) {
   rl.registerAction("entry.update", {
     access: "write",
     description: "Update an entry by ID",
-    inputSchema: {
-      contentType: { type: "string", required: true },
-      entryId: { type: "string", required: true },
-      data: { type: "object", required: true, description: "Fields to update" },
-    },
+    inputSchema: t.Object(
+      {
+        contentType: t.String(),
+        entryId: t.String(),
+        data: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = isV4(ctx)
@@ -192,10 +189,13 @@ export default function strapi(rl: CodemodePluginAPI) {
   rl.registerAction("entry.delete", {
     access: "write",
     description: "Delete an entry by ID",
-    inputSchema: {
-      contentType: { type: "string", required: true },
-      entryId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        contentType: t.String(),
+        entryId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "DELETE", entryPath(p.contentType, p.entryId));

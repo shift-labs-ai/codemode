@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { coingeckoCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -37,43 +38,18 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.get", {
     access: "read",
     description: "Get detailed coin data by ID or contract address",
-    inputSchema: {
-      coinId: {
-        type: "string",
-        required: false,
-        description: "Coin ID (e.g. bitcoin)",
+    inputSchema: t.Object(
+      {
+        coinId: t.Optional(t.String({ description: "Coin ID (e.g. bitcoin)" })),
+        platformId: t.Optional(t.String({ description: "Platform ID for contract lookup" })),
+        contractAddress: t.Optional(t.String({ description: "Contract address" })),
+        communityData: t.Optional(t.Boolean({ description: "Include community data" })),
+        developerData: t.Optional(t.Boolean({ description: "Include developer data" })),
+        marketData: t.Optional(t.Boolean({ description: "Include market data" })),
+        tickers: t.Optional(t.Boolean({ description: "Include tickers" })),
       },
-      platformId: {
-        type: "string",
-        required: false,
-        description: "Platform ID for contract lookup",
-      },
-      contractAddress: {
-        type: "string",
-        required: false,
-        description: "Contract address",
-      },
-      communityData: {
-        type: "boolean",
-        required: false,
-        description: "Include community data",
-      },
-      developerData: {
-        type: "boolean",
-        required: false,
-        description: "Include developer data",
-      },
-      marketData: {
-        type: "boolean",
-        required: false,
-        description: "Include market data",
-      },
-      tickers: {
-        type: "boolean",
-        required: false,
-        description: "Include tickers",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         coinId,
@@ -106,9 +82,12 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.list", {
     access: "read",
     description: "List all supported coins",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await apiRequest(ctx, "coins/list")) as unknown[];
@@ -121,34 +100,17 @@ export default function coingecko(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Get coin market data (price, mcap, volume) for multiple coins",
-    inputSchema: {
-      vsCurrency: {
-        type: "string",
-        required: true,
-        description: "Quote currency (e.g. usd)",
+    inputSchema: t.Object(
+      {
+        vsCurrency: t.String({ description: "Quote currency (e.g. usd)" }),
+        ids: t.Optional(t.String({ description: "Comma-separated coin IDs" })),
+        category: t.Optional(t.String({ description: "Category filter" })),
+        order: t.Optional(t.String({ description: "Sort order" })),
+        priceChangePercentage: t.Optional(t.String({ description: "Comma-separated periods (1h,24h,7d,14d,30d,200d,1y)" })),
+        limit: t.Optional(t.Number({ description: "Max results (default: 100)" })),
       },
-      ids: {
-        type: "string",
-        required: false,
-        description: "Comma-separated coin IDs",
-      },
-      category: {
-        type: "string",
-        required: false,
-        description: "Category filter",
-      },
-      order: { type: "string", required: false, description: "Sort order" },
-      priceChangePercentage: {
-        type: "string",
-        required: false,
-        description: "Comma-separated periods (1h,24h,7d,14d,30d,200d,1y)",
-      },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 100)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { vsCurrency, ids, category, order, priceChangePercentage, limit } =
         (input ?? {}) as Record<string, unknown>;
@@ -166,33 +128,16 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.price", {
     access: "read",
     description: "Get simple price for coins",
-    inputSchema: {
-      ids: {
-        type: "string",
-        required: true,
-        description: "Comma-separated coin IDs",
+    inputSchema: t.Object(
+      {
+        ids: t.String({ description: "Comma-separated coin IDs" }),
+        vsCurrencies: t.String({ description: "Comma-separated quote currencies" }),
+        includeMarketCap: t.Optional(t.Boolean({ description: "Include market cap" })),
+        include24hrVol: t.Optional(t.Boolean({ description: "Include 24h volume" })),
+        include24hrChange: t.Optional(t.Boolean({ description: "Include 24h change" })),
       },
-      vsCurrencies: {
-        type: "string",
-        required: true,
-        description: "Comma-separated quote currencies",
-      },
-      includeMarketCap: {
-        type: "boolean",
-        required: false,
-        description: "Include market cap",
-      },
-      include24hrVol: {
-        type: "boolean",
-        required: false,
-        description: "Include 24h volume",
-      },
-      include24hrChange: {
-        type: "boolean",
-        required: false,
-        description: "Include 24h change",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         ids,
@@ -215,23 +160,14 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.tokenPrice", {
     access: "read",
     description: "Get token price by contract address",
-    inputSchema: {
-      platformId: {
-        type: "string",
-        required: true,
-        description: "Platform ID (e.g. ethereum)",
+    inputSchema: t.Object(
+      {
+        platformId: t.String({ description: "Platform ID (e.g. ethereum)" }),
+        contractAddresses: t.String({ description: "Comma-separated contract addresses" }),
+        vsCurrencies: t.String({ description: "Comma-separated quote currencies" }),
       },
-      contractAddresses: {
-        type: "string",
-        required: true,
-        description: "Comma-separated contract addresses",
-      },
-      vsCurrencies: {
-        type: "string",
-        required: true,
-        description: "Comma-separated quote currencies",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { platformId, contractAddresses, vsCurrencies } = input as Record<
         string,
@@ -247,15 +183,14 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.ticker", {
     access: "read",
     description: "Get tickers for a coin",
-    inputSchema: {
-      coinId: { type: "string", required: true, description: "Coin ID" },
-      exchangeIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated exchange IDs",
+    inputSchema: t.Object(
+      {
+        coinId: t.String({ description: "Coin ID" }),
+        exchangeIds: t.Optional(t.String({ description: "Comma-separated exchange IDs" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { coinId, exchangeIds, limit } = (input ?? {}) as Record<
         string,
@@ -277,19 +212,14 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.history", {
     access: "read",
     description: "Get historical data for a coin on a specific date",
-    inputSchema: {
-      coinId: { type: "string", required: true, description: "Coin ID" },
-      date: {
-        type: "string",
-        required: true,
-        description: "Date (DD-MM-YYYY format)",
+    inputSchema: t.Object(
+      {
+        coinId: t.String({ description: "Coin ID" }),
+        date: t.String({ description: "Date (DD-MM-YYYY format)" }),
+        localization: t.Optional(t.Boolean({ description: "Include localized languages" })),
       },
-      localization: {
-        type: "boolean",
-        required: false,
-        description: "Include localized languages",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { coinId, date, localization } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { date };
@@ -301,29 +231,16 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.marketChart", {
     access: "read",
     description: "Get price, market cap, and volume chart data",
-    inputSchema: {
-      coinId: { type: "string", required: false, description: "Coin ID" },
-      platformId: {
-        type: "string",
-        required: false,
-        description: "Platform ID (for contract)",
+    inputSchema: t.Object(
+      {
+        coinId: t.Optional(t.String({ description: "Coin ID" })),
+        platformId: t.Optional(t.String({ description: "Platform ID (for contract)" })),
+        contractAddress: t.Optional(t.String({ description: "Contract address" })),
+        vsCurrency: t.String({ description: "Quote currency" }),
+        days: t.String({ description: "Number of days (1, 7, 14, 30, 90, 180, 365, max)" }),
       },
-      contractAddress: {
-        type: "string",
-        required: false,
-        description: "Contract address",
-      },
-      vsCurrency: {
-        type: "string",
-        required: true,
-        description: "Quote currency",
-      },
-      days: {
-        type: "string",
-        required: true,
-        description: "Number of days (1, 7, 14, 30, 90, 180, 365, max)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { coinId, platformId, contractAddress, vsCurrency, days } =
         input as Record<string, unknown>;
@@ -351,19 +268,14 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("coin.candlestick", {
     access: "read",
     description: "Get OHLC candlestick data",
-    inputSchema: {
-      coinId: { type: "string", required: true, description: "Coin ID" },
-      vsCurrency: {
-        type: "string",
-        required: true,
-        description: "Quote currency",
+    inputSchema: t.Object(
+      {
+        coinId: t.String({ description: "Coin ID" }),
+        vsCurrency: t.String({ description: "Quote currency" }),
+        days: t.String({ description: "Number of days (1, 7, 14, 30, 90, 180, 365, max)" }),
       },
-      days: {
-        type: "string",
-        required: true,
-        description: "Number of days (1, 7, 14, 30, 90, 180, 365, max)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { coinId, vsCurrency, days } = input as Record<string, string>;
       const data = (await apiRequest(ctx, `coins/${pathSegment(coinId)}/ohlc`, {
@@ -385,19 +297,14 @@ export default function coingecko(rl: CodemodePluginAPI) {
   rl.registerAction("event.list", {
     access: "read",
     description: "List crypto events",
-    inputSchema: {
-      countryCode: {
-        type: "string",
-        required: false,
-        description: "Country code filter",
+    inputSchema: t.Object(
+      {
+        countryCode: t.Optional(t.String({ description: "Country code filter" })),
+        type: t.Optional(t.String({ description: "Event type filter" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      type: {
-        type: "string",
-        required: false,
-        description: "Event type filter",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { countryCode, type, limit } = (input ?? {}) as Record<
         string,

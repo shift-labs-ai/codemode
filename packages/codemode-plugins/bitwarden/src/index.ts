@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { bitwardenCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function authedRequest(
   ctx: ActionContext,
@@ -66,13 +67,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("collection.get", {
     access: "read",
     description: "Get a collection by ID",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId } = input as { collectionId: string };
       return authedRequest(
@@ -86,9 +86,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("collection.list", {
     access: "read",
     description: "List all collections",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await authedRequest(ctx, "GET", "collections")) as {
@@ -102,23 +105,14 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("collection.update", {
     access: "write",
     description: "Update a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
+        groups: t.Optional(t.Array(t.Unknown(), { description: "Array of group IDs to assign" })),
+        externalId: t.Optional(t.String({ description: "External ID" })),
       },
-      groups: {
-        type: "array",
-        required: false,
-        description: "Array of group IDs to assign",
-      },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId, groups, externalId } = input as Record<
         string,
@@ -144,13 +138,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("collection.delete", {
     access: "write",
     description: "Delete a collection",
-    inputSchema: {
-      collectionId: {
-        type: "string",
-        required: true,
-        description: "Collection ID",
+    inputSchema: t.Object(
+      {
+        collectionId: t.String({ description: "Collection ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId } = input as { collectionId: string };
       await authedRequest(
@@ -167,29 +160,16 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("event.list", {
     access: "read",
     description: "List organization events",
-    inputSchema: {
-      start: {
-        type: "string",
-        required: false,
-        description: "Start date (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        start: t.Optional(t.String({ description: "Start date (ISO 8601)" })),
+        end: t.Optional(t.String({ description: "End date (ISO 8601)" })),
+        actingUserId: t.Optional(t.String({ description: "Filter by acting user ID" })),
+        itemId: t.Optional(t.String({ description: "Filter by item ID" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      end: {
-        type: "string",
-        required: false,
-        description: "End date (ISO 8601)",
-      },
-      actingUserId: {
-        type: "string",
-        required: false,
-        description: "Filter by acting user ID",
-      },
-      itemId: {
-        type: "string",
-        required: false,
-        description: "Filter by item ID",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, ...qs } = (input ?? {}) as Record<string, unknown>;
       const data = (await authedRequest(
@@ -211,24 +191,15 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.create", {
     access: "write",
     description: "Create a group",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Group name" },
-      accessAll: {
-        type: "boolean",
-        required: true,
-        description: "Grant access to all collections",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Group name" }),
+        accessAll: t.Boolean({ description: "Grant access to all collections" }),
+        collections: t.Optional(t.Array(t.Unknown(), { description: "Array of collection IDs" })),
+        externalId: t.Optional(t.String({ description: "External ID" })),
       },
-      collections: {
-        type: "array",
-        required: false,
-        description: "Array of collection IDs",
-      },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, accessAll, collections, externalId } = input as Record<
         string,
@@ -249,9 +220,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.get", {
     access: "read",
     description: "Get a group by ID",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-    },
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId } = input as { groupId: string };
       return authedRequest(ctx, "GET", `groups/${pathSegment(groupId)}`);
@@ -261,9 +235,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.list", {
     access: "read",
     description: "List all groups",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await authedRequest(ctx, "GET", "groups")) as {
@@ -277,9 +254,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.getMembers", {
     access: "read",
     description: "Get member IDs for a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-    },
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId } = input as { groupId: string };
       const memberIds = (await authedRequest(
@@ -294,25 +274,16 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.update", {
     access: "write",
     description: "Update a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-      name: { type: "string", required: false, description: "Group name" },
-      accessAll: {
-        type: "boolean",
-        required: false,
-        description: "Access all collections",
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+        name: t.Optional(t.String({ description: "Group name" })),
+        accessAll: t.Optional(t.Boolean({ description: "Access all collections" })),
+        collections: t.Optional(t.Array(t.Unknown(), { description: "Array of collection IDs" })),
+        externalId: t.Optional(t.String({ description: "External ID" })),
       },
-      collections: {
-        type: "array",
-        required: false,
-        description: "Array of collection IDs",
-      },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId, name, accessAll, collections, externalId } =
         input as Record<string, unknown>;
@@ -345,14 +316,13 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.updateMembers", {
     access: "write",
     description: "Set the member IDs for a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-      memberIds: {
-        type: "array",
-        required: true,
-        description: "Array of member IDs",
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+        memberIds: t.Array(t.Unknown(), { description: "Array of member IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId, memberIds } = input as {
         groupId: string;
@@ -373,9 +343,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("group.delete", {
     access: "write",
     description: "Delete a group",
-    inputSchema: {
-      groupId: { type: "string", required: true, description: "Group ID" },
-    },
+    inputSchema: t.Object(
+      {
+        groupId: t.String({ description: "Group ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { groupId } = input as { groupId: string };
       await authedRequest(ctx, "DELETE", `groups/${pathSegment(groupId)}`);
@@ -388,29 +361,16 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.create", {
     access: "write",
     description: "Invite a member to the organization",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Email address" },
-      type: {
-        type: "number",
-        required: true,
-        description: "Member type (0=Owner, 1=Admin, 2=User, 3=Manager)",
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email address" }),
+        type: t.Number({ description: "Member type (0=Owner, 1=Admin, 2=User, 3=Manager)" }),
+        accessAll: t.Boolean({ description: "Access all collections" }),
+        collections: t.Optional(t.Array(t.Unknown(), { description: "Array of collection IDs" })),
+        externalId: t.Optional(t.String({ description: "External ID" })),
       },
-      accessAll: {
-        type: "boolean",
-        required: true,
-        description: "Access all collections",
-      },
-      collections: {
-        type: "array",
-        required: false,
-        description: "Array of collection IDs",
-      },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, type, accessAll, collections, externalId } =
         input as Record<string, unknown>;
@@ -433,9 +393,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.get", {
     access: "read",
     description: "Get a member by ID",
-    inputSchema: {
-      memberId: { type: "string", required: true, description: "Member ID" },
-    },
+    inputSchema: t.Object(
+      {
+        memberId: t.String({ description: "Member ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { memberId } = input as { memberId: string };
       return authedRequest(ctx, "GET", `members/${pathSegment(memberId)}`);
@@ -445,9 +408,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.list", {
     access: "read",
     description: "List all members",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = (await authedRequest(ctx, "GET", "members")) as {
@@ -461,9 +427,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.getGroups", {
     access: "read",
     description: "Get group IDs for a member",
-    inputSchema: {
-      memberId: { type: "string", required: true, description: "Member ID" },
-    },
+    inputSchema: t.Object(
+      {
+        memberId: t.String({ description: "Member ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { memberId } = input as { memberId: string };
       const groupIds = (await authedRequest(
@@ -478,29 +447,16 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.update", {
     access: "write",
     description: "Update a member",
-    inputSchema: {
-      memberId: { type: "string", required: true, description: "Member ID" },
-      type: {
-        type: "number",
-        required: false,
-        description: "Member type (0=Owner, 1=Admin, 2=User, 3=Manager)",
+    inputSchema: t.Object(
+      {
+        memberId: t.String({ description: "Member ID" }),
+        type: t.Optional(t.Number({ description: "Member type (0=Owner, 1=Admin, 2=User, 3=Manager)" })),
+        accessAll: t.Optional(t.Boolean({ description: "Access all collections" })),
+        collections: t.Optional(t.Array(t.Unknown(), { description: "Array of collection IDs" })),
+        externalId: t.Optional(t.String({ description: "External ID" })),
       },
-      accessAll: {
-        type: "boolean",
-        required: false,
-        description: "Access all collections",
-      },
-      collections: {
-        type: "array",
-        required: false,
-        description: "Array of collection IDs",
-      },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { memberId, type, accessAll, collections, externalId } =
         input as Record<string, unknown>;
@@ -526,14 +482,13 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.updateGroups", {
     access: "write",
     description: "Set the group IDs for a member",
-    inputSchema: {
-      memberId: { type: "string", required: true, description: "Member ID" },
-      groupIds: {
-        type: "array",
-        required: true,
-        description: "Array of group IDs",
+    inputSchema: t.Object(
+      {
+        memberId: t.String({ description: "Member ID" }),
+        groupIds: t.Array(t.Unknown(), { description: "Array of group IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { memberId, groupIds } = input as {
         memberId: string;
@@ -554,9 +509,12 @@ export default function bitwarden(rl: CodemodePluginAPI) {
   rl.registerAction("member.delete", {
     access: "write",
     description: "Remove a member from the organization",
-    inputSchema: {
-      memberId: { type: "string", required: true, description: "Member ID" },
-    },
+    inputSchema: t.Object(
+      {
+        memberId: t.String({ description: "Member ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { memberId } = input as { memberId: string };
       await authedRequest(ctx, "DELETE", `members/${pathSegment(memberId)}`);

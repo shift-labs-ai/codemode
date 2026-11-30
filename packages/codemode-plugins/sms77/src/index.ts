@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { sms77Credential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -36,30 +37,17 @@ export default function sms77(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS via seven",
-    inputSchema: {
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient number(s), comma-separated",
+    inputSchema: t.Object(
+      {
+        to: t.String({ description: "Recipient number(s), comma-separated" }),
+        message: t.String({ description: "Message text (max 1520 chars)" }),
+        from: t.Optional(t.String({ description: "Sender ID" })),
+        flash: t.Optional(t.Boolean()),
+        delay: t.Optional(t.String({ description: "Scheduled send time" })),
+        ttl: t.Optional(t.Number({ description: "Time to live in minutes" })),
       },
-      message: {
-        type: "string",
-        required: true,
-        description: "Message text (max 1520 chars)",
-      },
-      from: { type: "string", required: false, description: "Sender ID" },
-      flash: { type: "boolean", required: false },
-      delay: {
-        type: "string",
-        required: false,
-        description: "Scheduled send time",
-      },
-      ttl: {
-        type: "number",
-        required: false,
-        description: "Time to live in minutes",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { to: p.to, text: p.message };
@@ -74,11 +62,14 @@ export default function sms77(rl: CodemodePluginAPI) {
   rl.registerAction("voice.send", {
     access: "write",
     description: "Convert text to voice and call a number",
-    inputSchema: {
-      to: { type: "string", required: true },
-      message: { type: "string", required: true, description: "Text to speak" },
-      from: { type: "string", required: false, description: "Caller ID" },
-    },
+    inputSchema: t.Object(
+      {
+        to: t.String(),
+        message: t.String({ description: "Text to speak" }),
+        from: t.Optional(t.String({ description: "Caller ID" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { to: p.to, text: p.message };

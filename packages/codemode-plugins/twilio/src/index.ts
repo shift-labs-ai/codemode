@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { twilioCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Twilio form call beneath the account; empty fields are left out. */
 function apiRequest(
@@ -58,25 +59,16 @@ export default function twilio(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS, MMS, or WhatsApp message",
-    inputSchema: {
-      from: {
-        type: "string",
-        required: true,
-        description: "Sender phone number",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender phone number" }),
+        to: t.String({ description: "Recipient phone number" }),
+        body: t.String({ description: "Message text" }),
+        whatsapp: t.Optional(t.Boolean({ description: "Send via WhatsApp" })),
+        statusCallback: t.Optional(t.String()),
       },
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient phone number",
-      },
-      body: { type: "string", required: true, description: "Message text" },
-      whatsapp: {
-        type: "boolean",
-        required: false,
-        description: "Send via WhatsApp",
-      },
-      statusCallback: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       let from = p.from as string;
@@ -97,21 +89,16 @@ export default function twilio(rl: CodemodePluginAPI) {
   rl.registerAction("call.make", {
     access: "write",
     description: "Make a phone call",
-    inputSchema: {
-      from: { type: "string", required: true },
-      to: { type: "string", required: true },
-      message: {
-        type: "string",
-        required: true,
-        description: "Text to speak or TwiML",
+    inputSchema: t.Object(
+      {
+        from: t.String(),
+        to: t.String(),
+        message: t.String({ description: "Text to speak or TwiML" }),
+        twiml: t.Optional(t.Boolean({ description: "If true, message is treated as raw TwiML" })),
+        statusCallback: t.Optional(t.String()),
       },
-      twiml: {
-        type: "boolean",
-        required: false,
-        description: "If true, message is treated as raw TwiML",
-      },
-      statusCallback: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const twiml = p.twiml

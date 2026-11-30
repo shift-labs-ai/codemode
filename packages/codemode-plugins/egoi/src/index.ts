@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { egoiCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -68,33 +69,20 @@ export default function egoi(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      email: { type: "string", required: true, description: "Email address" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      cellphone: { type: "string", required: false, description: "Cellphone" },
-      birthDate: {
-        type: "string",
-        required: false,
-        description: "Birth date (YYYY-MM-DD)",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        email: t.String({ description: "Email address" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        cellphone: t.Optional(t.String({ description: "Cellphone" })),
+        birthDate: t.Optional(t.String({ description: "Birth date (YYYY-MM-DD)" })),
+        status: t.Optional(t.String({ description: "Status: active, inactive, unconfirmed, removed" })),
+        tagIds: t.Optional(t.Array(t.Unknown(), { description: "Tag IDs to attach" })),
+        extraFields: t.Optional(t.Array(t.Unknown(), { description: "Extra fields as [{field_id, value}]" })),
       },
-      status: {
-        type: "string",
-        required: false,
-        description: "Status: active, inactive, unconfirmed, removed",
-      },
-      tagIds: {
-        type: "array",
-        required: false,
-        description: "Tag IDs to attach",
-      },
-      extraFields: {
-        type: "array",
-        required: false,
-        description: "Extra fields as [{field_id, value}]",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         listId,
@@ -145,15 +133,14 @@ export default function egoi(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID or email",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactId: { type: "string", required: false, description: "Contact ID" },
-      email: {
-        type: "string",
-        required: false,
-        description: "Email (alternative to contactId)",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactId: t.Optional(t.String({ description: "Contact ID" })),
+        email: t.Optional(t.String({ description: "Email (alternative to contactId)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, contactId, email } = (input ?? {}) as Record<
         string,
@@ -180,10 +167,13 @@ export default function egoi(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, limit } = (input ?? {}) as Record<string, unknown>;
       return paginate(
@@ -198,30 +188,21 @@ export default function egoi(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      email: { type: "string", required: false, description: "New email" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      cellphone: { type: "string", required: false, description: "Cellphone" },
-      birthDate: {
-        type: "string",
-        required: false,
-        description: "Birth date (YYYY-MM-DD)",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        contactId: t.String({ description: "Contact ID" }),
+        email: t.Optional(t.String({ description: "New email" })),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        cellphone: t.Optional(t.String({ description: "Cellphone" })),
+        birthDate: t.Optional(t.String({ description: "Birth date (YYYY-MM-DD)" })),
+        status: t.Optional(t.String({ description: "Status" })),
+        tagIds: t.Optional(t.Array(t.Unknown(), { description: "Tag IDs to attach" })),
+        extraFields: t.Optional(t.Array(t.Unknown(), { description: "Extra fields as [{field_id, value}]" })),
       },
-      status: { type: "string", required: false, description: "Status" },
-      tagIds: {
-        type: "array",
-        required: false,
-        description: "Tag IDs to attach",
-      },
-      extraFields: {
-        type: "array",
-        required: false,
-        description: "Extra fields as [{field_id, value}]",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         listId,

@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { lingvanexCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function lingvanex(rl: CodemodePluginAPI) {
   rl.setName("lingvanex");
@@ -17,34 +18,16 @@ export default function lingvanex(rl: CodemodePluginAPI) {
   rl.registerAction("translate", {
     access: "write",
     description: "Translate text",
-    inputSchema: {
-      text: {
-        type: "string",
-        required: true,
-        description: "Text to translate",
+    inputSchema: t.Object(
+      {
+        text: t.String({ description: "Text to translate" }),
+        to: t.String({ description: "Target language code (e.g. en_GB, fr_FR)" }),
+        from: t.Optional(t.String({ description: "Source language code (auto-detect if omitted)" })),
+        platform: t.Optional(t.String({ description: "api (default)" })),
+        translateMode: t.Optional(t.String({ description: "'html' to translate preserving HTML structure, or omit for plain text" })),
       },
-      to: {
-        type: "string",
-        required: true,
-        description: "Target language code (e.g. en_GB, fr_FR)",
-      },
-      from: {
-        type: "string",
-        required: false,
-        description: "Source language code (auto-detect if omitted)",
-      },
-      platform: {
-        type: "string",
-        required: false,
-        description: "api (default)",
-      },
-      translateMode: {
-        type: "string",
-        required: false,
-        description:
-          "'html' to translate preserving HTML structure, or omit for plain text",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         text,

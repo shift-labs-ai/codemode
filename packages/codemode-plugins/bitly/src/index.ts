@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { bitlyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -38,35 +39,17 @@ export default function bitly(rl: CodemodePluginAPI) {
   rl.registerAction("link.create", {
     access: "write",
     description: "Create a shortened link (bitlink)",
-    inputSchema: {
-      longUrl: {
-        type: "string",
-        required: true,
-        description: "Long URL to shorten",
+    inputSchema: t.Object(
+      {
+        longUrl: t.String({ description: "Long URL to shorten" }),
+        title: t.Optional(t.String({ description: "Title for the link" })),
+        domain: t.Optional(t.String({ description: "Custom domain (default: bit.ly)" })),
+        group: t.Optional(t.String({ description: "Group GUID" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings" })),
+        deeplinks: t.Optional(t.Array(t.Unknown(), { description: "Array of {app_uri_path, install_type, install_url, app_id}" })),
       },
-      title: {
-        type: "string",
-        required: false,
-        description: "Title for the link",
-      },
-      domain: {
-        type: "string",
-        required: false,
-        description: "Custom domain (default: bit.ly)",
-      },
-      group: { type: "string", required: false, description: "Group GUID" },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings",
-      },
-      deeplinks: {
-        type: "array",
-        required: false,
-        description:
-          "Array of {app_uri_path, install_type, install_url, app_id}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { longUrl, title, domain, group, tags, deeplinks } = (input ??
         {}) as Record<string, unknown>;
@@ -83,13 +66,12 @@ export default function bitly(rl: CodemodePluginAPI) {
   rl.registerAction("link.get", {
     access: "read",
     description: "Get a bitlink by ID",
-    inputSchema: {
-      bitlink: {
-        type: "string",
-        required: true,
-        description: "Bitlink (e.g. bit.ly/22u3ypK)",
+    inputSchema: t.Object(
+      {
+        bitlink: t.String({ description: "Bitlink (e.g. bit.ly/22u3ypK)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { bitlink } = input as { bitlink: string };
       return apiRequest(ctx, "GET", `bitlinks/${pathSegments(bitlink)}`);
@@ -99,32 +81,18 @@ export default function bitly(rl: CodemodePluginAPI) {
   rl.registerAction("link.update", {
     access: "write",
     description: "Update a bitlink",
-    inputSchema: {
-      bitlink: {
-        type: "string",
-        required: true,
-        description: "Bitlink (e.g. bit.ly/22u3ypK)",
+    inputSchema: t.Object(
+      {
+        bitlink: t.String({ description: "Bitlink (e.g. bit.ly/22u3ypK)" }),
+        longUrl: t.Optional(t.String({ description: "New long URL" })),
+        title: t.Optional(t.String({ description: "New title" })),
+        archived: t.Optional(t.Boolean({ description: "Archive the link" })),
+        group: t.Optional(t.String({ description: "Group GUID" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Array of tag strings" })),
+        deeplinks: t.Optional(t.Array(t.Unknown(), { description: "Array of {app_uri_path, install_type, install_url, app_id}" })),
       },
-      longUrl: { type: "string", required: false, description: "New long URL" },
-      title: { type: "string", required: false, description: "New title" },
-      archived: {
-        type: "boolean",
-        required: false,
-        description: "Archive the link",
-      },
-      group: { type: "string", required: false, description: "Group GUID" },
-      tags: {
-        type: "array",
-        required: false,
-        description: "Array of tag strings",
-      },
-      deeplinks: {
-        type: "array",
-        required: false,
-        description:
-          "Array of {app_uri_path, install_type, install_url, app_id}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { bitlink, longUrl, title, archived, group, tags, deeplinks } =
         (input ?? {}) as Record<string, unknown>;

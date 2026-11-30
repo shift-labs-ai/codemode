@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { oktaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -85,28 +86,18 @@ export default function okta(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a new user in Okta",
-    inputSchema: {
-      firstName: { type: "string", required: true },
-      lastName: { type: "string", required: true },
-      login: {
-        type: "string",
-        required: true,
-        description: "Username (must be email)",
+    inputSchema: t.Object(
+      {
+        firstName: t.String(),
+        lastName: t.String(),
+        login: t.String({ description: "Username (must be email)" }),
+        email: t.String(),
+        activate: t.Optional(t.Boolean({ description: "Activate user immediately (default true)" })),
+        password: t.Optional(t.String()),
+        profile: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Additional profile fields (city, department, displayName, etc.)" })),
       },
-      email: { type: "string", required: true },
-      activate: {
-        type: "boolean",
-        required: false,
-        description: "Activate user immediately (default true)",
-      },
-      password: { type: "string", required: false },
-      profile: {
-        type: "object",
-        required: false,
-        description:
-          "Additional profile fields (city, department, displayName, etc.)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -132,13 +123,12 @@ export default function okta(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get user details by ID or login",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: true,
-        description: "User ID or login (email)",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User ID or login (email)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId } = input as Record<string, unknown>;
       const { data } = await apiRequest(
@@ -153,18 +143,13 @@ export default function okta(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users (with optional search query)",
-    inputSchema: {
-      search: {
-        type: "string",
-        required: false,
-        description: 'Search/filter query, e.g. profile.lastName sw "Smi"',
+    inputSchema: t.Object(
+      {
+        search: t.Optional(t.String({ description: 'Search/filter query, e.g. profile.lastName sw "Smi"' })),
+        limit: t.Optional(t.Number({ description: "Max results (default all)" })),
       },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -181,15 +166,13 @@ export default function okta(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user's profile",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "User ID" },
-      profile: {
-        type: "object",
-        required: true,
-        description:
-          "Profile fields to update (firstName, lastName, email, login, city, department, etc.)",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User ID" }),
+        profile: t.Record(t.String(), t.Unknown(), { description: "Profile fields to update (firstName, lastName, email, login, city, department, etc.)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, profile } = input as Record<string, unknown>;
       const { data } = await apiRequest(
@@ -207,9 +190,12 @@ export default function okta(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete (deactivate and then delete) a user",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "User ID" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId } = input as Record<string, unknown>;
       await apiRequest(ctx, "DELETE", `users/${pathSegment(userId)}`);

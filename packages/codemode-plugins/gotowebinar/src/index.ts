@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { gotowebinarCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -56,34 +57,17 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("webinar.create", {
     access: "write",
     description: "Create a webinar",
-    inputSchema: {
-      subject: {
-        type: "string",
-        required: true,
-        description: "Webinar subject",
+    inputSchema: t.Object(
+      {
+        subject: t.String({ description: "Webinar subject" }),
+        times: t.Array(t.Unknown(), { description: "Array of {startTime, endTime} (ISO 8601)" }),
+        description: t.Optional(t.String({ description: "Description" })),
+        timeZone: t.Optional(t.String({ description: "Time zone" })),
+        type: t.Optional(t.String({ description: "single_session, series, sequence" })),
+        isPasswordProtected: t.Optional(t.Boolean({ description: "Require password" })),
       },
-      times: {
-        type: "array",
-        required: true,
-        description: "Array of {startTime, endTime} (ISO 8601)",
-      },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      timeZone: { type: "string", required: false, description: "Time zone" },
-      type: {
-        type: "string",
-        required: false,
-        description: "single_session, series, sequence",
-      },
-      isPasswordProtected: {
-        type: "boolean",
-        required: false,
-        description: "Require password",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         subject,
@@ -112,13 +96,12 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("webinar.get", {
     access: "read",
     description: "Get a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizerKey } = getConn(ctx);
       return apiRequest(
@@ -132,9 +115,12 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("webinar.list", {
     access: "read",
     description: "List webinars",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizerKey } = getConn(ctx);
       const data = (await apiRequest(
@@ -153,25 +139,16 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("webinar.update", {
     access: "write",
     description: "Update a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        subject: t.Optional(t.String({ description: "New subject" })),
+        description: t.Optional(t.String({ description: "New description" })),
+        times: t.Optional(t.Array(t.Unknown(), { description: "New times" })),
+        timeZone: t.Optional(t.String({ description: "New time zone" })),
       },
-      subject: { type: "string", required: false, description: "New subject" },
-      description: {
-        type: "string",
-        required: false,
-        description: "New description",
-      },
-      times: { type: "array", required: false, description: "New times" },
-      timeZone: {
-        type: "string",
-        required: false,
-        description: "New time zone",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         webinarKey,
@@ -198,18 +175,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("webinar.delete", {
     access: "write",
     description: "Delete a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        sendCancellationEmails: t.Optional(t.Boolean({ description: "Send cancellation emails" })),
       },
-      sendCancellationEmails: {
-        type: "boolean",
-        required: false,
-        description: "Send cancellation emails",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, sendCancellationEmails } = input as Record<
         string,
@@ -235,16 +207,15 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("registrant.create", {
     access: "write",
     description: "Register a person for a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        firstName: t.String({ description: "First name" }),
+        lastName: t.String({ description: "Last name" }),
+        email: t.String({ description: "Email" }),
       },
-      firstName: { type: "string", required: true, description: "First name" },
-      lastName: { type: "string", required: true, description: "Last name" },
-      email: { type: "string", required: true, description: "Email" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, firstName, lastName, email } = input as Record<
         string,
@@ -263,18 +234,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("registrant.get", {
     access: "read",
     description: "Get a registrant",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        registrantKey: t.String({ description: "Registrant key" }),
       },
-      registrantKey: {
-        type: "string",
-        required: true,
-        description: "Registrant key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, registrantKey } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);
@@ -289,13 +255,12 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("registrant.list", {
     access: "read",
     description: "List registrants for a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizerKey } = getConn(ctx);
       return apiRequest(
@@ -309,18 +274,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("registrant.delete", {
     access: "write",
     description: "Delete a registrant",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        registrantKey: t.String({ description: "Registrant key" }),
       },
-      registrantKey: {
-        type: "string",
-        required: true,
-        description: "Registrant key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, registrantKey } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);
@@ -338,18 +298,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("session.get", {
     access: "read",
     description: "Get a session",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        sessionKey: t.String({ description: "Session key" }),
       },
-      sessionKey: {
-        type: "string",
-        required: true,
-        description: "Session key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, sessionKey } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);
@@ -364,13 +319,12 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("session.list", {
     access: "read",
     description: "List sessions for a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizerKey } = getConn(ctx);
       return apiRequest(
@@ -384,18 +338,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("session.getPerformance", {
     access: "read",
     description: "Get session performance details",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        sessionKey: t.String({ description: "Session key" }),
       },
-      sessionKey: {
-        type: "string",
-        required: true,
-        description: "Session key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, sessionKey } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);
@@ -412,23 +361,14 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("attendee.get", {
     access: "read",
     description: "Get an attendee",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        sessionKey: t.String({ description: "Session key" }),
+        registrantKey: t.String({ description: "Registrant key" }),
       },
-      sessionKey: {
-        type: "string",
-        required: true,
-        description: "Session key",
-      },
-      registrantKey: {
-        type: "string",
-        required: true,
-        description: "Registrant key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, sessionKey, registrantKey } = input as Record<
         string,
@@ -446,18 +386,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("attendee.list", {
     access: "read",
     description: "List attendees for a session",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        sessionKey: t.String({ description: "Session key" }),
       },
-      sessionKey: {
-        type: "string",
-        required: true,
-        description: "Session key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, sessionKey } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);
@@ -474,33 +409,16 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("coorganizer.create", {
     access: "write",
     description: "Add a co-organizer to a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        external: t.Boolean({ description: "true for external, false for internal" }),
+        organizerKey: t.Optional(t.String({ description: "Organizer key (internal)" })),
+        givenName: t.Optional(t.String({ description: "First name (external)" })),
+        email: t.Optional(t.String({ description: "Email (external)" })),
       },
-      external: {
-        type: "boolean",
-        required: true,
-        description: "true for external, false for internal",
-      },
-      organizerKey: {
-        type: "string",
-        required: false,
-        description: "Organizer key (internal)",
-      },
-      givenName: {
-        type: "string",
-        required: false,
-        description: "First name (external)",
-      },
-      email: {
-        type: "string",
-        required: false,
-        description: "Email (external)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         webinarKey,
@@ -526,13 +444,12 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("coorganizer.list", {
     access: "read",
     description: "List co-organizers",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizerKey } = getConn(ctx);
       return apiRequest(
@@ -546,23 +463,14 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("coorganizer.delete", {
     access: "write",
     description: "Remove a co-organizer",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        coorganizerKey: t.String({ description: "Co-organizer key" }),
+        external: t.Optional(t.Boolean({ description: "Whether external" })),
       },
-      coorganizerKey: {
-        type: "string",
-        required: true,
-        description: "Co-organizer key",
-      },
-      external: {
-        type: "boolean",
-        required: false,
-        description: "Whether external",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, coorganizerKey, external } = input as Record<
         string,
@@ -587,15 +495,14 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("panelist.create", {
     access: "write",
     description: "Add a panelist to a webinar",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        name: t.String({ description: "Panelist name" }),
+        email: t.String({ description: "Panelist email" }),
       },
-      name: { type: "string", required: true, description: "Panelist name" },
-      email: { type: "string", required: true, description: "Panelist email" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, name, email } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);
@@ -611,13 +518,12 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("panelist.list", {
     access: "read",
     description: "List panelists",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizerKey } = getConn(ctx);
       return apiRequest(
@@ -631,18 +537,13 @@ export default function gotowebinar(rl: CodemodePluginAPI) {
   rl.registerAction("panelist.delete", {
     access: "write",
     description: "Remove a panelist",
-    inputSchema: {
-      webinarKey: {
-        type: "string",
-        required: true,
-        description: "Webinar key",
+    inputSchema: t.Object(
+      {
+        webinarKey: t.String({ description: "Webinar key" }),
+        panelistKey: t.String({ description: "Panelist key" }),
       },
-      panelistKey: {
-        type: "string",
-        required: true,
-        description: "Panelist key",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { webinarKey, panelistKey } = input as Record<string, unknown>;
       const { organizerKey } = getConn(ctx);

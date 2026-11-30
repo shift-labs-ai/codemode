@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { stravaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -40,32 +41,19 @@ export default function strava(rl: CodemodePluginAPI) {
   rl.registerAction("activity.create", {
     access: "write",
     description: "Create an activity",
-    inputSchema: {
-      name: { type: "string", required: true },
-      sportType: {
-        type: "string",
-        required: true,
-        description: "e.g. Run, Ride, Swim, Hike",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        sportType: t.String({ description: "e.g. Run, Ride, Swim, Hike" }),
+        startDateLocal: t.String({ description: "ISO 8601 start time" }),
+        elapsedTime: t.Number({ description: "Duration in seconds" }),
+        description: t.Optional(t.String()),
+        distance: t.Optional(t.Number({ description: "Distance in meters" })),
+        trainer: t.Optional(t.Boolean()),
+        commute: t.Optional(t.Boolean()),
       },
-      startDateLocal: {
-        type: "string",
-        required: true,
-        description: "ISO 8601 start time",
-      },
-      elapsedTime: {
-        type: "number",
-        required: true,
-        description: "Duration in seconds",
-      },
-      description: { type: "string", required: false },
-      distance: {
-        type: "number",
-        required: false,
-        description: "Distance in meters",
-      },
-      trainer: { type: "boolean", required: false },
-      commute: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -85,7 +73,12 @@ export default function strava(rl: CodemodePluginAPI) {
   rl.registerAction("activity.get", {
     access: "read",
     description: "Get an activity by ID",
-    inputSchema: { activityId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        activityId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -98,7 +91,12 @@ export default function strava(rl: CodemodePluginAPI) {
   rl.registerAction("activity.list", {
     access: "read",
     description: "List the authenticated athlete's activities",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -110,15 +108,18 @@ export default function strava(rl: CodemodePluginAPI) {
   rl.registerAction("activity.update", {
     access: "write",
     description: "Update an activity",
-    inputSchema: {
-      activityId: { type: "string", required: true },
-      name: { type: "string", required: false },
-      sportType: { type: "string", required: false },
-      description: { type: "string", required: false },
-      trainer: { type: "boolean", required: false },
-      commute: { type: "boolean", required: false },
-      gearId: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        activityId: t.String(),
+        name: t.Optional(t.String()),
+        sportType: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+        trainer: t.Optional(t.Boolean()),
+        commute: t.Optional(t.Boolean()),
+        gearId: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { activityId, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -158,10 +159,13 @@ export default function strava(rl: CodemodePluginAPI) {
     rl.registerAction(`activity.${sub.name}`, {
       access: "read",
       description: sub.description,
-      inputSchema: {
-        activityId: { type: "string", required: true },
-        limit: { type: "number", required: false },
-      },
+      inputSchema: t.Object(
+        {
+          activityId: t.String(),
+          limit: t.Optional(t.Number()),
+        },
+        { additionalProperties: false },
+      ),
       async execute(input, ctx) {
         const p = input as Record<string, unknown>;
         const data = (await apiRequest(
@@ -178,15 +182,13 @@ export default function strava(rl: CodemodePluginAPI) {
   rl.registerAction("activity.getStreams", {
     access: "read",
     description: "Get activity streams (time-series data)",
-    inputSchema: {
-      activityId: { type: "string", required: true },
-      keys: {
-        type: "string",
-        required: true,
-        description:
-          "Comma-separated stream types: time, distance, latlng, altitude, heartrate, cadence, watts, temp, moving, grade_smooth",
+    inputSchema: t.Object(
+      {
+        activityId: t.String(),
+        keys: t.String({ description: "Comma-separated stream types: time, distance, latlng, altitude, heartrate, cadence, watts, temp, moving, grade_smooth" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(

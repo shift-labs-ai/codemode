@@ -7,6 +7,7 @@ import {
   slashEncodedSegment,
 } from "@shiftlabs/codemode";
 import { npmCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -46,18 +47,13 @@ export default function npm(rl: CodemodePluginAPI) {
   rl.registerAction("package.getMetadata", {
     access: "read",
     description: "Get metadata for a package at a specific version",
-    inputSchema: {
-      packageName: {
-        type: "string",
-        required: true,
-        description: "Package name (e.g. lodash)",
+    inputSchema: t.Object(
+      {
+        packageName: t.String({ description: "Package name (e.g. lodash)" }),
+        version: t.Optional(t.String({ description: "Version or tag (default: latest)" })),
       },
-      version: {
-        type: "string",
-        required: false,
-        description: "Version or tag (default: latest)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { packageName, version } = input as Record<string, unknown>;
       const v = (version as string) || "latest";
@@ -72,13 +68,12 @@ export default function npm(rl: CodemodePluginAPI) {
   rl.registerAction("package.getVersions", {
     access: "read",
     description: "Get all versions for a package with publish dates",
-    inputSchema: {
-      packageName: {
-        type: "string",
-        required: true,
-        description: "Package name",
+    inputSchema: t.Object(
+      {
+        packageName: t.String({ description: "Package name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { packageName } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -102,19 +97,14 @@ export default function npm(rl: CodemodePluginAPI) {
   rl.registerAction("package.search", {
     access: "read",
     description: "Search for packages on the npm registry",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Search query" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default 10, max 100)",
+    inputSchema: t.Object(
+      {
+        query: t.String({ description: "Search query" }),
+        limit: t.Optional(t.Number({ description: "Max results (default 10, max 100)" })),
+        offset: t.Optional(t.Number({ description: "Offset for pagination (default 0)" })),
       },
-      offset: {
-        type: "number",
-        required: false,
-        description: "Offset for pagination (default 0)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const data = (await apiRequest(ctx, "GET", "-/v1/search", {
@@ -139,13 +129,12 @@ export default function npm(rl: CodemodePluginAPI) {
   rl.registerAction("distTag.list", {
     access: "read",
     description: "Get all dist-tags for a package",
-    inputSchema: {
-      packageName: {
-        type: "string",
-        required: true,
-        description: "Package name",
+    inputSchema: t.Object(
+      {
+        packageName: t.String({ description: "Package name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { packageName } = input as Record<string, unknown>;
       return apiRequest(
@@ -159,23 +148,14 @@ export default function npm(rl: CodemodePluginAPI) {
   rl.registerAction("distTag.update", {
     access: "write",
     description: "Update a dist-tag for a package (requires auth)",
-    inputSchema: {
-      packageName: {
-        type: "string",
-        required: true,
-        description: "Package name",
+    inputSchema: t.Object(
+      {
+        packageName: t.String({ description: "Package name" }),
+        tagName: t.String({ description: "Dist-tag name (e.g. latest)" }),
+        version: t.String({ description: "Version to point the tag to" }),
       },
-      tagName: {
-        type: "string",
-        required: true,
-        description: "Dist-tag name (e.g. latest)",
-      },
-      version: {
-        type: "string",
-        required: true,
-        description: "Version to point the tag to",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { packageName, tagName, version } = input as Record<
         string,

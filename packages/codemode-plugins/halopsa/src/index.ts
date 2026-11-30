@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { halopsaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function req(
   ctx: ActionContext,
@@ -34,13 +35,12 @@ function registerCrud(rl: CodemodePluginAPI, resource: string, apiPath: string) 
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      properties: {
-        type: "object",
-        required: true,
-        description: `${resource} data`,
+    inputSchema: t.Object(
+      {
+        properties: t.Record(t.String(), t.Unknown(), { description: `${resource} data` }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(ctx, "POST", apiPath, {
         ...(input as { properties: Record<string, unknown> }).properties,
@@ -50,9 +50,12 @@ function registerCrud(rl: CodemodePluginAPI, resource: string, apiPath: string) 
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return req(
         ctx,
@@ -64,10 +67,13 @@ function registerCrud(rl: CodemodePluginAPI, resource: string, apiPath: string) 
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${resource}s`,
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -79,14 +85,13 @@ function registerCrud(rl: CodemodePluginAPI, resource: string, apiPath: string) 
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, properties } = input as {
         id: number;
@@ -98,9 +103,12 @@ function registerCrud(rl: CodemodePluginAPI, resource: string, apiPath: string) 
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: {
-      id: { type: "number", required: true, description: `${resource} ID` },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number({ description: `${resource} ID` }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await req(
         ctx,

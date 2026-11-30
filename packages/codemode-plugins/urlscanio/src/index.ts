@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { urlscanioCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -39,20 +40,15 @@ export default function urlscanio(rl: CodemodePluginAPI) {
   rl.registerAction("scan.perform", {
     access: "write",
     description: "Submit a URL for scanning",
-    inputSchema: {
-      url: { type: "string", required: true },
-      visibility: {
-        type: "string",
-        required: false,
-        description: "public, private, or unlisted",
+    inputSchema: tb.Object(
+      {
+        url: tb.String(),
+        visibility: tb.Optional(tb.String({ description: "public, private, or unlisted" })),
+        tags: tb.Optional(tb.String({ description: "Comma-separated tags (max 10)" })),
+        customAgent: tb.Optional(tb.String()),
       },
-      tags: {
-        type: "string",
-        required: false,
-        description: "Comma-separated tags (max 10)",
-      },
-      customAgent: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { url: p.url };
@@ -67,7 +63,12 @@ export default function urlscanio(rl: CodemodePluginAPI) {
   rl.registerAction("scan.get", {
     access: "read",
     description: "Get scan results by ID",
-    inputSchema: { scanId: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        scanId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -80,10 +81,13 @@ export default function urlscanio(rl: CodemodePluginAPI) {
   rl.registerAction("scan.search", {
     access: "read",
     description: "Search scan results",
-    inputSchema: {
-      query: { type: "string", required: false, description: "Search query" },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        query: tb.Optional(tb.String({ description: "Search query" })),
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { size: p.limit ?? 100 };

@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { twistCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -40,10 +41,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.create", {
     access: "write",
     description: "Create a channel",
-    inputSchema: {
-      workspaceId: { type: "number", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        workspaceId: t.Number(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/channels/add", {
         workspace_id: (input as Record<string, unknown>).workspaceId,
@@ -55,7 +59,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.get", {
     access: "read",
     description: "Get a channel",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "GET", "/channels/getone", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -66,10 +75,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.list", {
     access: "read",
     description: "List channels in a workspace",
-    inputSchema: {
-      workspaceId: { type: "number", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        workspaceId: t.Number(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(ctx, "GET", "/channels/get", undefined, {
@@ -82,11 +94,14 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.update", {
     access: "write",
     description: "Update a channel",
-    inputSchema: {
-      id: { type: "number", required: true },
-      name: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+        name: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -100,7 +115,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.delete", {
     access: "write",
     description: "Delete a channel",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/channels/remove", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -111,7 +131,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.archive", {
     access: "write",
     description: "Archive a channel",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/channels/archive", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -122,7 +147,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("channel.unarchive", {
     access: "write",
     description: "Unarchive a channel",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/channels/unarchive", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -135,11 +165,14 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("thread.create", {
     access: "write",
     description: "Create a thread",
-    inputSchema: {
-      channelId: { type: "number", required: true },
-      title: { type: "string", required: true },
-      content: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.Number(),
+        title: t.String(),
+        content: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "POST", "/threads/add", {
@@ -153,7 +186,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("thread.get", {
     access: "read",
     description: "Get a thread",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "GET", "/threads/getone", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -164,10 +202,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("thread.list", {
     access: "read",
     description: "List threads in a channel",
-    inputSchema: {
-      channelId: { type: "number", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.Number(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { channel_id: p.channelId };
@@ -179,11 +220,14 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("thread.update", {
     access: "write",
     description: "Update a thread",
-    inputSchema: {
-      id: { type: "number", required: true },
-      title: { type: "string", required: false },
-      content: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+        title: t.Optional(t.String()),
+        content: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -197,7 +241,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("thread.delete", {
     access: "write",
     description: "Delete a thread",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/threads/remove", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -210,10 +259,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("comment.create", {
     access: "write",
     description: "Add a comment to a thread",
-    inputSchema: {
-      threadId: { type: "number", required: true },
-      content: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        threadId: t.Number(),
+        content: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "POST", "/comments/add", {
@@ -226,7 +278,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("comment.get", {
     access: "read",
     description: "Get a comment",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "GET", "/comments/getone", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -238,10 +295,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("comment.list", {
     access: "read",
     description: "List comments in a thread",
-    inputSchema: {
-      threadId: { type: "number", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        threadId: t.Number(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { thread_id: p.threadId };
@@ -253,10 +313,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("comment.update", {
     access: "write",
     description: "Update a comment",
-    inputSchema: {
-      id: { type: "number", required: true },
-      content: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+        content: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -270,7 +333,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("comment.delete", {
     access: "write",
     description: "Delete a comment",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/comments/remove", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -283,11 +351,14 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("messageConversation.create", {
     access: "write",
     description: "Send a message in a conversation",
-    inputSchema: {
-      workspaceId: { type: "number", required: true },
-      conversationId: { type: "number", required: true },
-      content: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        workspaceId: t.Number(),
+        conversationId: t.Number(),
+        content: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "POST", "/conversation_messages/add", {
@@ -301,7 +372,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("messageConversation.get", {
     access: "read",
     description: "Get a conversation message",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "GET", "/conversation_messages/getone", undefined, {
         id: (input as Record<string, unknown>).id,
@@ -312,7 +388,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("messageConversation.list", {
     access: "read",
     description: "List messages in a conversation",
-    inputSchema: { conversationId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        conversationId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "GET", "/conversation_messages/get", undefined, {
         conversation_id: (input as Record<string, unknown>).conversationId,
@@ -323,10 +404,13 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("messageConversation.update", {
     access: "write",
     description: "Update a conversation message",
-    inputSchema: {
-      id: { type: "number", required: true },
-      content: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+        content: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -340,7 +424,12 @@ export default function twist(rl: CodemodePluginAPI) {
   rl.registerAction("messageConversation.delete", {
     access: "write",
     description: "Delete a conversation message",
-    inputSchema: { id: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "/conversation_messages/remove", undefined, {
         id: (input as Record<string, unknown>).id,

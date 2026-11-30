@@ -9,6 +9,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { nextcloudCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A file or folder path beneath the WebDAV base, each segment encoded. */
 function davPath(path: unknown): string {
@@ -95,18 +96,13 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("file.copy", {
     access: "write",
     description: "Copy a file on Nextcloud",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "Source file path (e.g. /invoices/original.txt)",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Source file path (e.g. /invoices/original.txt)" }),
+        toPath: t.String({ description: "Destination file path" }),
       },
-      toPath: {
-        type: "string",
-        required: true,
-        description: "Destination file path",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path, toPath } = input as Record<string, unknown>;
       return dav(ctx, "COPY", path, toPath);
@@ -116,13 +112,12 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file on Nextcloud",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "File path to delete",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "File path to delete" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path } = input as Record<string, unknown>;
       return dav(ctx, "DELETE", path);
@@ -132,14 +127,13 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("file.move", {
     access: "write",
     description: "Move/rename a file on Nextcloud",
-    inputSchema: {
-      path: { type: "string", required: true, description: "Source file path" },
-      toPath: {
-        type: "string",
-        required: true,
-        description: "Destination file path",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Source file path" }),
+        toPath: t.String({ description: "Destination file path" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path, toPath } = input as Record<string, unknown>;
       return dav(ctx, "MOVE", path, toPath);
@@ -149,34 +143,16 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("file.share", {
     access: "write",
     description: "Share a file or folder via Nextcloud sharing API",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "File/folder path to share",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "File/folder path to share" }),
+        shareType: t.Number({ description: "0=user, 1=group, 3=public link, 4=email, 7=circle" }),
+        shareWith: t.Optional(t.String({ description: "User, group, email, or circle ID to share with (not needed for public link)" })),
+        permissions: t.Optional(t.Number({ description: "1=read, 2=update, 4=create, 8=delete, 31=all (default 1)" })),
+        password: t.Optional(t.String({ description: "Password for public link shares" })),
       },
-      shareType: {
-        type: "number",
-        required: true,
-        description: "0=user, 1=group, 3=public link, 4=email, 7=circle",
-      },
-      shareWith: {
-        type: "string",
-        required: false,
-        description:
-          "User, group, email, or circle ID to share with (not needed for public link)",
-      },
-      permissions: {
-        type: "number",
-        required: false,
-        description: "1=read, 2=update, 4=create, 8=delete, 31=all (default 1)",
-      },
-      password: {
-        type: "string",
-        required: false,
-        description: "Password for public link shares",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return ocs(ctx, "POST", "v2.php/apps/files_sharing/api/v1/shares", {
@@ -194,13 +170,12 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("folder.create", {
     access: "write",
     description: "Create a folder on Nextcloud",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "Folder path to create (e.g. /invoices/2019)",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Folder path to create (e.g. /invoices/2019)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path } = input as Record<string, unknown>;
       return dav(ctx, "MKCOL", path);
@@ -210,13 +185,12 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("folder.delete", {
     access: "write",
     description: "Delete a folder on Nextcloud",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "Folder path to delete",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Folder path to delete" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path } = input as Record<string, unknown>;
       return dav(ctx, "DELETE", path);
@@ -226,18 +200,13 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("folder.copy", {
     access: "write",
     description: "Copy a folder on Nextcloud",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "Source folder path",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Source folder path" }),
+        toPath: t.String({ description: "Destination folder path" }),
       },
-      toPath: {
-        type: "string",
-        required: true,
-        description: "Destination folder path",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path, toPath } = input as Record<string, unknown>;
       return dav(ctx, "COPY", path, toPath);
@@ -247,18 +216,13 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("folder.move", {
     access: "write",
     description: "Move/rename a folder on Nextcloud",
-    inputSchema: {
-      path: {
-        type: "string",
-        required: true,
-        description: "Source folder path",
+    inputSchema: t.Object(
+      {
+        path: t.String({ description: "Source folder path" }),
+        toPath: t.String({ description: "Destination folder path" }),
       },
-      toPath: {
-        type: "string",
-        required: true,
-        description: "Destination folder path",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { path, toPath } = input as Record<string, unknown>;
       return dav(ctx, "MOVE", path, toPath);
@@ -270,15 +234,14 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user on Nextcloud",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-      email: { type: "string", required: true, description: "Email address" },
-      displayName: {
-        type: "string",
-        required: false,
-        description: "Display name",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+        email: t.String({ description: "Email address" }),
+        displayName: t.Optional(t.String({ description: "Display name" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, email, displayName } = input as Record<string, unknown>;
       return ocs(ctx, "POST", "v1.php/cloud/users", {
@@ -290,9 +253,12 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete a user on Nextcloud",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId } = input as Record<string, unknown>;
       return ocs(ctx, "DELETE", `v1.php/cloud/users/${pathSegment(userId)}`);
@@ -302,9 +268,12 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user's information",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId } = input as Record<string, unknown>;
       return ocs(ctx, "GET", `v1.php/cloud/users/${pathSegment(userId)}`);
@@ -314,11 +283,14 @@ export default function nextcloud(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List all users",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      offset: { type: "number", required: false, description: "Offset" },
-      search: { type: "string", required: false, description: "Search string" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        offset: t.Optional(t.Number({ description: "Offset" })),
+        search: t.Optional(t.String({ description: "Search string" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -333,16 +305,14 @@ export default function nextcloud(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Update a user attribute (email, displayname, password, address, twitter, website)",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-      key: {
-        type: "string",
-        required: true,
-        description:
-          "Attribute key: email, displayname, password, address, twitter, website",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+        key: t.String({ description: "Attribute key: email, displayname, password, address, twitter, website" }),
+        value: t.String({ description: "New value" }),
       },
-      value: { type: "string", required: true, description: "New value" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, key, value } = input as Record<string, unknown>;
       return ocs(ctx, "PUT", `v1.php/cloud/users/${pathSegment(userId)}`, {

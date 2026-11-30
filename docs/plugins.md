@@ -327,13 +327,21 @@ A plugin passes when each person's login comes from their connection and reaches
 | `action/access-verb` | warning | A `read` action's name starts with a verb that changes something, such as `trash` or `create` |
 | `source/env-login` | warning | The code reads a login from `process.env`, such as `ORDERS_API_TOKEN`, instead of a connection field |
 | `package/peer-range` | warning | The package's peer range excludes the codemode that loads it |
+| `lint/unused-allow` | warning | A `codemode-lint-allow` comment allows nothing on its line or the next |
 | `lint/unresolved` | info | The source computes something the lint does not read: actions registered in a loop, credential targets built from config, a plugin built at run time. Never a failure |
 
 Secrets are found by the forms their issuers publish, through [tolkien](https://github.com/shift-labs-ai/tolkien)'s catalog, and by a login's name given a random literal. A plugin built on a client the credential helpers cannot sign, such as a mail, SQL or SSH client or a raw socket, may read its login fields. Code under `tests/` and `fixtures/`, in `*.test.*` and `*.spec.*` files, and under folders whose names start with `.` is not checked as the plugin's code, though every file is read for secrets.
 
 Each finding names its rule, the plugin, the file and line, and what to change. `--json` prints the report, which also lists, for each plugin, its actions by access, the hosts its credential is declared for, and what its code can do beyond calling APIs: start programs, open raw sockets, `eval`.
 
-A package that must break a rule says why in its `package.json`. The finding is then a warning that carries the reason:
+Code that must break a rule says why, in a comment on the line of the finding or the line before it. The finding is then a warning that carries the reason. A finding seen in several places needs a comment at each, and a comment without a reason allows nothing:
+
+```typescript
+// codemode-lint-allow credential/by-hand: Wolt's emailed step-up confirmation is part of signing in
+headers: { authorization: `Bearer ${confirmationToken}` },
+```
+
+A package can allow a rule everywhere, with its reason, in its `package.json`:
 
 ```json
 {

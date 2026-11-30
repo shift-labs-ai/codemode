@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { raindropCredential } from "./credentials.js";
+import * as tb from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -40,21 +41,16 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.create", {
     access: "write",
     description: "Create a bookmark (raindrop)",
-    inputSchema: {
-      link: { type: "string", required: true, description: "URL to bookmark" },
-      collectionId: { type: "string", required: true },
-      title: { type: "string", required: false },
-      tags: {
-        type: "string",
-        required: false,
-        description: "Comma-separated tags",
+    inputSchema: tb.Object(
+      {
+        link: tb.String({ description: "URL to bookmark" }),
+        collectionId: tb.String(),
+        title: tb.Optional(tb.String()),
+        tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
+        pleaseParse: tb.Optional(tb.Boolean({ description: "Auto-parse page metadata" })),
       },
-      pleaseParse: {
-        type: "boolean",
-        required: false,
-        description: "Auto-parse page metadata",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -76,7 +72,12 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.get", {
     access: "read",
     description: "Get a bookmark by ID",
-    inputSchema: { bookmarkId: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        bookmarkId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { bookmarkId } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -91,10 +92,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.list", {
     access: "read",
     description: "List bookmarks in a collection",
-    inputSchema: {
-      collectionId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        collectionId: tb.String(),
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -111,17 +115,16 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.update", {
     access: "write",
     description: "Update a bookmark",
-    inputSchema: {
-      bookmarkId: { type: "string", required: true },
-      title: { type: "string", required: false },
-      link: { type: "string", required: false },
-      tags: {
-        type: "string",
-        required: false,
-        description: "Comma-separated tags",
+    inputSchema: tb.Object(
+      {
+        bookmarkId: tb.String(),
+        title: tb.Optional(tb.String()),
+        link: tb.Optional(tb.String()),
+        tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
+        collectionId: tb.Optional(tb.String()),
       },
-      collectionId: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -143,7 +146,12 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.delete", {
     access: "write",
     description: "Delete a bookmark",
-    inputSchema: { bookmarkId: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        bookmarkId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { bookmarkId } = input as Record<string, unknown>;
       return apiRequest(ctx, "DELETE", `raindrop/${pathSegment(bookmarkId)}`);
@@ -155,14 +163,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.create", {
     access: "write",
     description: "Create a collection",
-    inputSchema: {
-      title: { type: "string", required: true },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "Parent collection ID",
+    inputSchema: tb.Object(
+      {
+        title: tb.String(),
+        parentId: tb.Optional(tb.String({ description: "Parent collection ID" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { title: p.title };
@@ -180,7 +187,12 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.get", {
     access: "read",
     description: "Get a collection by ID",
-    inputSchema: { collectionId: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        collectionId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId } = input as Record<string, unknown>;
       const data = (await apiRequest(
@@ -195,14 +207,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.list", {
     access: "read",
     description: "List collections",
-    inputSchema: {
-      type: {
-        type: "string",
-        required: false,
-        description: "parent (default) or children",
+    inputSchema: tb.Object(
+      {
+        type: tb.Optional(tb.String({ description: "parent (default) or children" })),
+        limit: tb.Optional(tb.Number()),
       },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const endpoint =
@@ -220,11 +231,14 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.update", {
     access: "write",
     description: "Update a collection",
-    inputSchema: {
-      collectionId: { type: "string", required: true },
-      title: { type: "string", required: false },
-      parentId: { type: "string", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        collectionId: tb.String(),
+        title: tb.Optional(tb.String()),
+        parentId: tb.Optional(tb.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -243,7 +257,12 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.delete", {
     access: "write",
     description: "Delete a collection",
-    inputSchema: { collectionId: { type: "string", required: true } },
+    inputSchema: tb.Object(
+      {
+        collectionId: tb.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { collectionId } = input as Record<string, unknown>;
       return apiRequest(
@@ -259,10 +278,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List tags (optionally filtered by collection)",
-    inputSchema: {
-      collectionId: { type: "string", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: tb.Object(
+      {
+        collectionId: tb.Optional(tb.String()),
+        limit: tb.Optional(tb.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const endpoint = p.collectionId
@@ -281,14 +303,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("tag.delete", {
     access: "write",
     description: "Delete tags",
-    inputSchema: {
-      tags: {
-        type: "string",
-        required: true,
-        description: "Comma-separated tag names to delete",
+    inputSchema: tb.Object(
+      {
+        tags: tb.String({ description: "Comma-separated tag names to delete" }),
+        collectionId: tb.Optional(tb.String()),
       },
-      collectionId: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const endpoint = p.collectionId
@@ -305,13 +326,12 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get user info (self or by ID)",
-    inputSchema: {
-      userId: {
-        type: "string",
-        required: false,
-        description: "User ID (omit for self)",
+    inputSchema: tb.Object(
+      {
+        userId: tb.Optional(tb.String({ description: "User ID (omit for self)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const userId = (input as Record<string, unknown>)?.userId;
       const endpoint = userId ? `user/${pathSegment(userId)}` : "user";

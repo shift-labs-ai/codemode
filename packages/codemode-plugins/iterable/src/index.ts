@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { iterableCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -56,14 +57,12 @@ export default function iterable(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Track events for users (bulk). Each event requires email or userId, plus eventName.",
-    inputSchema: {
-      events: {
-        type: "array",
-        required: true,
-        description:
-          "Array of event objects. Each needs: eventName (string, required), email or id (string, one required), dataFields (object, optional), createdAt (unix timestamp, optional)",
+    inputSchema: t.Object(
+      {
+        events: t.Array(t.Unknown(), { description: "Array of event objects. Each needs: eventName (string, required), email or id (string, one required), dataFields (object, optional), createdAt (unix timestamp, optional)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { events } = input as { events: Record<string, unknown>[] };
       return apiRequest(ctx, "POST", "events/trackBulk", { events });
@@ -74,29 +73,15 @@ export default function iterable(rl: CodemodePluginAPI) {
   rl.registerAction("user.upsert", {
     access: "write",
     description: "Create or update a user",
-    inputSchema: {
-      identifier: {
-        type: "string",
-        required: true,
-        description: "'email' or 'userId'",
+    inputSchema: t.Object(
+      {
+        identifier: t.String({ description: "'email' or 'userId'" }),
+        value: t.String({ description: "The email address or userId value" }),
+        preferUserId: t.Optional(t.Boolean({ description: "When identifier is userId, prefer userId for lookups (default false)" })),
+        dataFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "User data fields as key-value pairs" })),
       },
-      value: {
-        type: "string",
-        required: true,
-        description: "The email address or userId value",
-      },
-      preferUserId: {
-        type: "boolean",
-        required: false,
-        description:
-          "When identifier is userId, prefer userId for lookups (default false)",
-      },
-      dataFields: {
-        type: "object",
-        required: false,
-        description: "User data fields as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { identifier, value, preferUserId, dataFields } = input as Record<
         string,
@@ -117,18 +102,13 @@ export default function iterable(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by email or userId",
-    inputSchema: {
-      by: {
-        type: "string",
-        required: true,
-        description: "'email' or 'userId'",
+    inputSchema: t.Object(
+      {
+        by: t.String({ description: "'email' or 'userId'" }),
+        value: t.String({ description: "The email address or userId" }),
       },
-      value: {
-        type: "string",
-        required: true,
-        description: "The email address or userId",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { by, value } = input as Record<string, unknown>;
       if (by === "email") {
@@ -150,18 +130,13 @@ export default function iterable(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete a user by email or userId",
-    inputSchema: {
-      by: {
-        type: "string",
-        required: true,
-        description: "'email' or 'userId'",
+    inputSchema: t.Object(
+      {
+        by: t.String({ description: "'email' or 'userId'" }),
+        value: t.String({ description: "The email address or userId" }),
       },
-      value: {
-        type: "string",
-        required: true,
-        description: "The email address or userId",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { by, value } = input as Record<string, unknown>;
       const endpoint =
@@ -176,19 +151,14 @@ export default function iterable(rl: CodemodePluginAPI) {
   rl.registerAction("userList.add", {
     access: "write",
     description: "Subscribe users to a list",
-    inputSchema: {
-      listId: { type: "number", required: true, description: "List ID" },
-      identifier: {
-        type: "string",
-        required: true,
-        description: "'email' or 'userId'",
+    inputSchema: t.Object(
+      {
+        listId: t.Number({ description: "List ID" }),
+        identifier: t.String({ description: "'email' or 'userId'" }),
+        values: t.Array(t.Unknown(), { description: "Array of email addresses or userIds to subscribe" }),
       },
-      values: {
-        type: "array",
-        required: true,
-        description: "Array of email addresses or userIds to subscribe",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, identifier, values } = input as Record<string, unknown>;
       const subscribers = (values as string[]).map((v) =>
@@ -204,29 +174,16 @@ export default function iterable(rl: CodemodePluginAPI) {
   rl.registerAction("userList.remove", {
     access: "write",
     description: "Unsubscribe users from a list",
-    inputSchema: {
-      listId: { type: "number", required: true, description: "List ID" },
-      identifier: {
-        type: "string",
-        required: true,
-        description: "'email' or 'userId'",
+    inputSchema: t.Object(
+      {
+        listId: t.Number({ description: "List ID" }),
+        identifier: t.String({ description: "'email' or 'userId'" }),
+        values: t.Array(t.Unknown(), { description: "Array of email addresses or userIds to unsubscribe" }),
+        campaignId: t.Optional(t.Number({ description: "Campaign ID for attribution" })),
+        channelUnsubscribe: t.Optional(t.Boolean({ description: "Unsubscribe from channel" })),
       },
-      values: {
-        type: "array",
-        required: true,
-        description: "Array of email addresses or userIds to unsubscribe",
-      },
-      campaignId: {
-        type: "number",
-        required: false,
-        description: "Campaign ID for attribution",
-      },
-      channelUnsubscribe: {
-        type: "boolean",
-        required: false,
-        description: "Unsubscribe from channel",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, identifier, values, campaignId, channelUnsubscribe } =
         input as Record<string, unknown>;

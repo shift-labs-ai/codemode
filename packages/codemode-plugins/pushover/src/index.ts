@@ -1,5 +1,6 @@
 import { credentialJson, type CodemodePluginAPI } from "@shiftlabs/codemode";
 import { pushoverCredential } from "./credentials.js";
+import * as t from "typebox";
 
 export default function pushover(rl: CodemodePluginAPI) {
   rl.setName("pushover");
@@ -18,56 +19,23 @@ export default function pushover(rl: CodemodePluginAPI) {
   rl.registerAction("message.push", {
     access: "write",
     description: "Send a push notification via Pushover",
-    inputSchema: {
-      userKey: {
-        type: "string",
-        required: true,
-        description: "User or group key",
+    inputSchema: t.Object(
+      {
+        userKey: t.String({ description: "User or group key" }),
+        message: t.String(),
+        priority: t.Optional(t.Number({ description: "-2 (lowest) to 2 (emergency), default 0" })),
+        title: t.Optional(t.String()),
+        url: t.Optional(t.String({ description: "Supplementary URL" })),
+        urlTitle: t.Optional(t.String()),
+        sound: t.Optional(t.String({ description: "Sound name (e.g. pushover, bike, bugle)" })),
+        device: t.Optional(t.String({ description: "Target device name(s), comma-separated" })),
+        html: t.Optional(t.Boolean({ description: "Enable HTML formatting" })),
+        retry: t.Optional(t.Number({ description: "Retry interval in seconds (for priority 2, min 30)" })),
+        expire: t.Optional(t.Number({ description: "Expiry in seconds (for priority 2, max 10800)" })),
+        ttl: t.Optional(t.Number({ description: "Time to live in seconds" })),
       },
-      message: { type: "string", required: true },
-      priority: {
-        type: "number",
-        required: false,
-        description: "-2 (lowest) to 2 (emergency), default 0",
-      },
-      title: { type: "string", required: false },
-      url: {
-        type: "string",
-        required: false,
-        description: "Supplementary URL",
-      },
-      urlTitle: { type: "string", required: false },
-      sound: {
-        type: "string",
-        required: false,
-        description: "Sound name (e.g. pushover, bike, bugle)",
-      },
-      device: {
-        type: "string",
-        required: false,
-        description: "Target device name(s), comma-separated",
-      },
-      html: {
-        type: "boolean",
-        required: false,
-        description: "Enable HTML formatting",
-      },
-      retry: {
-        type: "number",
-        required: false,
-        description: "Retry interval in seconds (for priority 2, min 30)",
-      },
-      expire: {
-        type: "number",
-        required: false,
-        description: "Expiry in seconds (for priority 2, max 10800)",
-      },
-      ttl: {
-        type: "number",
-        required: false,
-        description: "Time to live in seconds",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

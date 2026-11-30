@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { trelloCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -50,10 +51,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("board.create", {
     access: "write",
     description: "Create a board",
-    inputSchema: {
-      name: { type: "string", required: true },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "boards", {
@@ -66,7 +70,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("board.get", {
     access: "read",
     description: "Get a board by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -79,12 +88,15 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("board.update", {
     access: "write",
     description: "Update a board",
-    inputSchema: {
-      id: { type: "string", required: true },
-      name: { type: "string", required: false },
-      description: { type: "string", required: false },
-      closed: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        name: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+        closed: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -98,7 +110,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("board.delete", {
     access: "write",
     description: "Delete a board",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -113,10 +130,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("boardMember.list", {
     access: "read",
     description: "List members of a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const data = (await apiRequest(
@@ -131,15 +151,14 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("boardMember.add", {
     access: "write",
     description: "Add a member to a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      memberId: { type: "string", required: true },
-      type: {
-        type: "string",
-        required: true,
-        description: "admin, normal, or observer",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        memberId: t.String(),
+        type: t.String({ description: "admin, normal, or observer" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -155,10 +174,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("boardMember.remove", {
     access: "write",
     description: "Remove a member from a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      memberId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        memberId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -174,12 +196,15 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("card.create", {
     access: "write",
     description: "Create a card",
-    inputSchema: {
-      listId: { type: "string", required: true },
-      name: { type: "string", required: true },
-      description: { type: "string", required: false },
-      due: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+        name: t.String(),
+        description: t.Optional(t.String()),
+        due: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { idList: p.listId, name: p.name };
@@ -192,7 +217,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("card.get", {
     access: "read",
     description: "Get a card by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -205,14 +235,17 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("card.update", {
     access: "write",
     description: "Update a card",
-    inputSchema: {
-      id: { type: "string", required: true },
-      name: { type: "string", required: false },
-      description: { type: "string", required: false },
-      closed: { type: "boolean", required: false },
-      idList: { type: "string", required: false },
-      due: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        name: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+        closed: t.Optional(t.Boolean()),
+        idList: t.Optional(t.String()),
+        due: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -228,7 +261,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("card.delete", {
     access: "write",
     description: "Delete a card",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -243,10 +281,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.create", {
     access: "write",
     description: "Add a comment to a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      text: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        text: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -261,11 +302,14 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.update", {
     access: "write",
     description: "Update a comment on a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      commentId: { type: "string", required: true },
-      text: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        commentId: t.String(),
+        text: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -281,10 +325,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.delete", {
     access: "write",
     description: "Delete a comment from a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      commentId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        commentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -300,10 +347,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("list.create", {
     access: "write",
     description: "Create a list on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "lists", {
@@ -316,7 +366,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("list.get", {
     access: "read",
     description: "Get a list by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -329,10 +384,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("list.listAll", {
     access: "read",
     description: "List all lists on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const data = (await apiRequest(
@@ -347,10 +405,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("list.getCards", {
     access: "read",
     description: "Get cards in a list",
-    inputSchema: {
-      listId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const data = (await apiRequest(
@@ -365,11 +426,14 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("list.update", {
     access: "write",
     description: "Update a list",
-    inputSchema: {
-      id: { type: "string", required: true },
-      name: { type: "string", required: false },
-      closed: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        name: t.Optional(t.String()),
+        closed: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -384,11 +448,14 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("attachment.create", {
     access: "write",
     description: "Add a URL attachment to a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      url: { type: "string", required: true },
-      name: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        url: t.String(),
+        name: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { url: p.url };
@@ -405,10 +472,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("attachment.get", {
     access: "read",
     description: "Get an attachment",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      id: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -422,7 +492,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("attachment.list", {
     access: "read",
     description: "List attachments on a card",
-    inputSchema: { cardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -435,10 +510,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("attachment.delete", {
     access: "write",
     description: "Delete an attachment from a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      id: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -454,10 +532,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.create", {
     access: "write",
     description: "Create a checklist on a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -474,7 +555,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.get", {
     access: "read",
     description: "Get a checklist by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -487,7 +573,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.list", {
     access: "read",
     description: "List checklists on a card",
-    inputSchema: { cardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -500,10 +591,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.delete", {
     access: "write",
     description: "Delete a checklist from a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      id: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -517,10 +611,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.createItem", {
     access: "write",
     description: "Create a check item in a checklist",
-    inputSchema: {
-      checklistId: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        checklistId: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -535,16 +632,15 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.updateItem", {
     access: "write",
     description: "Update a check item on a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      checkItemId: { type: "string", required: true },
-      state: {
-        type: "string",
-        required: false,
-        description: "complete or incomplete",
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        checkItemId: t.String(),
+        state: t.Optional(t.String({ description: "complete or incomplete" })),
+        name: t.Optional(t.String()),
       },
-      name: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -563,10 +659,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.deleteItem", {
     access: "write",
     description: "Delete a check item from a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      checkItemId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        checkItemId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -582,16 +681,14 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.create", {
     access: "write",
     description: "Create a label on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      name: { type: "string", required: true },
-      color: {
-        type: "string",
-        required: true,
-        description:
-          "green, yellow, orange, red, purple, blue, sky, lime, pink, black, null",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        name: t.String(),
+        color: t.String({ description: "green, yellow, orange, red, purple, blue, sky, lime, pink, black, null" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "labels", {
@@ -605,7 +702,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.get", {
     access: "read",
     description: "Get a label by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -618,7 +720,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.list", {
     access: "read",
     description: "List labels on a board",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -631,11 +738,14 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.update", {
     access: "write",
     description: "Update a label",
-    inputSchema: {
-      id: { type: "string", required: true },
-      name: { type: "string", required: false },
-      color: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        name: t.Optional(t.String()),
+        color: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       return apiRequest(
@@ -651,7 +761,12 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.delete", {
     access: "write",
     description: "Delete a label",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -664,10 +779,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.addToCard", {
     access: "write",
     description: "Add a label to a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      labelId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        labelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -684,10 +802,13 @@ export default function trello(rl: CodemodePluginAPI) {
   rl.registerAction("label.removeFromCard", {
     access: "write",
     description: "Remove a label from a card",
-    inputSchema: {
-      cardId: { type: "string", required: true },
-      labelId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        cardId: t.String(),
+        labelId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(

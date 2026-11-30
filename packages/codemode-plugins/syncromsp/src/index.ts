@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { syncromspCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** The transport appends the api_key query parameter when signing. */
 function api(
@@ -70,18 +71,21 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("customer.create", {
     access: "write",
     description: "Create a customer",
-    inputSchema: {
-      email: { type: "string", required: true },
-      businessName: { type: "string", required: false },
-      firstName: { type: "string", required: false },
-      lastname: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      notes: { type: "string", required: false },
-      address: { type: "string", required: false },
-      city: { type: "string", required: false },
-      state: { type: "string", required: false },
-      zip: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String(),
+        businessName: t.Optional(t.String()),
+        firstName: t.Optional(t.String()),
+        lastname: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        notes: t.Optional(t.String()),
+        address: t.Optional(t.String()),
+        city: t.Optional(t.String()),
+        state: t.Optional(t.String()),
+        zip: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { email: p.email };
@@ -105,7 +109,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("customer.get", {
     access: "read",
     description: "Get a customer",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const res = (await api(
         ctx,
@@ -119,11 +128,14 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("customer.list", {
     access: "read",
     description: "List customers",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      businessName: { type: "string", required: false },
-      includeDisabled: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        businessName: t.Optional(t.String()),
+        includeDisabled: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -147,15 +159,18 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("customer.update", {
     access: "write",
     description: "Update a customer",
-    inputSchema: {
-      id: { type: "string", required: true },
-      email: { type: "string", required: false },
-      businessName: { type: "string", required: false },
-      firstName: { type: "string", required: false },
-      lastname: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      notes: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        email: t.Optional(t.String()),
+        businessName: t.Optional(t.String()),
+        firstName: t.Optional(t.String()),
+        lastname: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        notes: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -178,7 +193,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("customer.delete", {
     access: "write",
     description: "Delete a customer",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -194,13 +214,16 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      email: { type: "string", required: true },
-      name: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      notes: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        email: t.String(),
+        name: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        notes: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -217,7 +240,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -230,7 +258,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       if (p.limit) {
@@ -247,14 +280,17 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      id: { type: "string", required: true },
-      customerId: { type: "string", required: false },
-      email: { type: "string", required: false },
-      name: { type: "string", required: false },
-      phone: { type: "string", required: false },
-      notes: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        customerId: t.Optional(t.String()),
+        email: t.Optional(t.String()),
+        name: t.Optional(t.String()),
+        phone: t.Optional(t.String()),
+        notes: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -270,7 +306,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -286,14 +327,17 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.create", {
     access: "write",
     description: "Create a ticket",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      subject: { type: "string", required: true },
-      issueType: { type: "string", required: false },
-      status: { type: "string", required: false },
-      assetId: { type: "string", required: false },
-      contactId: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        subject: t.String(),
+        issueType: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        assetId: t.Optional(t.String()),
+        contactId: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -315,7 +359,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.get", {
     access: "read",
     description: "Get a ticket",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const res = (await api(
         ctx,
@@ -329,10 +378,13 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.list", {
     access: "read",
     description: "List tickets",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      status: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        status: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -352,16 +404,19 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.update", {
     access: "write",
     description: "Update a ticket",
-    inputSchema: {
-      id: { type: "string", required: true },
-      subject: { type: "string", required: false },
-      status: { type: "string", required: false },
-      issueType: { type: "string", required: false },
-      customerId: { type: "string", required: false },
-      assetId: { type: "string", required: false },
-      dueDate: { type: "string", required: false },
-      contactId: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        subject: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        issueType: t.Optional(t.String()),
+        customerId: t.Optional(t.String()),
+        assetId: t.Optional(t.String()),
+        dueDate: t.Optional(t.String()),
+        contactId: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -385,7 +440,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("ticket.delete", {
     access: "write",
     description: "Delete a ticket",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -401,11 +461,14 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("rmmAlert.create", {
     access: "write",
     description: "Create an RMM alert",
-    inputSchema: {
-      customerId: { type: "string", required: true },
-      assetId: { type: "string", required: true },
-      description: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        customerId: t.String(),
+        assetId: t.String(),
+        description: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const res = (await api(ctx, "POST", "rmm_alerts", {
@@ -420,7 +483,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("rmmAlert.get", {
     access: "read",
     description: "Get an RMM alert",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const res = (await api(
         ctx,
@@ -434,14 +502,13 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("rmmAlert.list", {
     access: "read",
     description: "List RMM alerts",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      status: {
-        type: "string",
-        required: false,
-        description: "all, active, or resolved",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        status: t.Optional(t.String({ description: "all, active, or resolved" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { status: p.status ?? "all" };
@@ -463,7 +530,12 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("rmmAlert.delete", {
     access: "write",
     description: "Delete an RMM alert",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -477,14 +549,13 @@ export default function syncromsp(rl: CodemodePluginAPI) {
   rl.registerAction("rmmAlert.mute", {
     access: "write",
     description: "Mute an RMM alert",
-    inputSchema: {
-      id: { type: "string", required: true },
-      muteFor: {
-        type: "string",
-        required: true,
-        description: "Duration to mute, e.g. 1_hour, 1_day, forever",
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        muteFor: t.String({ description: "Duration to mute, e.g. 1_hour, 1_day, forever" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "POST", `rmm_alerts/${pathSegment(p.id)}/mute`, {

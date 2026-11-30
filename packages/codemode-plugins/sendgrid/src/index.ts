@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { sendgridCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A JSON request whose response headers stay readable (mail.send's x-message-id). */
 async function apiRequest(
@@ -54,43 +55,22 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("mail.send", {
     access: "write",
     description: "Send an email via SendGrid",
-    inputSchema: {
-      to: {
-        type: "string",
-        required: true,
-        description: "Recipient email(s), comma-separated",
+    inputSchema: t.Object(
+      {
+        to: t.String({ description: "Recipient email(s), comma-separated" }),
+        from: t.String({ description: "Sender email" }),
+        fromName: t.Optional(t.String()),
+        subject: t.String(),
+        contentType: t.Optional(t.String({ description: "text/plain or text/html (default text/plain)" })),
+        content: t.String({ description: "Email body" }),
+        cc: t.Optional(t.String({ description: "CC emails, comma-separated" })),
+        bcc: t.Optional(t.String({ description: "BCC emails, comma-separated" })),
+        replyTo: t.Optional(t.String()),
+        templateId: t.Optional(t.String({ description: "Dynamic template ID (overrides subject/content)" })),
+        dynamicTemplateData: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Template variables" })),
       },
-      from: { type: "string", required: true, description: "Sender email" },
-      fromName: { type: "string", required: false },
-      subject: { type: "string", required: true },
-      contentType: {
-        type: "string",
-        required: false,
-        description: "text/plain or text/html (default text/plain)",
-      },
-      content: { type: "string", required: true, description: "Email body" },
-      cc: {
-        type: "string",
-        required: false,
-        description: "CC emails, comma-separated",
-      },
-      bcc: {
-        type: "string",
-        required: false,
-        description: "BCC emails, comma-separated",
-      },
-      replyTo: { type: "string", required: false },
-      templateId: {
-        type: "string",
-        required: false,
-        description: "Dynamic template ID (overrides subject/content)",
-      },
-      dynamicTemplateData: {
-        type: "object",
-        required: false,
-        description: "Template variables",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const toList = (p.to as string)
@@ -133,14 +113,13 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID or email",
-    inputSchema: {
-      contactId: { type: "string", required: false },
-      email: {
-        type: "string",
-        required: false,
-        description: "Email (searches if no contactId)",
+    inputSchema: t.Object(
+      {
+        contactId: t.Optional(t.String()),
+        email: t.Optional(t.String({ description: "Email (searches if no contactId)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       if (p.contactId) {
@@ -165,14 +144,13 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("contact.list", {
     access: "read",
     description: "List contacts (optionally with SGQL query)",
-    inputSchema: {
-      query: {
-        type: "string",
-        required: false,
-        description: "SGQL query filter",
+    inputSchema: t.Object(
+      {
+        query: t.Optional(t.String({ description: "SGQL query filter" })),
+        limit: t.Optional(t.Number()),
       },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       let endpoint = "marketing/contacts";
@@ -199,19 +177,13 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("contact.upsert", {
     access: "write",
     description: "Create or update contacts",
-    inputSchema: {
-      contacts: {
-        type: "object",
-        required: true,
-        description:
-          "Array of contact objects [{email, first_name?, last_name?, ...}]",
+    inputSchema: t.Object(
+      {
+        contacts: t.Array(t.Unknown(), { description: "Array of contact objects [{email, first_name?, last_name?, ...}]" }),
+        listIds: t.Optional(t.Array(t.Unknown(), { description: "Array of list IDs to add contacts to" })),
       },
-      listIds: {
-        type: "object",
-        required: false,
-        description: "Array of list IDs to add contacts to",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { contacts: p.contacts };
@@ -224,13 +196,12 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete contacts by IDs",
-    inputSchema: {
-      ids: {
-        type: "string",
-        required: true,
-        description: "Comma-separated contact IDs",
+    inputSchema: t.Object(
+      {
+        ids: t.String({ description: "Comma-separated contact IDs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { ids } = input as Record<string, unknown>;
       const { data } = await apiRequest(
@@ -249,7 +220,12 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("list.create", {
     access: "write",
     description: "Create a contact list",
-    inputSchema: { name: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { data } = await apiRequest(ctx, "POST", "marketing/lists", {
         name: (input as Record<string, unknown>).name,
@@ -261,7 +237,12 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("list.get", {
     access: "read",
     description: "Get a list by ID",
-    inputSchema: { listId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { data } = await apiRequest(
         ctx,
@@ -275,7 +256,12 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("list.list", {
     access: "read",
     description: "List all contact lists",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { data } = await apiRequest(ctx, "GET", "marketing/lists");
       let result = ((data as Record<string, unknown>).result ??
@@ -292,10 +278,13 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("list.update", {
     access: "write",
     description: "Update a list name",
-    inputSchema: {
-      listId: { type: "string", required: true },
-      name: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+        name: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const { data } = await apiRequest(
@@ -311,14 +300,13 @@ export default function sendgrid(rl: CodemodePluginAPI) {
   rl.registerAction("list.delete", {
     access: "write",
     description: "Delete a list",
-    inputSchema: {
-      listId: { type: "string", required: true },
-      deleteContacts: {
-        type: "boolean",
-        required: false,
-        description: "Also delete contacts in list",
+    inputSchema: t.Object(
+      {
+        listId: t.String(),
+        deleteContacts: t.Optional(t.Boolean({ description: "Also delete contacts in list" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(

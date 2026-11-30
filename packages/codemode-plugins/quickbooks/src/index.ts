@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { quickbooksCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -33,7 +34,12 @@ function registerQbResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: { data: { type: "object", required: true } },
+    inputSchema: t.Object(
+      {
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -47,7 +53,12 @@ function registerQbResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -61,14 +72,13 @@ function registerQbResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.query`, {
     access: "read",
     description: `Query ${resource}s (SQL-like)`,
-    inputSchema: {
-      query: {
-        type: "string",
-        required: false,
-        description: `WHERE clause (default: SELECT * FROM ${cap})`,
+    inputSchema: t.Object(
+      {
+        query: t.Optional(t.String({ description: `WHERE clause (default: SELECT * FROM ${cap})` })),
+        limit: t.Optional(t.Number()),
       },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       let q = `SELECT * FROM ${cap}`;
@@ -84,7 +94,12 @@ function registerQbResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource} (must include Id and SyncToken)`,
-    inputSchema: { data: { type: "object", required: true } },
+    inputSchema: t.Object(
+      {
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -98,10 +113,13 @@ function registerQbResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      syncToken: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        syncToken: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(

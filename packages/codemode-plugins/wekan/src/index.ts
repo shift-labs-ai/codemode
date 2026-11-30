@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { wekanCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -45,10 +46,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("board.create", {
     access: "write",
     description: "Create a board",
-    inputSchema: {
-      title: { type: "string", required: true },
-      owner: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        title: t.String(),
+        owner: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(ctx, "POST", "boards", input as Record<string, unknown>);
     },
@@ -57,7 +61,12 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("board.get", {
     access: "read",
     description: "Get a board",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -70,10 +79,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("board.list", {
     access: "read",
     description: "List boards for a user",
-    inputSchema: {
-      userId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -88,7 +100,12 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("board.delete", {
     access: "write",
     description: "Delete a board",
-    inputSchema: { boardId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -103,10 +120,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("list.create", {
     access: "write",
     description: "Create a list on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      title: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        title: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(ctx, "POST", `boards/${pathSegment(p.boardId)}/lists`, {
@@ -118,10 +138,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("list.get", {
     access: "read",
     description: "Get a list",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -135,10 +158,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("list.listAll", {
     access: "read",
     description: "List all lists on a board",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -153,10 +179,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("list.delete", {
     access: "write",
     description: "Delete a list",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -172,14 +201,17 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("card.create", {
     access: "write",
     description: "Create a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-      title: { type: "string", required: true },
-      swimlaneId: { type: "string", required: true },
-      authorId: { type: "string", required: true },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+        title: t.String(),
+        swimlaneId: t.String(),
+        authorId: t.String(),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { boardId, listId, ...body } = input as Record<string, unknown>;
       return api(
@@ -194,11 +226,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("card.get", {
     access: "read",
     description: "Get a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -212,11 +247,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("card.list", {
     access: "read",
     description: "List cards in a list",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -231,12 +269,15 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("card.update", {
     access: "write",
     description: "Update a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+        cardId: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -251,11 +292,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("card.delete", {
     access: "write",
     description: "Delete a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      listId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        listId: t.String(),
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -271,12 +315,15 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.create", {
     access: "write",
     description: "Add a comment to a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      authorId: { type: "string", required: true },
-      comment: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        authorId: t.String(),
+        comment: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -291,11 +338,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.get", {
     access: "read",
     description: "Get a comment",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      commentId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        commentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -309,10 +359,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.list", {
     access: "read",
     description: "List comments on a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -326,11 +379,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("cardComment.delete", {
     access: "write",
     description: "Delete a comment",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      commentId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        commentId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -346,16 +402,15 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.create", {
     access: "write",
     description: "Create a checklist on a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      title: { type: "string", required: true },
-      items: {
-        type: "object",
-        required: false,
-        description: "Array of item titles",
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        title: t.String(),
+        items: t.Optional(t.Array(t.Unknown(), { description: "Array of item titles" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -370,11 +425,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.get", {
     access: "read",
     description: "Get a checklist",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      checklistId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        checklistId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -388,10 +446,13 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.list", {
     access: "read",
     description: "List checklists on a card",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -405,11 +466,14 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklist.delete", {
     access: "write",
     description: "Delete a checklist",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      checklistId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        checklistId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -425,12 +489,15 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklistItem.get", {
     access: "read",
     description: "Get a checklist item",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      checklistId: { type: "string", required: true },
-      itemId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        checklistId: t.String(),
+        itemId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -444,13 +511,16 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklistItem.update", {
     access: "write",
     description: "Update a checklist item",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      checklistId: { type: "string", required: true },
-      itemId: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        checklistId: t.String(),
+        itemId: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(
@@ -465,12 +535,15 @@ export default function wekan(rl: CodemodePluginAPI) {
   rl.registerAction("checklistItem.delete", {
     access: "write",
     description: "Delete a checklist item",
-    inputSchema: {
-      boardId: { type: "string", required: true },
-      cardId: { type: "string", required: true },
-      checklistId: { type: "string", required: true },
-      itemId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        boardId: t.String(),
+        cardId: t.String(),
+        checklistId: t.String(),
+        itemId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return api(

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { matrixCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -58,19 +59,14 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("room.create", {
     access: "write",
     description: "Create a new room",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Room name" },
-      preset: {
-        type: "string",
-        required: true,
-        description: "private_chat, public_chat, or trusted_private_chat",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Room name" }),
+        preset: t.String({ description: "private_chat, public_chat, or trusted_private_chat" }),
+        roomAlias: t.Optional(t.String({ description: "Local part of room alias (without # or :server)" })),
       },
-      roomAlias: {
-        type: "string",
-        required: false,
-        description: "Local part of room alias (without # or :server)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, preset, roomAlias } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name, preset };
@@ -82,13 +78,12 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("room.join", {
     access: "write",
     description: "Join a room",
-    inputSchema: {
-      roomIdOrAlias: {
-        type: "string",
-        required: true,
-        description: "Room ID (!xxx:server) or alias (#xxx:server)",
+    inputSchema: t.Object(
+      {
+        roomIdOrAlias: t.String({ description: "Room ID (!xxx:server) or alias (#xxx:server)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -101,7 +96,12 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("room.leave", {
     access: "write",
     description: "Leave a room",
-    inputSchema: { roomId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -114,14 +114,13 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("room.invite", {
     access: "write",
     description: "Invite a user to a room",
-    inputSchema: {
-      roomId: { type: "string", required: true },
-      userId: {
-        type: "string",
-        required: true,
-        description: "Matrix user ID (@user:server)",
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+        userId: t.String({ description: "Matrix user ID (@user:server)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { roomId, userId } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", `rooms/${pathSegment(roomId)}/invite`, {
@@ -133,15 +132,14 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("room.kick", {
     access: "write",
     description: "Kick a user from a room",
-    inputSchema: {
-      roomId: { type: "string", required: true },
-      userId: { type: "string", required: true },
-      reason: {
-        type: "string",
-        required: false,
-        description: "Reason for kicking",
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+        userId: t.String(),
+        reason: t.Optional(t.String({ description: "Reason for kicking" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { roomId, userId, reason } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { user_id: userId };
@@ -155,30 +153,16 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("message.create", {
     access: "write",
     description: "Send a message to a room",
-    inputSchema: {
-      roomId: { type: "string", required: true },
-      text: {
-        type: "string",
-        required: true,
-        description:
-          "Message text (or HTML if format is org.matrix.custom.html)",
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+        text: t.String({ description: "Message text (or HTML if format is org.matrix.custom.html)" }),
+        messageType: t.Optional(t.String({ description: "m.text (default), m.notice, m.emote" })),
+        messageFormat: t.Optional(t.String({ description: "org.matrix.custom.html for HTML messages" })),
+        fallbackText: t.Optional(t.String({ description: "Plain text fallback for HTML messages" })),
       },
-      messageType: {
-        type: "string",
-        required: false,
-        description: "m.text (default), m.notice, m.emote",
-      },
-      messageFormat: {
-        type: "string",
-        required: false,
-        description: "org.matrix.custom.html for HTML messages",
-      },
-      fallbackText: {
-        type: "string",
-        required: false,
-        description: "Plain text fallback for HTML messages",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         roomId,
@@ -208,19 +192,14 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("message.list", {
     access: "read",
     description: "Get messages from a room (newest first)",
-    inputSchema: {
-      roomId: { type: "string", required: true },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max messages to return",
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+        limit: t.Optional(t.Number({ description: "Max messages to return" })),
+        filter: t.Optional(t.String({ description: "JSON filter string" })),
       },
-      filter: {
-        type: "string",
-        required: false,
-        description: "JSON filter string",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { roomId, limit, filter } = (input ?? {}) as Record<
         string,
@@ -268,14 +247,13 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("event.get", {
     access: "read",
     description: "Get a single event from a room",
-    inputSchema: {
-      roomId: { type: "string", required: true },
-      eventId: {
-        type: "string",
-        required: true,
-        description: "Event ID ($xxx)",
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+        eventId: t.String({ description: "Event ID ($xxx)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { roomId, eventId } = input as Record<string, unknown>;
       return apiRequest(
@@ -291,19 +269,14 @@ export default function matrix(rl: CodemodePluginAPI) {
   rl.registerAction("roomMember.list", {
     access: "read",
     description: "List members of a room",
-    inputSchema: {
-      roomId: { type: "string", required: true },
-      membership: {
-        type: "string",
-        required: false,
-        description: "Filter: join, invite, leave, ban, knock",
+    inputSchema: t.Object(
+      {
+        roomId: t.String(),
+        membership: t.Optional(t.String({ description: "Filter: join, invite, leave, ban, knock" })),
+        notMembership: t.Optional(t.String({ description: "Exclude membership type" })),
       },
-      notMembership: {
-        type: "string",
-        required: false,
-        description: "Exclude membership type",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { roomId, membership, notMembership } = (input ?? {}) as Record<
         string,

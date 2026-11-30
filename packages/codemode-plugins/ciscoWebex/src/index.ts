@@ -9,6 +9,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { ciscoWebexCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -85,34 +86,17 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("message.create", {
     access: "write",
     description: "Send a message to a room or person",
-    inputSchema: {
-      roomId: {
-        type: "string",
-        required: false,
-        description: "Room ID (use this or toPersonId/toPersonEmail)",
+    inputSchema: t.Object(
+      {
+        roomId: t.Optional(t.String({ description: "Room ID (use this or toPersonId/toPersonEmail)" })),
+        toPersonId: t.Optional(t.String({ description: "Person ID to message" })),
+        toPersonEmail: t.Optional(t.String({ description: "Person email to message" })),
+        text: t.String({ description: "Message text" }),
+        markdown: t.Optional(t.String({ description: "Markdown-formatted message" })),
+        files: t.Optional(t.Array(t.Unknown(), { description: "Array of file URLs to attach" })),
       },
-      toPersonId: {
-        type: "string",
-        required: false,
-        description: "Person ID to message",
-      },
-      toPersonEmail: {
-        type: "string",
-        required: false,
-        description: "Person email to message",
-      },
-      text: { type: "string", required: true, description: "Message text" },
-      markdown: {
-        type: "string",
-        required: false,
-        description: "Markdown-formatted message",
-      },
-      files: {
-        type: "array",
-        required: false,
-        description: "Array of file URLs to attach",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const body = (input ?? {}) as Record<string, unknown>;
       return apiRequest(ctx, "POST", "messages", body);
@@ -122,9 +106,12 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("message.get", {
     access: "read",
     description: "Get message details",
-    inputSchema: {
-      messageId: { type: "string", required: true, description: "Message ID" },
-    },
+    inputSchema: t.Object(
+      {
+        messageId: t.String({ description: "Message ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { messageId } = input as { messageId: string };
       return apiRequest(ctx, "GET", `messages/${pathSegment(messageId)}`);
@@ -134,29 +121,16 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("message.list", {
     access: "read",
     description: "List messages in a room",
-    inputSchema: {
-      roomId: { type: "string", required: true, description: "Room ID" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (omit for all)",
+    inputSchema: t.Object(
+      {
+        roomId: t.String({ description: "Room ID" }),
+        limit: t.Optional(t.Number({ description: "Max results (omit for all)" })),
+        mentionedPeople: t.Optional(t.String({ description: "Filter: 'me' or person ID" })),
+        before: t.Optional(t.String({ description: "List messages before this date (ISO 8601)" })),
+        beforeMessage: t.Optional(t.String({ description: "List messages before this message ID" })),
       },
-      mentionedPeople: {
-        type: "string",
-        required: false,
-        description: "Filter: 'me' or person ID",
-      },
-      before: {
-        type: "string",
-        required: false,
-        description: "List messages before this date (ISO 8601)",
-      },
-      beforeMessage: {
-        type: "string",
-        required: false,
-        description: "List messages before this message ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { roomId, limit, mentionedPeople, before, beforeMessage } =
         (input ?? {}) as Record<string, unknown>;
@@ -183,15 +157,14 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("message.update", {
     access: "write",
     description: "Edit a message",
-    inputSchema: {
-      messageId: { type: "string", required: true, description: "Message ID" },
-      text: { type: "string", required: false, description: "New plain text" },
-      markdown: {
-        type: "string",
-        required: false,
-        description: "New markdown text",
+    inputSchema: t.Object(
+      {
+        messageId: t.String({ description: "Message ID" }),
+        text: t.Optional(t.String({ description: "New plain text" })),
+        markdown: t.Optional(t.String({ description: "New markdown text" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { messageId, text, markdown } = input as Record<string, unknown>;
       // Need roomId from original message
@@ -210,9 +183,12 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message",
-    inputSchema: {
-      messageId: { type: "string", required: true, description: "Message ID" },
-    },
+    inputSchema: t.Object(
+      {
+        messageId: t.String({ description: "Message ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { messageId } = input as { messageId: string };
       await apiRequest(ctx, "DELETE", `messages/${pathSegment(messageId)}`);
@@ -225,44 +201,19 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.create", {
     access: "write",
     description: "Create a meeting",
-    inputSchema: {
-      title: { type: "string", required: true, description: "Meeting title" },
-      start: {
-        type: "string",
-        required: true,
-        description: "Start time (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        title: t.String({ description: "Meeting title" }),
+        start: t.String({ description: "Start time (ISO 8601)" }),
+        end: t.String({ description: "End time (ISO 8601)" }),
+        invitees: t.Optional(t.Array(t.Unknown(), { description: "Array of {email} objects" })),
+        agenda: t.Optional(t.String({ description: "Meeting agenda" })),
+        password: t.Optional(t.String({ description: "Meeting password" })),
+        enabledAutoRecordMeeting: t.Optional(t.Boolean({ description: "Auto-record" })),
+        allowAnyUserToBeCoHost: t.Optional(t.Boolean({ description: "Allow any user to be co-host" })),
       },
-      end: {
-        type: "string",
-        required: true,
-        description: "End time (ISO 8601)",
-      },
-      invitees: {
-        type: "array",
-        required: false,
-        description: "Array of {email} objects",
-      },
-      agenda: {
-        type: "string",
-        required: false,
-        description: "Meeting agenda",
-      },
-      password: {
-        type: "string",
-        required: false,
-        description: "Meeting password",
-      },
-      enabledAutoRecordMeeting: {
-        type: "boolean",
-        required: false,
-        description: "Auto-record",
-      },
-      allowAnyUserToBeCoHost: {
-        type: "boolean",
-        required: false,
-        description: "Allow any user to be co-host",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const body = (input ?? {}) as Record<string, unknown>;
       return apiRequest(ctx, "POST", "meetings", body);
@@ -272,9 +223,12 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.get", {
     access: "read",
     description: "Get meeting details",
-    inputSchema: {
-      meetingId: { type: "string", required: true, description: "Meeting ID" },
-    },
+    inputSchema: t.Object(
+      {
+        meetingId: t.String({ description: "Meeting ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { meetingId } = input as { meetingId: string };
       return apiRequest(ctx, "GET", `meetings/${pathSegment(meetingId)}`);
@@ -284,29 +238,16 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.list", {
     access: "read",
     description: "List meetings",
-    inputSchema: {
-      from: {
-        type: "string",
-        required: false,
-        description: "Start date filter (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        from: t.Optional(t.String({ description: "Start date filter (ISO 8601)" })),
+        to: t.Optional(t.String({ description: "End date filter (ISO 8601)" })),
+        meetingType: t.Optional(t.String({ description: "Meeting type filter" })),
+        state: t.Optional(t.String({ description: "State filter" })),
+        limit: t.Optional(t.Number({ description: "Max results (omit for all)" })),
       },
-      to: {
-        type: "string",
-        required: false,
-        description: "End date filter (ISO 8601)",
-      },
-      meetingType: {
-        type: "string",
-        required: false,
-        description: "Meeting type filter",
-      },
-      state: { type: "string", required: false, description: "State filter" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (omit for all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, meetingType, state, limit } = (input ?? {}) as Record<
         string,
@@ -336,30 +277,17 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.update", {
     access: "write",
     description: "Update a meeting",
-    inputSchema: {
-      meetingId: { type: "string", required: true, description: "Meeting ID" },
-      title: { type: "string", required: false, description: "New title" },
-      start: {
-        type: "string",
-        required: false,
-        description: "New start time (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        meetingId: t.String({ description: "Meeting ID" }),
+        title: t.Optional(t.String({ description: "New title" })),
+        start: t.Optional(t.String({ description: "New start time (ISO 8601)" })),
+        end: t.Optional(t.String({ description: "New end time (ISO 8601)" })),
+        password: t.Optional(t.String({ description: "New password" })),
+        invitees: t.Optional(t.Array(t.Unknown(), { description: "Array of {email} objects" })),
       },
-      end: {
-        type: "string",
-        required: false,
-        description: "New end time (ISO 8601)",
-      },
-      password: {
-        type: "string",
-        required: false,
-        description: "New password",
-      },
-      invitees: {
-        type: "array",
-        required: false,
-        description: "Array of {email} objects",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { meetingId, ...fields } = input as Record<string, unknown>;
       // API requires title, password, start, end — fetch current if not provided
@@ -382,9 +310,12 @@ export default function ciscoWebex(rl: CodemodePluginAPI) {
   rl.registerAction("meeting.delete", {
     access: "write",
     description: "Delete a meeting",
-    inputSchema: {
-      meetingId: { type: "string", required: true, description: "Meeting ID" },
-    },
+    inputSchema: t.Object(
+      {
+        meetingId: t.String({ description: "Meeting ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { meetingId } = input as { meetingId: string };
       await apiRequest(ctx, "DELETE", `meetings/${pathSegment(meetingId)}`);

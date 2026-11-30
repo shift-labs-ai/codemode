@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { discordCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -57,45 +58,20 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("channel.create", {
     access: "write",
     description: "Create a channel in the guild",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Channel name" },
-      type: {
-        type: "number",
-        required: false,
-        description: "Type: 0=text (default), 2=voice, 4=category",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Channel name" }),
+        type: t.Optional(t.Number({ description: "Type: 0=text (default), 2=voice, 4=category" })),
+        topic: t.Optional(t.String({ description: "Channel topic (0-1024 chars)" })),
+        parentId: t.Optional(t.String({ description: "Category ID to nest under" })),
+        position: t.Optional(t.Number({ description: "Sorting position" })),
+        nsfw: t.Optional(t.Boolean({ description: "Mark as NSFW" })),
+        bitrate: t.Optional(t.Number({ description: "Bitrate for voice channels (8000-96000)" })),
+        userLimit: t.Optional(t.Number({ description: "User limit for voice channels (0=no limit)" })),
+        rateLimitPerUser: t.Optional(t.Number({ description: "Slowmode seconds" })),
       },
-      topic: {
-        type: "string",
-        required: false,
-        description: "Channel topic (0-1024 chars)",
-      },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "Category ID to nest under",
-      },
-      position: {
-        type: "number",
-        required: false,
-        description: "Sorting position",
-      },
-      nsfw: { type: "boolean", required: false, description: "Mark as NSFW" },
-      bitrate: {
-        type: "number",
-        required: false,
-        description: "Bitrate for voice channels (8000-96000)",
-      },
-      userLimit: {
-        type: "number",
-        required: false,
-        description: "User limit for voice channels (0=no limit)",
-      },
-      rateLimitPerUser: {
-        type: "number",
-        required: false,
-        description: "Slowmode seconds",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         name,
@@ -124,9 +100,12 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("channel.get", {
     access: "read",
     description: "Get a channel by ID",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -139,14 +118,13 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("channel.list", {
     access: "read",
     description: "List all channels in the guild",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      filterType: {
-        type: "array",
-        required: false,
-        description: "Filter by type numbers [0,2,4]",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        filterType: t.Optional(t.Array(t.Unknown(), { description: "Filter by type numbers [0,2,4]" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, filterType } = (input ?? {}) as Record<string, unknown>;
       let channels = (await apiRequest(
@@ -167,37 +145,20 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("channel.update", {
     access: "write",
     description: "Update a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-      name: { type: "string", required: false, description: "New name" },
-      topic: { type: "string", required: false, description: "New topic" },
-      parentId: {
-        type: "string",
-        required: false,
-        description: "New category ID",
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+        name: t.Optional(t.String({ description: "New name" })),
+        topic: t.Optional(t.String({ description: "New topic" })),
+        parentId: t.Optional(t.String({ description: "New category ID" })),
+        position: t.Optional(t.Number({ description: "New position" })),
+        nsfw: t.Optional(t.Boolean({ description: "NSFW flag" })),
+        bitrate: t.Optional(t.Number({ description: "Bitrate (voice)" })),
+        userLimit: t.Optional(t.Number({ description: "User limit (voice)" })),
+        rateLimitPerUser: t.Optional(t.Number({ description: "Slowmode seconds" })),
       },
-      position: {
-        type: "number",
-        required: false,
-        description: "New position",
-      },
-      nsfw: { type: "boolean", required: false, description: "NSFW flag" },
-      bitrate: {
-        type: "number",
-        required: false,
-        description: "Bitrate (voice)",
-      },
-      userLimit: {
-        type: "number",
-        required: false,
-        description: "User limit (voice)",
-      },
-      rateLimitPerUser: {
-        type: "number",
-        required: false,
-        description: "Slowmode seconds",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         channelId,
@@ -232,9 +193,12 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("channel.delete", {
     access: "write",
     description: "Delete a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -249,18 +213,13 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("member.list", {
     access: "read",
     description: "List members in the guild",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 100, max: 1000)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 100, max: 1000)" })),
+        after: t.Optional(t.String({ description: "Fetch members after this user ID (pagination)" })),
       },
-      after: {
-        type: "string",
-        required: false,
-        description: "Fetch members after this user ID (pagination)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, after } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -279,10 +238,13 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("member.addRole", {
     access: "write",
     description: "Add a role to a guild member",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "User ID" },
-      roleId: { type: "string", required: true, description: "Role ID" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User ID" }),
+        roleId: t.String({ description: "Role ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, roleId } = input as { userId: string; roleId: string };
       await apiRequest(
@@ -297,10 +259,13 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("member.removeRole", {
     access: "write",
     description: "Remove a role from a guild member",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "User ID" },
-      roleId: { type: "string", required: true, description: "Role ID" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User ID" }),
+        roleId: t.String({ description: "Role ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, roleId } = input as { userId: string; roleId: string };
       await apiRequest(
@@ -317,25 +282,16 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("message.send", {
     access: "write",
     description: "Send a message to a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-      content: {
-        type: "string",
-        required: true,
-        description: "Message content (up to 2000 chars)",
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+        content: t.String({ description: "Message content (up to 2000 chars)" }),
+        tts: t.Optional(t.Boolean({ description: "Text-to-speech" })),
+        replyTo: t.Optional(t.String({ description: "Message ID to reply to" })),
+        embeds: t.Optional(t.Array(t.Unknown(), { description: "Array of embed objects" })),
       },
-      tts: { type: "boolean", required: false, description: "Text-to-speech" },
-      replyTo: {
-        type: "string",
-        required: false,
-        description: "Message ID to reply to",
-      },
-      embeds: {
-        type: "array",
-        required: false,
-        description: "Array of embed objects",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, content, tts, replyTo, embeds } = input as Record<
         string,
@@ -357,10 +313,13 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("message.get", {
     access: "read",
     description: "Get a message by ID",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-      messageId: { type: "string", required: true, description: "Message ID" },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+        messageId: t.String({ description: "Message ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, messageId } = input as {
         channelId: string;
@@ -377,29 +336,16 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("message.list", {
     access: "read",
     description: "List messages in a channel",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 50, max: 100)",
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+        limit: t.Optional(t.Number({ description: "Max results (default: 50, max: 100)" })),
+        before: t.Optional(t.String({ description: "Get messages before this ID" })),
+        after: t.Optional(t.String({ description: "Get messages after this ID" })),
+        around: t.Optional(t.String({ description: "Get messages around this ID" })),
       },
-      before: {
-        type: "string",
-        required: false,
-        description: "Get messages before this ID",
-      },
-      after: {
-        type: "string",
-        required: false,
-        description: "Get messages after this ID",
-      },
-      around: {
-        type: "string",
-        required: false,
-        description: "Get messages around this ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, limit, before, after, around } = (input ??
         {}) as Record<string, unknown>;
@@ -421,10 +367,13 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-      messageId: { type: "string", required: true, description: "Message ID" },
-    },
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+        messageId: t.String({ description: "Message ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, messageId } = input as {
         channelId: string;
@@ -442,15 +391,14 @@ export default function discord(rl: CodemodePluginAPI) {
   rl.registerAction("message.react", {
     access: "write",
     description: "Add a reaction to a message",
-    inputSchema: {
-      channelId: { type: "string", required: true, description: "Channel ID" },
-      messageId: { type: "string", required: true, description: "Message ID" },
-      emoji: {
-        type: "string",
-        required: true,
-        description: "Emoji to react with (Unicode or name:id for custom)",
+    inputSchema: t.Object(
+      {
+        channelId: t.String({ description: "Channel ID" }),
+        messageId: t.String({ description: "Message ID" }),
+        emoji: t.String({ description: "Emoji to react with (Unicode or name:id for custom)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { channelId, messageId, emoji } = input as {
         channelId: string;

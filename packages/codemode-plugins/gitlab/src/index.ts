@@ -7,6 +7,7 @@ import {
   slashEncodedSegment,
 } from "@shiftlabs/codemode";
 import { gitlabCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A GitLab API call; a DELETE carries a body where GitLab needs one (file deletes). */
 function gl(
@@ -58,35 +59,18 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("issue.create", {
     access: "write",
     description: "Create an issue",
-    inputSchema: {
-      owner: {
-        type: "string",
-        required: true,
-        description: "Group/user namespace",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Group/user namespace" }),
+        repo: t.String({ description: "Project name" }),
+        title: t.String({ description: "Issue title" }),
+        description: t.Optional(t.String({ description: "Issue description (markdown)" })),
+        labels: t.Optional(t.String({ description: "Comma-separated labels" })),
+        assigneeIds: t.Optional(t.Array(t.Unknown(), { description: "Array of assignee user IDs" })),
+        dueDate: t.Optional(t.String({ description: "Due date (YYYY-MM-DD)" })),
       },
-      repo: { type: "string", required: true, description: "Project name" },
-      title: { type: "string", required: true, description: "Issue title" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Issue description (markdown)",
-      },
-      labels: {
-        type: "string",
-        required: false,
-        description: "Comma-separated labels",
-      },
-      assigneeIds: {
-        type: "array",
-        required: false,
-        description: "Array of assignee user IDs",
-      },
-      dueDate: {
-        type: "string",
-        required: false,
-        description: "Due date (YYYY-MM-DD)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -109,11 +93,14 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("issue.get", {
     access: "read",
     description: "Get an issue",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      issueIid: { type: "number", required: true, description: "Issue IID" },
-    },
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        issueIid: t.Number({ description: "Issue IID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, issueIid } = input as Record<string, unknown>;
       return gl(
@@ -127,33 +114,20 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("issue.update", {
     access: "write",
     description: "Update an issue",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      issueIid: { type: "number", required: true, description: "Issue IID" },
-      title: { type: "string", required: false, description: "New title" },
-      description: {
-        type: "string",
-        required: false,
-        description: "New description",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        issueIid: t.Number({ description: "Issue IID" }),
+        title: t.Optional(t.String({ description: "New title" })),
+        description: t.Optional(t.String({ description: "New description" })),
+        labels: t.Optional(t.String({ description: "Comma-separated labels" })),
+        assigneeIds: t.Optional(t.Array(t.Unknown(), { description: "Assignee IDs" })),
+        stateEvent: t.Optional(t.String({ description: "close or reopen" })),
+        dueDate: t.Optional(t.String({ description: "Due date" })),
       },
-      labels: {
-        type: "string",
-        required: false,
-        description: "Comma-separated labels",
-      },
-      assigneeIds: {
-        type: "array",
-        required: false,
-        description: "Assignee IDs",
-      },
-      stateEvent: {
-        type: "string",
-        required: false,
-        description: "close or reopen",
-      },
-      dueDate: { type: "string", required: false, description: "Due date" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -185,16 +159,15 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("issue.createNote", {
     access: "write",
     description: "Create a comment (note) on an issue",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      issueIid: { type: "number", required: true, description: "Issue IID" },
-      body: {
-        type: "string",
-        required: true,
-        description: "Comment body (markdown)",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        issueIid: t.Number({ description: "Issue IID" }),
+        body: t.String({ description: "Comment body (markdown)" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -214,11 +187,14 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("issue.lock", {
     access: "write",
     description: "Lock an issue's discussion",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      issueIid: { type: "number", required: true, description: "Issue IID" },
-    },
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        issueIid: t.Number({ description: "Issue IID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, issueIid } = input as Record<string, unknown>;
       return gl(
@@ -235,30 +211,17 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("release.create", {
     access: "write",
     description: "Create a release",
-    inputSchema: {
-      projectId: {
-        type: "string",
-        required: true,
-        description: "Project ID or path",
+    inputSchema: t.Object(
+      {
+        projectId: t.String({ description: "Project ID or path" }),
+        tagName: t.String({ description: "Tag name" }),
+        name: t.Optional(t.String({ description: "Release name" })),
+        description: t.Optional(t.String({ description: "Release notes (markdown)" })),
+        ref: t.Optional(t.String({ description: "Commit SHA or branch for new tag" })),
+        milestones: t.Optional(t.Array(t.Unknown(), { description: "Milestone titles" })),
       },
-      tagName: { type: "string", required: true, description: "Tag name" },
-      name: { type: "string", required: false, description: "Release name" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Release notes (markdown)",
-      },
-      ref: {
-        type: "string",
-        required: false,
-        description: "Commit SHA or branch for new tag",
-      },
-      milestones: {
-        type: "array",
-        required: false,
-        description: "Milestone titles",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         projectId,
@@ -285,14 +248,13 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("release.get", {
     access: "read",
     description: "Get a release by tag",
-    inputSchema: {
-      projectId: {
-        type: "string",
-        required: true,
-        description: "Project ID or path",
+    inputSchema: t.Object(
+      {
+        projectId: t.String({ description: "Project ID or path" }),
+        tagName: t.String({ description: "Tag name" }),
       },
-      tagName: { type: "string", required: true, description: "Tag name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { projectId, tagName } = input as Record<string, unknown>;
       return gl(
@@ -306,20 +268,15 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("release.list", {
     access: "read",
     description: "List releases",
-    inputSchema: {
-      projectId: {
-        type: "string",
-        required: true,
-        description: "Project ID or path",
+    inputSchema: t.Object(
+      {
+        projectId: t.String({ description: "Project ID or path" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        orderBy: t.Optional(t.String({ description: "released_at or created_at" })),
+        sort: t.Optional(t.String({ description: "asc or desc" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-      orderBy: {
-        type: "string",
-        required: false,
-        description: "released_at or created_at",
-      },
-      sort: { type: "string", required: false, description: "asc or desc" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { projectId, limit, orderBy, sort } = (input ?? {}) as Record<
         string,
@@ -342,25 +299,16 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("release.update", {
     access: "write",
     description: "Update a release",
-    inputSchema: {
-      projectId: {
-        type: "string",
-        required: true,
-        description: "Project ID or path",
+    inputSchema: t.Object(
+      {
+        projectId: t.String({ description: "Project ID or path" }),
+        tagName: t.String({ description: "Tag name" }),
+        name: t.Optional(t.String({ description: "New name" })),
+        description: t.Optional(t.String({ description: "New description" })),
+        milestones: t.Optional(t.Array(t.Unknown(), { description: "Milestone titles" })),
       },
-      tagName: { type: "string", required: true, description: "Tag name" },
-      name: { type: "string", required: false, description: "New name" },
-      description: {
-        type: "string",
-        required: false,
-        description: "New description",
-      },
-      milestones: {
-        type: "array",
-        required: false,
-        description: "Milestone titles",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         projectId,
@@ -385,14 +333,13 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("release.delete", {
     access: "write",
     description: "Delete a release",
-    inputSchema: {
-      projectId: {
-        type: "string",
-        required: true,
-        description: "Project ID or path",
+    inputSchema: t.Object(
+      {
+        projectId: t.String({ description: "Project ID or path" }),
+        tagName: t.String({ description: "Tag name" }),
       },
-      tagName: { type: "string", required: true, description: "Tag name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { projectId, tagName } = input as Record<string, unknown>;
       await gl(
@@ -409,10 +356,13 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("repository.get", {
     access: "read",
     description: "Get project details",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-    },
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo } = input as { owner: string; repo: string };
       return gl(ctx, "GET", projectPath(owner, repo));
@@ -422,21 +372,16 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("repository.listIssues", {
     access: "read",
     description: "List issues for a project",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      state: {
-        type: "string",
-        required: false,
-        description: "opened, closed, all",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        state: t.Optional(t.String({ description: "opened, closed, all" })),
+        labels: t.Optional(t.String({ description: "Comma-separated labels" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      labels: {
-        type: "string",
-        required: false,
-        description: "Comma-separated labels",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, state, labels, limit } = (input ?? {}) as Record<
         string,
@@ -461,10 +406,13 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("user.listProjects", {
     access: "read",
     description: "List projects for a user",
-    inputSchema: {
-      username: { type: "string", required: true, description: "Username" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        username: t.String({ description: "Username" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { username, limit } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -484,16 +432,15 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get a file from repository",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      filePath: { type: "string", required: true, description: "File path" },
-      ref: {
-        type: "string",
-        required: false,
-        description: "Branch/tag/SHA (default: main)",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        filePath: t.String({ description: "File path" }),
+        ref: t.Optional(t.String({ description: "Branch/tag/SHA (default: main)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -514,43 +461,22 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("file.createOrUpdate", {
     access: "write",
     description: "Create or update a file in repository",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      filePath: { type: "string", required: true, description: "File path" },
-      content: { type: "string", required: true, description: "File content" },
-      branch: { type: "string", required: true, description: "Target branch" },
-      commitMessage: {
-        type: "string",
-        required: true,
-        description: "Commit message",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        filePath: t.String({ description: "File path" }),
+        content: t.String({ description: "File content" }),
+        branch: t.String({ description: "Target branch" }),
+        commitMessage: t.String({ description: "Commit message" }),
+        startBranch: t.Optional(t.String({ description: "Base branch for new branch" })),
+        encoding: t.Optional(t.String({ description: "text (default) or base64" })),
+        authorName: t.Optional(t.String({ description: "Commit author name" })),
+        authorEmail: t.Optional(t.String({ description: "Commit author email" })),
+        isUpdate: t.Optional(t.Boolean({ description: "true=PUT (update), false=POST (create, default)" })),
       },
-      startBranch: {
-        type: "string",
-        required: false,
-        description: "Base branch for new branch",
-      },
-      encoding: {
-        type: "string",
-        required: false,
-        description: "text (default) or base64",
-      },
-      authorName: {
-        type: "string",
-        required: false,
-        description: "Commit author name",
-      },
-      authorEmail: {
-        type: "string",
-        required: false,
-        description: "Commit author email",
-      },
-      isUpdate: {
-        type: "boolean",
-        required: false,
-        description: "true=PUT (update), false=POST (create, default)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         owner,
@@ -587,17 +513,16 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file from repository",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      filePath: { type: "string", required: true, description: "File path" },
-      branch: { type: "string", required: true, description: "Branch" },
-      commitMessage: {
-        type: "string",
-        required: true,
-        description: "Commit message",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        filePath: t.String({ description: "File path" }),
+        branch: t.String({ description: "Branch" }),
+        commitMessage: t.String({ description: "Commit message" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, filePath, branch, commitMessage } = input as Record<
         string,
@@ -618,18 +543,17 @@ export default function gitlab(rl: CodemodePluginAPI) {
   rl.registerAction("file.list", {
     access: "read",
     description: "List repository tree (directory contents)",
-    inputSchema: {
-      owner: { type: "string", required: true, description: "Namespace" },
-      repo: { type: "string", required: true, description: "Project" },
-      path: { type: "string", required: false, description: "Directory path" },
-      ref: { type: "string", required: false, description: "Branch/tag/SHA" },
-      recursive: {
-        type: "boolean",
-        required: false,
-        description: "List recursively",
+    inputSchema: t.Object(
+      {
+        owner: t.String({ description: "Namespace" }),
+        repo: t.String({ description: "Project" }),
+        path: t.Optional(t.String({ description: "Directory path" })),
+        ref: t.Optional(t.String({ description: "Branch/tag/SHA" })),
+        recursive: t.Optional(t.Boolean({ description: "List recursively" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { owner, repo, path, ref, recursive, limit } = (input ??
         {}) as Record<string, unknown>;

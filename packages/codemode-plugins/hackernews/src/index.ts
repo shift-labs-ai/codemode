@@ -1,4 +1,5 @@
 import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import * as t from "typebox";
 
 const ALGOLIA_URL = "http://hn.algolia.com/api/v1";
 const FIREBASE_URL = "https://hacker-news.firebaseio.com/v0";
@@ -36,9 +37,12 @@ export default function hackernews(rl: CodemodePluginAPI) {
   rl.registerAction("article.get", {
     access: "read",
     description: "Get a Hacker News article/item by ID",
-    inputSchema: {
-      articleId: { type: "string", required: true, description: "Item ID" },
-    },
+    inputSchema: t.Object(
+      {
+        articleId: t.String({ description: "Item ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       return firebaseRequest(
         `item/${(input as { articleId: string }).articleId}`,
@@ -49,16 +53,14 @@ export default function hackernews(rl: CodemodePluginAPI) {
   rl.registerAction("article.search", {
     access: "read",
     description: "Search Hacker News articles",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Search query" },
-      tags: {
-        type: "string",
-        required: false,
-        description:
-          "Filter tags: story, comment, ask_hn, show_hn, poll, front_page",
+    inputSchema: t.Object(
+      {
+        query: t.String({ description: "Search query" }),
+        tags: t.Optional(t.String({ description: "Filter tags: story, comment, ask_hn, show_hn, poll, front_page" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const { query, tags, limit } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { query };
@@ -75,9 +77,12 @@ export default function hackernews(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a Hacker News user by username",
-    inputSchema: {
-      username: { type: "string", required: true, description: "Username" },
-    },
+    inputSchema: t.Object(
+      {
+        username: t.String({ description: "Username" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       return firebaseRequest(
         `user/${(input as { username: string }).username}`,
@@ -88,13 +93,12 @@ export default function hackernews(rl: CodemodePluginAPI) {
   rl.registerAction("all.top", {
     access: "read",
     description: "Get top stories",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 30)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const { limit = 30 } = (input ?? {}) as { limit?: number };
       const ids = (await firebaseRequest("topstories")) as number[];
@@ -108,13 +112,12 @@ export default function hackernews(rl: CodemodePluginAPI) {
   rl.registerAction("all.new", {
     access: "read",
     description: "Get newest stories",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 30)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const { limit = 30 } = (input ?? {}) as { limit?: number };
       const ids = (await firebaseRequest("newstories")) as number[];
@@ -128,13 +131,12 @@ export default function hackernews(rl: CodemodePluginAPI) {
   rl.registerAction("all.best", {
     access: "read",
     description: "Get best stories",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 30)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input) {
       const { limit = 30 } = (input ?? {}) as { limit?: number };
       const ids = (await firebaseRequest("beststories")) as number[];

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { convertkitCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** Every write carries a JSON body, the one the API secret travels in. */
 function apiRequest(
@@ -43,9 +44,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("customField.create", {
     access: "write",
     description: "Create a custom field",
-    inputSchema: {
-      label: { type: "string", required: true, description: "Field label" },
-    },
+    inputSchema: t.Object(
+      {
+        label: t.String({ description: "Field label" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { label } = input as { label: string };
       return apiRequest(ctx, "POST", "custom_fields", { label });
@@ -55,9 +59,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("customField.get", {
     access: "read",
     description: "Get a custom field",
-    inputSchema: {
-      id: { type: "string", required: true, description: "Field ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Field ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -70,9 +77,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("customField.list", {
     access: "read",
     description: "List custom fields",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "custom_fields")) as Record<
         string,
@@ -88,10 +98,13 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("customField.update", {
     access: "write",
     description: "Update a custom field label",
-    inputSchema: {
-      id: { type: "string", required: true, description: "Field ID" },
-      label: { type: "string", required: true, description: "New label" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Field ID" }),
+        label: t.String({ description: "New label" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, label } = input as { id: string; label: string };
       await apiRequest(ctx, "PUT", `custom_fields/${pathSegment(id)}`, {
@@ -104,9 +117,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("customField.delete", {
     access: "write",
     description: "Delete a custom field",
-    inputSchema: {
-      id: { type: "string", required: true, description: "Field ID" },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String({ description: "Field ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -121,21 +137,16 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("form.addSubscriber", {
     access: "write",
     description: "Add a subscriber to a form",
-    inputSchema: {
-      formId: { type: "string", required: true, description: "Form ID" },
-      email: {
-        type: "string",
-        required: true,
-        description: "Subscriber email",
+    inputSchema: t.Object(
+      {
+        formId: t.String({ description: "Form ID" }),
+        email: t.String({ description: "Subscriber email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tag IDs to add" })),
+        fields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom field key-value pairs" })),
       },
-      firstName: { type: "string", required: false, description: "First name" },
-      tags: { type: "array", required: false, description: "Tag IDs to add" },
-      fields: {
-        type: "object",
-        required: false,
-        description: "Custom field key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, email, firstName, tags, fields } = input as Record<
         string,
@@ -158,9 +169,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("form.list", {
     access: "read",
     description: "List forms",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "forms")) as Record<
         string,
@@ -176,15 +190,14 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("form.getSubscriptions", {
     access: "read",
     description: "List subscriptions for a form",
-    inputSchema: {
-      formId: { type: "string", required: true, description: "Form ID" },
-      subscriberState: {
-        type: "string",
-        required: false,
-        description: "Filter: active, cancelled",
+    inputSchema: t.Object(
+      {
+        formId: t.String({ description: "Form ID" }),
+        subscriberState: t.Optional(t.String({ description: "Filter: active, cancelled" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { formId, subscriberState, limit } = (input ?? {}) as Record<
         string,
@@ -210,21 +223,16 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("sequence.addSubscriber", {
     access: "write",
     description: "Add a subscriber to a sequence",
-    inputSchema: {
-      sequenceId: {
-        type: "string",
-        required: true,
-        description: "Sequence ID",
+    inputSchema: t.Object(
+      {
+        sequenceId: t.String({ description: "Sequence ID" }),
+        email: t.String({ description: "Subscriber email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tag IDs" })),
+        fields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields" })),
       },
-      email: {
-        type: "string",
-        required: true,
-        description: "Subscriber email",
-      },
-      firstName: { type: "string", required: false, description: "First name" },
-      tags: { type: "array", required: false, description: "Tag IDs" },
-      fields: { type: "object", required: false, description: "Custom fields" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sequenceId, email, firstName, tags, fields } = input as Record<
         string,
@@ -247,9 +255,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("sequence.list", {
     access: "read",
     description: "List sequences",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "sequences")) as Record<
         string,
@@ -265,19 +276,14 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("sequence.getSubscriptions", {
     access: "read",
     description: "List subscriptions for a sequence",
-    inputSchema: {
-      sequenceId: {
-        type: "string",
-        required: true,
-        description: "Sequence ID",
+    inputSchema: t.Object(
+      {
+        sequenceId: t.String({ description: "Sequence ID" }),
+        subscriberState: t.Optional(t.String({ description: "Filter: active, cancelled" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      subscriberState: {
-        type: "string",
-        required: false,
-        description: "Filter: active, cancelled",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { sequenceId, subscriberState, limit } = (input ?? {}) as Record<
         string,
@@ -303,13 +309,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("tag.create", {
     access: "write",
     description: "Create one or more tags",
-    inputSchema: {
-      names: {
-        type: "string",
-        required: true,
-        description: "Comma-separated tag names",
+    inputSchema: t.Object(
+      {
+        names: t.String({ description: "Comma-separated tag names" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { names } = input as { names: string };
       const tag = names.split(",").map((n) => ({ name: n.trim() }));
@@ -320,9 +325,12 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List tags",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "GET", "tags")) as Record<
         string,
@@ -340,16 +348,15 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("tagSubscriber.add", {
     access: "write",
     description: "Tag a subscriber",
-    inputSchema: {
-      tagId: { type: "string", required: true, description: "Tag ID" },
-      email: {
-        type: "string",
-        required: true,
-        description: "Subscriber email",
+    inputSchema: t.Object(
+      {
+        tagId: t.String({ description: "Tag ID" }),
+        email: t.String({ description: "Subscriber email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        fields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields" })),
       },
-      firstName: { type: "string", required: false, description: "First name" },
-      fields: { type: "object", required: false, description: "Custom fields" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId, email, firstName, fields } = input as Record<
         string,
@@ -371,10 +378,13 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("tagSubscriber.list", {
     access: "read",
     description: "List subscribers for a tag",
-    inputSchema: {
-      tagId: { type: "string", required: true, description: "Tag ID" },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        tagId: t.String({ description: "Tag ID" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId, limit } = input as { tagId: string; limit?: number };
       const data = (await apiRequest(
@@ -391,14 +401,13 @@ export default function convertkit(rl: CodemodePluginAPI) {
   rl.registerAction("tagSubscriber.remove", {
     access: "write",
     description: "Remove a tag from a subscriber",
-    inputSchema: {
-      tagId: { type: "string", required: true, description: "Tag ID" },
-      email: {
-        type: "string",
-        required: true,
-        description: "Subscriber email",
+    inputSchema: t.Object(
+      {
+        tagId: t.String({ description: "Tag ID" }),
+        email: t.String({ description: "Subscriber email" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { tagId, email } = input as { tagId: string; email: string };
       return apiRequest(ctx, "POST", `tags/${pathSegment(tagId)}/unsubscribe`, {

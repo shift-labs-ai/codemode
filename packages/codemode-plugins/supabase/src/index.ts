@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { supabaseCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A table's rows, answered back as written (`Prefer: return=representation`). */
 function apiRequest(
@@ -49,19 +50,14 @@ export default function supabase(rl: CodemodePluginAPI) {
   rl.registerAction("row.create", {
     access: "write",
     description: "Insert rows into a table",
-    inputSchema: {
-      table: { type: "string", required: true },
-      data: {
-        type: "object",
-        required: true,
-        description: "Row data (or array of rows)",
+    inputSchema: t.Object(
+      {
+        table: t.String(),
+        data: t.Union([t.Record(t.String(), t.Unknown()), t.Array(t.Unknown())], { description: "Row data (or array of rows)" }),
+        schema: t.Optional(t.String({ description: "Database schema (default: public)" })),
       },
-      schema: {
-        type: "string",
-        required: false,
-        description: "Database schema (default: public)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const headers: Record<string, string> = {};
@@ -74,15 +70,14 @@ export default function supabase(rl: CodemodePluginAPI) {
   rl.registerAction("row.get", {
     access: "read",
     description: "Get rows by filter (PostgREST query params)",
-    inputSchema: {
-      table: { type: "string", required: true },
-      filters: {
-        type: "object",
-        required: true,
-        description: "PostgREST filters, e.g. { id: 'eq.5' }",
+    inputSchema: t.Object(
+      {
+        table: t.String(),
+        filters: t.Record(t.String(), t.Unknown(), { description: "PostgREST filters, e.g. { id: 'eq.5' }" }),
+        schema: t.Optional(t.String()),
       },
-      schema: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const headers: Record<string, string> = {};
@@ -102,16 +97,15 @@ export default function supabase(rl: CodemodePluginAPI) {
   rl.registerAction("row.list", {
     access: "read",
     description: "List rows from a table",
-    inputSchema: {
-      table: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      filters: {
-        type: "object",
-        required: false,
-        description: "PostgREST filters",
+    inputSchema: t.Object(
+      {
+        table: t.String(),
+        limit: t.Optional(t.Number()),
+        filters: t.Optional(t.Record(t.String(), t.Unknown(), { description: "PostgREST filters" })),
+        schema: t.Optional(t.String()),
       },
-      schema: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {
@@ -128,16 +122,15 @@ export default function supabase(rl: CodemodePluginAPI) {
   rl.registerAction("row.update", {
     access: "write",
     description: "Update rows matching a filter",
-    inputSchema: {
-      table: { type: "string", required: true },
-      data: { type: "object", required: true, description: "Fields to update" },
-      filters: {
-        type: "object",
-        required: true,
-        description: "PostgREST filters to match rows",
+    inputSchema: t.Object(
+      {
+        table: t.String(),
+        data: t.Union([t.Record(t.String(), t.Unknown()), t.Array(t.Unknown())], { description: "Fields to update" }),
+        filters: t.Record(t.String(), t.Unknown(), { description: "PostgREST filters to match rows" }),
+        schema: t.Optional(t.String()),
       },
-      schema: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const headers: Record<string, string> = {};
@@ -157,15 +150,14 @@ export default function supabase(rl: CodemodePluginAPI) {
   rl.registerAction("row.delete", {
     access: "write",
     description: "Delete rows matching a filter",
-    inputSchema: {
-      table: { type: "string", required: true },
-      filters: {
-        type: "object",
-        required: true,
-        description: "PostgREST filters to match rows",
+    inputSchema: t.Object(
+      {
+        table: t.String(),
+        filters: t.Record(t.String(), t.Unknown(), { description: "PostgREST filters to match rows" }),
+        schema: t.Optional(t.String()),
       },
-      schema: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const headers: Record<string, string> = {};

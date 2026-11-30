@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { sentryCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -48,11 +49,14 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("event.get", {
     access: "read",
     description: "Get a project event by ID",
-    inputSchema: {
-      org: { type: "string", required: true },
-      project: { type: "string", required: true },
-      eventId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        project: t.String(),
+        eventId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -66,12 +70,15 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("event.list", {
     access: "read",
     description: "List project events",
-    inputSchema: {
-      org: { type: "string", required: true },
-      project: { type: "string", required: true },
-      full: { type: "boolean", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        project: t.String(),
+        full: t.Optional(t.Boolean()),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -92,7 +99,12 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("issue.get", {
     access: "read",
     description: "Get an issue by ID",
-    inputSchema: { issueId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        issueId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -105,12 +117,15 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("issue.list", {
     access: "read",
     description: "List issues for a project",
-    inputSchema: {
-      org: { type: "string", required: true },
-      project: { type: "string", required: true },
-      query: { type: "string", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        project: t.String(),
+        query: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -129,13 +144,16 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("issue.update", {
     access: "write",
     description: "Update an issue",
-    inputSchema: {
-      issueId: { type: "string", required: true },
-      status: { type: "string", required: false },
-      assignedTo: { type: "string", required: false },
-      hasSeen: { type: "boolean", required: false },
-      isBookmarked: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        issueId: t.String(),
+        status: t.Optional(t.String()),
+        assignedTo: t.Optional(t.String()),
+        hasSeen: t.Optional(t.Boolean()),
+        isBookmarked: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueId, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", `issues/${pathSegment(issueId)}/`, fields);
@@ -145,7 +163,12 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("issue.delete", {
     access: "write",
     description: "Delete an issue",
-    inputSchema: { issueId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        issueId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -161,7 +184,12 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("organization.get", {
     access: "read",
     description: "Get an organization",
-    inputSchema: { org: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -174,7 +202,12 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("organization.list", {
     access: "read",
     description: "List organizations",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const qs: Record<string, unknown> = {};
       if ((input as Record<string, unknown>)?.limit)
@@ -186,10 +219,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("organization.create", {
     access: "write",
     description: "Create an organization",
-    inputSchema: {
-      name: { type: "string", required: true },
-      slug: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        slug: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", "organizations/", {
@@ -205,10 +241,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("project.get", {
     access: "read",
     description: "Get a project",
-    inputSchema: {
-      org: { type: "string", required: true },
-      project: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        project: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -222,7 +261,12 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("project.list", {
     access: "read",
     description: "List all projects",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -239,13 +283,16 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("project.create", {
     access: "write",
     description: "Create a project",
-    inputSchema: {
-      org: { type: "string", required: true },
-      team: { type: "string", required: true },
-      name: { type: "string", required: true },
-      slug: { type: "string", required: false },
-      platform: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        team: t.String(),
+        name: t.String(),
+        slug: t.Optional(t.String()),
+        platform: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name: p.name };
@@ -263,10 +310,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("project.delete", {
     access: "write",
     description: "Delete a project",
-    inputSchema: {
-      org: { type: "string", required: true },
-      project: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        project: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(
@@ -283,10 +333,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("release.get", {
     access: "read",
     description: "Get a release",
-    inputSchema: {
-      org: { type: "string", required: true },
-      version: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        version: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -300,11 +353,14 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("release.list", {
     access: "read",
     description: "List releases",
-    inputSchema: {
-      org: { type: "string", required: true },
-      query: { type: "string", required: false },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        query: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -323,16 +379,15 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("release.create", {
     access: "write",
     description: "Create a release",
-    inputSchema: {
-      org: { type: "string", required: true },
-      version: { type: "string", required: true },
-      projects: {
-        type: "object",
-        required: true,
-        description: "Array of project slugs",
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        version: t.String(),
+        projects: t.Array(t.Unknown(), { description: "Array of project slugs" }),
+        url: t.Optional(t.String()),
       },
-      url: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -352,10 +407,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("release.delete", {
     access: "write",
     description: "Delete a release",
-    inputSchema: {
-      org: { type: "string", required: true },
-      version: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        version: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(
@@ -372,10 +430,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("team.get", {
     access: "read",
     description: "Get a team",
-    inputSchema: {
-      org: { type: "string", required: true },
-      team: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        team: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -389,10 +450,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("team.list", {
     access: "read",
     description: "List teams in an organization",
-    inputSchema: {
-      org: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       return apiRequest(
@@ -408,11 +472,14 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("team.create", {
     access: "write",
     description: "Create a team",
-    inputSchema: {
-      org: { type: "string", required: true },
-      name: { type: "string", required: true },
-      slug: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        name: t.String(),
+        slug: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name: p.name };
@@ -429,10 +496,13 @@ export default function sentry(rl: CodemodePluginAPI) {
   rl.registerAction("team.delete", {
     access: "write",
     description: "Delete a team",
-    inputSchema: {
-      org: { type: "string", required: true },
-      team: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        org: t.String(),
+        team: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(

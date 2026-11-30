@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { dropcontactCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -40,24 +41,14 @@ export default function dropcontact(rl: CodemodePluginAPI) {
   rl.registerAction("contact.enrich", {
     access: "write",
     description: "Enrich contacts — find B2B emails from name and website",
-    inputSchema: {
-      contacts: {
-        type: "array",
-        required: true,
-        description:
-          "Array of contact objects with fields: email, first_name, last_name, full_name, company, website, phone, linkedin, country, num_siren, siret",
+    inputSchema: t.Object(
+      {
+        contacts: t.Array(t.Unknown(), { description: "Array of contact objects with fields: email, first_name, last_name, full_name, company, website, phone, linkedin, country, num_siren, siret" }),
+        siren: t.Optional(t.Boolean({ description: "Include French company SIREN data" })),
+        language: t.Optional(t.String({ description: "Response language: en (default) or fr" })),
       },
-      siren: {
-        type: "boolean",
-        required: false,
-        description: "Include French company SIREN data",
-      },
-      language: {
-        type: "string",
-        required: false,
-        description: "Response language: en (default) or fr",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contacts, siren, language } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { data: contacts };
@@ -70,13 +61,12 @@ export default function dropcontact(rl: CodemodePluginAPI) {
   rl.registerAction("contact.fetchRequest", {
     access: "read",
     description: "Fetch results of a previous enrich request by ID",
-    inputSchema: {
-      requestId: {
-        type: "string",
-        required: true,
-        description: "Request ID from a previous enrich call",
+    inputSchema: t.Object(
+      {
+        requestId: t.String({ description: "Request ID from a previous enrich call" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { requestId } = input as { requestId: string };
       const data = (await apiRequest(

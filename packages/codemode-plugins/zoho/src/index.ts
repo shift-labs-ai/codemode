@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { zohoCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -42,9 +43,12 @@ function registerCrmResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      data: { type: "object", required: true, description: "Record fields" },
-    },
+    inputSchema: t.Object(
+      {
+        data: t.Record(t.String(), t.Unknown(), { description: "Record fields" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -59,7 +63,12 @@ function registerCrmResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -73,14 +82,13 @@ function registerCrmResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${mod}`,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated field names",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        fields: t.Optional(t.String({ description: "Comma-separated field names" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -97,10 +105,13 @@ function registerCrmResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = { ...(p.data as Record<string, unknown>), id: p.id };
@@ -115,7 +126,12 @@ function registerCrmResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(ctx, "DELETE", `${mod}`, undefined, {
         ids: (input as Record<string, unknown>).id,
@@ -127,14 +143,13 @@ function registerCrmResource(rl: CodemodePluginAPI, resource: string) {
   rl.registerAction(`${resource}.upsert`, {
     access: "write",
     description: `Upsert a ${resource}`,
-    inputSchema: {
-      data: { type: "object", required: true },
-      duplicateCheckFields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated field names for duplicate check",
+    inputSchema: t.Object(
+      {
+        data: t.Record(t.String(), t.Unknown()),
+        duplicateCheckFields: t.Optional(t.String({ description: "Comma-separated field names for duplicate check" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body = p.data as Record<string, unknown>;

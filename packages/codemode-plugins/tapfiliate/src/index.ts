@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { tapfiliateCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -41,12 +42,15 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("affiliate.create", {
     access: "write",
     description: "Create an affiliate",
-    inputSchema: {
-      firstname: { type: "string", required: true },
-      lastname: { type: "string", required: true },
-      email: { type: "string", required: true },
-      companyName: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        firstname: t.String(),
+        lastname: t.String(),
+        email: t.String(),
+        companyName: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -62,7 +66,12 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("affiliate.get", {
     access: "read",
     description: "Get an affiliate by ID",
-    inputSchema: { affiliateId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        affiliateId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -75,10 +84,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("affiliate.list", {
     access: "read",
     description: "List affiliates",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      email: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        email: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -97,7 +109,12 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("affiliate.delete", {
     access: "write",
     description: "Delete an affiliate",
-    inputSchema: { affiliateId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        affiliateId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -113,11 +130,14 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("affiliateMetadata.set", {
     access: "write",
     description: "Set metadata key-value on an affiliate",
-    inputSchema: {
-      affiliateId: { type: "string", required: true },
-      key: { type: "string", required: true },
-      value: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        affiliateId: t.String(),
+        key: t.String(),
+        value: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -132,10 +152,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("affiliateMetadata.delete", {
     access: "write",
     description: "Delete a metadata key from an affiliate",
-    inputSchema: {
-      affiliateId: { type: "string", required: true },
-      key: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        affiliateId: t.String(),
+        key: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(
@@ -152,10 +175,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("programAffiliate.add", {
     access: "write",
     description: "Add an affiliate to a program",
-    inputSchema: {
-      programId: { type: "string", required: true },
-      affiliateId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        programId: t.String(),
+        affiliateId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -170,10 +196,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("programAffiliate.approve", {
     access: "write",
     description: "Approve an affiliate for a program",
-    inputSchema: {
-      programId: { type: "string", required: true },
-      affiliateId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        programId: t.String(),
+        affiliateId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -187,10 +216,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("programAffiliate.disapprove", {
     access: "write",
     description: "Disapprove an affiliate for a program",
-    inputSchema: {
-      programId: { type: "string", required: true },
-      affiliateId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        programId: t.String(),
+        affiliateId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await apiRequest(
@@ -205,10 +237,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("programAffiliate.get", {
     access: "read",
     description: "Get an affiliate in a program",
-    inputSchema: {
-      programId: { type: "string", required: true },
-      affiliateId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        programId: t.String(),
+        affiliateId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -222,10 +257,13 @@ export default function tapfiliate(rl: CodemodePluginAPI) {
   rl.registerAction("programAffiliate.list", {
     access: "read",
     description: "List affiliates in a program",
-    inputSchema: {
-      programId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        programId: t.String(),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await apiRequest(

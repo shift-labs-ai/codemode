@@ -18,6 +18,7 @@ import {
   credentialJson,
   imageDataUrl,
 } from "@shiftlabs/codemode";
+import * as t from "typebox";
 import {
   mediaDir,
   readImageInput,
@@ -85,38 +86,23 @@ export default function together(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Generate an image with Together AI (Flux, Ideogram, Qwen-Image, …). Writes the image(s) to disk and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Detailed description of the image",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({ description: "Detailed description of the image" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description: `Together model id, e.g. ${CREATE_MODEL} (default), black-forest-labs/FLUX.2-pro, ideogram/ideogram-4.0, Qwen/Qwen-Image`,
+          }),
+        ),
+        size: t.Optional(t.String({ description: "WxH (default: 1024x1024)" })),
+        steps: t.Optional(t.Number({ description: STEPS_DESCRIPTION })),
+        n: t.Optional(
+          t.Number({ description: "Number of images (default: 1, max: 4)" }),
+        ),
       },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `Together model id, e.g. ${CREATE_MODEL} (default), black-forest-labs/FLUX.2-pro, ideogram/ideogram-4.0, Qwen/Qwen-Image`,
-      },
-      size: {
-        type: "string",
-        required: false,
-        description: "WxH (default: 1024x1024)",
-      },
-      steps: {
-        type: "number",
-        required: false,
-        description: STEPS_DESCRIPTION,
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of images (default: 1, max: 4)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as CreateInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {
@@ -153,38 +139,27 @@ export default function together(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Edit a local image with Together AI (FLUX.1 Kontext): give the file path and describe the change. Sends the image as a data URI via `image_url` on the generations endpoint, writes the edited image(s) to disk, and returns their file `path`s — not base64. Deliver each with send_file using its `path`.",
-    inputSchema: {
-      prompt: {
-        type: "string",
-        required: true,
-        description: "Instruction describing the edit to apply",
+    inputSchema: t.Object(
+      {
+        prompt: t.String({
+          description: "Instruction describing the edit to apply",
+        }),
+        imagePath: t.String({ description: "Path to the source image file" }),
+        saveDir: t.Optional(t.String({ description: SAVE_DIR_DESCRIPTION })),
+        model: t.Optional(
+          t.String({
+            description: `Edit-capable model, e.g. ${EDIT_MODEL} (default), black-forest-labs/FLUX.1-kontext-max`,
+          }),
+        ),
+        steps: t.Optional(t.Number({ description: STEPS_DESCRIPTION })),
+        n: t.Optional(
+          t.Number({
+            description: "Number of edited variants (default: 1, max: 4)",
+          }),
+        ),
       },
-      imagePath: {
-        type: "string",
-        required: true,
-        description: "Path to the source image file",
-      },
-      saveDir: {
-        type: "string",
-        required: false,
-        description: SAVE_DIR_DESCRIPTION,
-      },
-      model: {
-        type: "string",
-        required: false,
-        description: `Edit-capable model, e.g. ${EDIT_MODEL} (default), black-forest-labs/FLUX.1-kontext-max`,
-      },
-      steps: {
-        type: "number",
-        required: false,
-        description: STEPS_DESCRIPTION,
-      },
-      n: {
-        type: "number",
-        required: false,
-        description: "Number of edited variants (default: 1, max: 4)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as EditInput;
       if (typeof p.prompt !== "string" || p.prompt.length === 0) {

@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { gongCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -71,15 +72,13 @@ export default function gong(rl: CodemodePluginAPI) {
   rl.registerAction("call.get", {
     access: "read",
     description: "Get detailed call data",
-    inputSchema: {
-      callId: { type: "string", required: true, description: "Call ID" },
-      contentSelector: {
-        type: "object",
-        required: false,
-        description:
-          "Content selector for what data to include (exposedFields object)",
+    inputSchema: t.Object(
+      {
+        callId: t.String({ description: "Call ID" }),
+        contentSelector: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Content selector for what data to include (exposedFields object)" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { callId, contentSelector } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { filter: { callIds: [callId] } };
@@ -96,34 +95,17 @@ export default function gong(rl: CodemodePluginAPI) {
   rl.registerAction("call.list", {
     access: "read",
     description: "List calls",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      fromDateTime: {
-        type: "string",
-        required: false,
-        description: "Calls started after (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        fromDateTime: t.Optional(t.String({ description: "Calls started after (ISO 8601)" })),
+        toDateTime: t.Optional(t.String({ description: "Calls started before (ISO 8601)" })),
+        workspaceId: t.Optional(t.String({ description: "Filter by workspace" })),
+        callIds: t.Optional(t.Array(t.Unknown(), { description: "Specific call IDs" })),
+        primaryUserIds: t.Optional(t.Array(t.Unknown(), { description: "Filter by organizer user IDs" })),
       },
-      toDateTime: {
-        type: "string",
-        required: false,
-        description: "Calls started before (ISO 8601)",
-      },
-      workspaceId: {
-        type: "string",
-        required: false,
-        description: "Filter by workspace",
-      },
-      callIds: {
-        type: "array",
-        required: false,
-        description: "Specific call IDs",
-      },
-      primaryUserIds: {
-        type: "array",
-        required: false,
-        description: "Filter by organizer user IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         limit,
@@ -152,9 +134,12 @@ export default function gong(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "User ID" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "User ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId } = input as { userId: string };
       const data = (await api(ctx, "users/extensive", {
@@ -168,24 +153,15 @@ export default function gong(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      createdFromDateTime: {
-        type: "string",
-        required: false,
-        description: "Users created after (ISO 8601)",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        createdFromDateTime: t.Optional(t.String({ description: "Users created after (ISO 8601)" })),
+        createdToDateTime: t.Optional(t.String({ description: "Users created before (ISO 8601)" })),
+        userIds: t.Optional(t.Array(t.Unknown(), { description: "Specific user IDs" })),
       },
-      createdToDateTime: {
-        type: "string",
-        required: false,
-        description: "Users created before (ISO 8601)",
-      },
-      userIds: {
-        type: "array",
-        required: false,
-        description: "Specific user IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, createdFromDateTime, createdToDateTime, userIds } =
         (input ?? {}) as Record<string, unknown>;

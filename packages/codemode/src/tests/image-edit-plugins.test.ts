@@ -325,10 +325,9 @@ describe("openai image.create", () => {
   it("documents the current models on the model inputs, and none that are shut down", () => {
     const plugin = makePlugin("openai", openai);
     for (const name of ["image.create", "image.edit"]) {
-      const schema = getAction(plugin, name).inputSchema as Record<
-        string,
-        { description?: string }
-      >;
+      const { properties: schema } = getAction(plugin, name).inputSchema as {
+        properties: Record<string, { description?: string }>;
+      };
       for (const model of [
         "gpt-image-2.6-flare",
         "gpt-image-2.6-sunburst",

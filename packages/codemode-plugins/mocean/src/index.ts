@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { moceanCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Mocean form call, answered in JSON. */
 function apiRequest(
@@ -42,16 +43,15 @@ export default function mocean(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS message",
-    inputSchema: {
-      from: { type: "string", required: true, description: "Sender number" },
-      to: { type: "string", required: true, description: "Recipient number" },
-      message: { type: "string", required: true },
-      dlrUrl: {
-        type: "string",
-        required: false,
-        description: "Delivery report URL",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Sender number" }),
+        to: t.String({ description: "Recipient number" }),
+        message: t.String(),
+        dlrUrl: t.Optional(t.String({ description: "Delivery report URL" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { from, to, message, dlrUrl } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -74,17 +74,15 @@ export default function mocean(rl: CodemodePluginAPI) {
   rl.registerAction("voice.send", {
     access: "write",
     description: "Make a voice call with text-to-speech",
-    inputSchema: {
-      from: { type: "string", required: true, description: "Caller number" },
-      to: { type: "string", required: true, description: "Recipient number" },
-      message: { type: "string", required: true, description: "Text to speak" },
-      language: {
-        type: "string",
-        required: false,
-        description:
-          "Language code: en-US (default), en-GB, cmn-CN, ja-JP, ko-KR",
+    inputSchema: t.Object(
+      {
+        from: t.String({ description: "Caller number" }),
+        to: t.String({ description: "Recipient number" }),
+        message: t.String({ description: "Text to speak" }),
+        language: t.Optional(t.String({ description: "Language code: en-US (default), en-GB, cmn-CN, ja-JP, ko-KR" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         from,

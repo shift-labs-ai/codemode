@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { affinityCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -72,9 +73,12 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("list.get", {
     access: "read",
     description: "Get a specific list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-    },
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId } = input as { listId: string };
       return apiRequest(ctx, "GET", `lists/${pathSegment(listId)}`);
@@ -84,13 +88,12 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("list.list", {
     access: "read",
     description: "List all lists",
-    inputSchema: {
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input as { limit?: number }) ?? {};
       const data = (await apiRequest(ctx, "GET", "lists")) as unknown[];
@@ -104,14 +107,13 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("listEntry.create", {
     access: "write",
     description: "Create a new list entry",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      entityId: {
-        type: "number",
-        required: true,
-        description: "Entity ID to add",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        entityId: t.Number({ description: "Entity ID to add" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, entityId, ...rest } = input as Record<string, unknown>;
       return apiRequest(
@@ -129,14 +131,13 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("listEntry.get", {
     access: "read",
     description: "Get a specific list entry",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      listEntryId: {
-        type: "string",
-        required: true,
-        description: "List Entry ID",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        listEntryId: t.String({ description: "List Entry ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, listEntryId } = input as {
         listId: string;
@@ -153,14 +154,13 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("listEntry.list", {
     access: "read",
     description: "List all entries in a list",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, limit } = input as { listId: string; limit?: number };
       return paginateAll(
@@ -175,14 +175,13 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("listEntry.delete", {
     access: "write",
     description: "Delete a list entry",
-    inputSchema: {
-      listId: { type: "string", required: true, description: "List ID" },
-      listEntryId: {
-        type: "string",
-        required: true,
-        description: "List Entry ID",
+    inputSchema: t.Object(
+      {
+        listId: t.String({ description: "List ID" }),
+        listEntryId: t.String({ description: "List Entry ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { listId, listEntryId } = input as {
         listId: string;
@@ -201,20 +200,15 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("person.create", {
     access: "write",
     description: "Create a new person",
-    inputSchema: {
-      firstName: { type: "string", required: true, description: "First name" },
-      lastName: { type: "string", required: true, description: "Last name" },
-      emails: {
-        type: "array",
-        required: true,
-        description: "Array of email addresses",
+    inputSchema: t.Object(
+      {
+        firstName: t.String({ description: "First name" }),
+        lastName: t.String({ description: "Last name" }),
+        emails: t.Array(t.Unknown(), { description: "Array of email addresses" }),
+        organizationIds: t.Optional(t.Array(t.Unknown(), { description: "Array of organization IDs" })),
       },
-      organizationIds: {
-        type: "array",
-        required: false,
-        description: "Array of organization IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { firstName, lastName, emails, organizationIds } = input as Record<
         string,
@@ -233,9 +227,12 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("person.get", {
     access: "read",
     description: "Get a specific person",
-    inputSchema: {
-      personId: { type: "string", required: true, description: "Person ID" },
-    },
+    inputSchema: t.Object(
+      {
+        personId: t.String({ description: "Person ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { personId } = input as { personId: string };
       return apiRequest(ctx, "GET", `persons/${pathSegment(personId)}`);
@@ -245,14 +242,13 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("person.list", {
     access: "read",
     description: "Search/list persons",
-    inputSchema: {
-      term: { type: "string", required: false, description: "Search term" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        term: t.Optional(t.String({ description: "Search term" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { term, limit } =
         (input as { term?: string; limit?: number }) ?? {};
@@ -269,21 +265,16 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("person.update", {
     access: "write",
     description: "Update a person",
-    inputSchema: {
-      personId: { type: "string", required: true, description: "Person ID" },
-      emails: {
-        type: "array",
-        required: true,
-        description: "Array of email addresses",
+    inputSchema: t.Object(
+      {
+        personId: t.String({ description: "Person ID" }),
+        emails: t.Array(t.Unknown(), { description: "Array of email addresses" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        organizationIds: t.Optional(t.Array(t.Unknown(), { description: "Array of organization IDs" })),
       },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      organizationIds: {
-        type: "array",
-        required: false,
-        description: "Array of organization IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { personId, firstName, lastName, emails, organizationIds } =
         input as Record<string, unknown>;
@@ -298,9 +289,12 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("person.delete", {
     access: "write",
     description: "Delete a person",
-    inputSchema: {
-      personId: { type: "string", required: true, description: "Person ID" },
-    },
+    inputSchema: t.Object(
+      {
+        personId: t.String({ description: "Person ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { personId } = input as { personId: string };
       return apiRequest(ctx, "DELETE", `persons/${pathSegment(personId)}`);
@@ -312,23 +306,14 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("organization.create", {
     access: "write",
     description: "Create a new organization",
-    inputSchema: {
-      name: {
-        type: "string",
-        required: true,
-        description: "Organization name",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Organization name" }),
+        domain: t.String({ description: "Organization domain" }),
+        personIds: t.Optional(t.Array(t.Unknown(), { description: "Array of person IDs" })),
       },
-      domain: {
-        type: "string",
-        required: true,
-        description: "Organization domain",
-      },
-      personIds: {
-        type: "array",
-        required: false,
-        description: "Array of person IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { name, domain, personIds } = input as Record<string, unknown>;
       const body: Record<string, unknown> = { name, domain };
@@ -340,13 +325,12 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("organization.get", {
     access: "read",
     description: "Get a specific organization",
-    inputSchema: {
-      organizationId: {
-        type: "string",
-        required: true,
-        description: "Organization ID",
+    inputSchema: t.Object(
+      {
+        organizationId: t.String({ description: "Organization ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizationId } = input as { organizationId: string };
       return apiRequest(
@@ -360,14 +344,13 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("organization.list", {
     access: "read",
     description: "Search/list organizations",
-    inputSchema: {
-      term: { type: "string", required: false, description: "Search term" },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results to return",
+    inputSchema: t.Object(
+      {
+        term: t.Optional(t.String({ description: "Search term" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { term, limit } =
         (input as { term?: string; limit?: number }) ?? {};
@@ -384,28 +367,15 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("organization.update", {
     access: "write",
     description: "Update an organization",
-    inputSchema: {
-      organizationId: {
-        type: "string",
-        required: true,
-        description: "Organization ID",
+    inputSchema: t.Object(
+      {
+        organizationId: t.String({ description: "Organization ID" }),
+        name: t.Optional(t.String({ description: "Organization name" })),
+        domain: t.Optional(t.String({ description: "Organization domain" })),
+        personIds: t.Optional(t.Array(t.Unknown(), { description: "Array of person IDs" })),
       },
-      name: {
-        type: "string",
-        required: false,
-        description: "Organization name",
-      },
-      domain: {
-        type: "string",
-        required: false,
-        description: "Organization domain",
-      },
-      personIds: {
-        type: "array",
-        required: false,
-        description: "Array of person IDs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizationId, name, domain, personIds } = input as Record<
         string,
@@ -427,13 +397,12 @@ export default function affinity(rl: CodemodePluginAPI) {
   rl.registerAction("organization.delete", {
     access: "write",
     description: "Delete an organization",
-    inputSchema: {
-      organizationId: {
-        type: "string",
-        required: true,
-        description: "Organization ID",
+    inputSchema: t.Object(
+      {
+        organizationId: t.String({ description: "Organization ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { organizationId } = input as { organizationId: string };
       return apiRequest(

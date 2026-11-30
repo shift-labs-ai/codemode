@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { signl4Credential } from "./credentials.js";
+import * as t from "typebox";
 
 /** One alert event, posted as a form to the team's webhook. */
 function send(ctx: ActionContext, form: Record<string, unknown>) {
@@ -32,24 +33,19 @@ export default function signl4(rl: CodemodePluginAPI) {
   rl.registerAction("alert.send", {
     access: "write",
     description: "Send a SIGNL4 alert",
-    inputSchema: {
-      message: { type: "string", required: true },
-      title: { type: "string", required: false },
-      service: { type: "string", required: false },
-      externalId: {
-        type: "string",
-        required: false,
-        description: "External ID for correlation",
+    inputSchema: t.Object(
+      {
+        message: t.String(),
+        title: t.Optional(t.String()),
+        service: t.Optional(t.String()),
+        externalId: t.Optional(t.String({ description: "External ID for correlation" })),
+        alertingScenario: t.Optional(t.String({ description: "single_ack or multi_ack" })),
+        latitude: t.Optional(t.String()),
+        longitude: t.Optional(t.String()),
+        filtering: t.Optional(t.Boolean()),
       },
-      alertingScenario: {
-        type: "string",
-        required: false,
-        description: "single_ack or multi_ack",
-      },
-      latitude: { type: "string", required: false },
-      longitude: { type: "string", required: false },
-      filtering: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       return send(ctx, {
@@ -71,9 +67,12 @@ export default function signl4(rl: CodemodePluginAPI) {
   rl.registerAction("alert.resolve", {
     access: "write",
     description: "Resolve a SIGNL4 alert by external ID",
-    inputSchema: {
-      externalId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        externalId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { externalId } = input as Record<string, unknown>;
       return send(ctx, {

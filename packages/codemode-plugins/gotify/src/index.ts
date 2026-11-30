@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { gotifyCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Gotify call on the app target (sending) or the client target (reading, deleting). */
 function apiRequest(
@@ -54,20 +55,15 @@ export default function gotify(rl: CodemodePluginAPI) {
   rl.registerAction("message.create", {
     access: "write",
     description: "Send a push message",
-    inputSchema: {
-      message: { type: "string", required: true, description: "Message text" },
-      title: { type: "string", required: false, description: "Message title" },
-      priority: {
-        type: "number",
-        required: false,
-        description: "Priority (default: 1)",
+    inputSchema: t.Object(
+      {
+        message: t.String({ description: "Message text" }),
+        title: t.Optional(t.String({ description: "Message title" })),
+        priority: t.Optional(t.Number({ description: "Priority (default: 1)" })),
+        contentType: t.Optional(t.String({ description: "text/plain (default) or text/markdown" })),
       },
-      contentType: {
-        type: "string",
-        required: false,
-        description: "text/plain (default) or text/markdown",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { message, title, priority, contentType } = input as Record<
         string,
@@ -84,9 +80,12 @@ export default function gotify(rl: CodemodePluginAPI) {
   rl.registerAction("message.delete", {
     access: "write",
     description: "Delete a message",
-    inputSchema: {
-      messageId: { type: "string", required: true, description: "Message ID" },
-    },
+    inputSchema: t.Object(
+      {
+        messageId: t.String({ description: "Message ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -101,9 +100,12 @@ export default function gotify(rl: CodemodePluginAPI) {
   rl.registerAction("message.list", {
     access: "read",
     description: "List messages",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const qs: Record<string, unknown> = {};

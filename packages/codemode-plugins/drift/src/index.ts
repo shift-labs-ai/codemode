@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { driftCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -40,11 +41,14 @@ export default function drift(rl: CodemodePluginAPI) {
   rl.registerAction("contact.create", {
     access: "write",
     description: "Create a contact",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Email address" },
-      name: { type: "string", required: false, description: "Full name" },
-      phone: { type: "string", required: false, description: "Phone number" },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email address" }),
+        name: t.Optional(t.String({ description: "Full name" })),
+        phone: t.Optional(t.String({ description: "Phone number" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { email, name, phone } = input as Record<string, unknown>;
       const attrs: Record<string, unknown> = { email };
@@ -60,9 +64,12 @@ export default function drift(rl: CodemodePluginAPI) {
   rl.registerAction("contact.get", {
     access: "read",
     description: "Get a contact by ID",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(
         ctx,
@@ -76,12 +83,15 @@ export default function drift(rl: CodemodePluginAPI) {
   rl.registerAction("contact.update", {
     access: "write",
     description: "Update a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-      email: { type: "string", required: false, description: "New email" },
-      name: { type: "string", required: false, description: "New name" },
-      phone: { type: "string", required: false, description: "New phone" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+        email: t.Optional(t.String({ description: "New email" })),
+        name: t.Optional(t.String({ description: "New name" })),
+        phone: t.Optional(t.String({ description: "New phone" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactId, email, name, phone } = input as Record<
         string,
@@ -104,9 +114,12 @@ export default function drift(rl: CodemodePluginAPI) {
   rl.registerAction("contact.delete", {
     access: "write",
     description: "Delete a contact",
-    inputSchema: {
-      contactId: { type: "string", required: true, description: "Contact ID" },
-    },
+    inputSchema: t.Object(
+      {
+        contactId: t.String({ description: "Contact ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,

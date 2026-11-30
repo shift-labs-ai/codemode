@@ -7,6 +7,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { helpscoutCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -61,31 +62,18 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("conversation.create", {
     access: "write",
     description: "Create a conversation",
-    inputSchema: {
-      subject: { type: "string", required: true, description: "Subject" },
-      customer: {
-        type: "object",
-        required: true,
-        description: "{email} or {id}",
+    inputSchema: t.Object(
+      {
+        subject: t.String({ description: "Subject" }),
+        customer: t.Record(t.String(), t.Unknown(), { description: "{email} or {id}" }),
+        mailboxId: t.Number({ description: "Mailbox ID" }),
+        type: t.String({ description: "email, phone, chat" }),
+        threads: t.Array(t.Unknown(), { description: "Array of thread objects [{type, text}]" }),
+        status: t.Optional(t.String({ description: "active, pending, closed, spam" })),
+        tags: t.Optional(t.Array(t.Unknown(), { description: "Tag names" })),
       },
-      mailboxId: { type: "number", required: true, description: "Mailbox ID" },
-      type: {
-        type: "string",
-        required: true,
-        description: "email, phone, chat",
-      },
-      threads: {
-        type: "array",
-        required: true,
-        description: "Array of thread objects [{type, text}]",
-      },
-      status: {
-        type: "string",
-        required: false,
-        description: "active, pending, closed, spam",
-      },
-      tags: { type: "array", required: false, description: "Tag names" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { subject, customer, mailboxId, type, threads, status, tags } =
         input as Record<string, unknown>;
@@ -105,13 +93,12 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("conversation.get", {
     access: "read",
     description: "Get a conversation",
-    inputSchema: {
-      conversationId: {
-        type: "number",
-        required: true,
-        description: "Conversation ID",
+    inputSchema: t.Object(
+      {
+        conversationId: t.Number({ description: "Conversation ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -124,20 +111,15 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("conversation.list", {
     access: "read",
     description: "List conversations",
-    inputSchema: {
-      mailboxId: {
-        type: "number",
-        required: false,
-        description: "Filter by mailbox",
+    inputSchema: t.Object(
+      {
+        mailboxId: t.Optional(t.Number({ description: "Filter by mailbox" })),
+        status: t.Optional(t.String({ description: "active, pending, closed, spam, all" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page" })),
       },
-      status: {
-        type: "string",
-        required: false,
-        description: "active, pending, closed, spam, all",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { mailboxId, status, limit, page } = (input ?? {}) as Record<
         string,
@@ -158,13 +140,12 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("conversation.delete", {
     access: "write",
     description: "Delete a conversation",
-    inputSchema: {
-      conversationId: {
-        type: "number",
-        required: true,
-        description: "Conversation ID",
+    inputSchema: t.Object(
+      {
+        conversationId: t.Number({ description: "Conversation ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await apiRequest(
         ctx,
@@ -180,16 +161,15 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("customer.create", {
     access: "write",
     description: "Create a customer",
-    inputSchema: {
-      firstName: { type: "string", required: true, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      emails: {
-        type: "array",
-        required: false,
-        description: "Array of {type, value} email objects",
+    inputSchema: t.Object(
+      {
+        firstName: t.String({ description: "First name" }),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        emails: t.Optional(t.Array(t.Unknown(), { description: "Array of {type, value} email objects" })),
+        phones: t.Optional(t.Array(t.Unknown(), { description: "Phone objects" })),
       },
-      phones: { type: "array", required: false, description: "Phone objects" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { firstName, lastName, emails, phones } = input as Record<
         string,
@@ -206,13 +186,12 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("customer.get", {
     access: "read",
     description: "Get a customer",
-    inputSchema: {
-      customerId: {
-        type: "number",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.Number({ description: "Customer ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -225,10 +204,13 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("customer.list", {
     access: "read",
     description: "List customers",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-      page: { type: "number", required: false, description: "Page" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        page: t.Optional(t.Number({ description: "Page" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit, page } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -244,18 +226,13 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("customer.update", {
     access: "write",
     description: "Update a customer",
-    inputSchema: {
-      customerId: {
-        type: "number",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.Number({ description: "Customer ID" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
       },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { customerId, properties } = input as {
         customerId: number;
@@ -273,13 +250,12 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("customer.getProperties", {
     access: "read",
     description: "Get custom properties for a customer",
-    inputSchema: {
-      customerId: {
-        type: "number",
-        required: true,
-        description: "Customer ID",
+    inputSchema: t.Object(
+      {
+        customerId: t.Number({ description: "Customer ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -294,9 +270,12 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("mailbox.get", {
     access: "read",
     description: "Get a mailbox",
-    inputSchema: {
-      mailboxId: { type: "number", required: true, description: "Mailbox ID" },
-    },
+    inputSchema: t.Object(
+      {
+        mailboxId: t.Number({ description: "Mailbox ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -322,28 +301,15 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("thread.create", {
     access: "write",
     description: "Create a thread (reply/note) on a conversation",
-    inputSchema: {
-      conversationId: {
-        type: "number",
-        required: true,
-        description: "Conversation ID",
+    inputSchema: t.Object(
+      {
+        conversationId: t.Number({ description: "Conversation ID" }),
+        type: t.String({ description: "reply, note, phone, chat" }),
+        text: t.String({ description: "Thread body (HTML)" }),
+        customer: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Customer {email} or {id}" })),
       },
-      type: {
-        type: "string",
-        required: true,
-        description: "reply, note, phone, chat",
-      },
-      text: {
-        type: "string",
-        required: true,
-        description: "Thread body (HTML)",
-      },
-      customer: {
-        type: "object",
-        required: false,
-        description: "Customer {email} or {id}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { conversationId, type, text, customer } = input as Record<
         string,
@@ -363,13 +329,12 @@ export default function helpscout(rl: CodemodePluginAPI) {
   rl.registerAction("thread.list", {
     access: "read",
     description: "List threads in a conversation",
-    inputSchema: {
-      conversationId: {
-        type: "number",
-        required: true,
-        description: "Conversation ID",
+    inputSchema: t.Object(
+      {
+        conversationId: t.Number({ description: "Conversation ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return unwrapEmbedded(
         await apiRequest(

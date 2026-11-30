@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { pushbulletCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -60,26 +61,17 @@ export default function pushbullet(rl: CodemodePluginAPI) {
   rl.registerAction("push.create", {
     access: "write",
     description: "Create a push (note or link)",
-    inputSchema: {
-      type: { type: "string", required: true, description: "note or link" },
-      title: { type: "string", required: true },
-      body: { type: "string", required: true },
-      url: {
-        type: "string",
-        required: false,
-        description: "URL (required for link type)",
+    inputSchema: t.Object(
+      {
+        type: t.String({ description: "note or link" }),
+        title: t.String(),
+        body: t.String(),
+        url: t.Optional(t.String({ description: "URL (required for link type)" })),
+        target: t.Optional(t.String({ description: "Target: default, device_iden, email, channel_tag" })),
+        targetValue: t.Optional(t.String({ description: "Value for target (device ID, email, or channel tag)" })),
       },
-      target: {
-        type: "string",
-        required: false,
-        description: "Target: default, device_iden, email, channel_tag",
-      },
-      targetValue: {
-        type: "string",
-        required: false,
-        description: "Value for target (device ID, email, or channel tag)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const reqBody: Record<string, unknown> = {
@@ -98,19 +90,14 @@ export default function pushbullet(rl: CodemodePluginAPI) {
   rl.registerAction("push.list", {
     access: "read",
     description: "List pushes",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      active: {
-        type: "boolean",
-        required: false,
-        description: "Only return non-deleted pushes",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        active: t.Optional(t.Boolean({ description: "Only return non-deleted pushes" })),
+        modifiedAfter: t.Optional(t.String({ description: "ISO timestamp — only return pushes modified after this" })),
       },
-      modifiedAfter: {
-        type: "string",
-        required: false,
-        description: "ISO timestamp — only return pushes modified after this",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -137,7 +124,12 @@ export default function pushbullet(rl: CodemodePluginAPI) {
   rl.registerAction("push.delete", {
     access: "write",
     description: "Delete a push",
-    inputSchema: { pushId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        pushId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { pushId } = input as Record<string, unknown>;
       await apiRequest(ctx, "DELETE", `/pushes/${pathSegment(pushId)}`);
@@ -148,14 +140,13 @@ export default function pushbullet(rl: CodemodePluginAPI) {
   rl.registerAction("push.update", {
     access: "write",
     description: "Update a push (dismiss it)",
-    inputSchema: {
-      pushId: { type: "string", required: true },
-      dismissed: {
-        type: "boolean",
-        required: true,
-        description: "Mark push as dismissed",
+    inputSchema: t.Object(
+      {
+        pushId: t.String(),
+        dismissed: t.Boolean({ description: "Mark push as dismissed" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { pushId, dismissed } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", `/pushes/${pathSegment(pushId)}`, {

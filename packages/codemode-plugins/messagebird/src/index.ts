@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { messagebirdCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -39,65 +40,23 @@ export default function messagebird(rl: CodemodePluginAPI) {
   rl.registerAction("sms.send", {
     access: "write",
     description: "Send an SMS message",
-    inputSchema: {
-      originator: {
-        type: "string",
-        required: true,
-        description: "Sender number or alphanumeric (max 11 chars)",
+    inputSchema: t.Object(
+      {
+        originator: t.String({ description: "Sender number or alphanumeric (max 11 chars)" }),
+        recipients: t.String({ description: "Comma-separated recipient phone numbers (international format)" }),
+        body: t.String({ description: "Message text" }),
+        type: t.Optional(t.String({ description: "sms (default), binary, or flash" })),
+        datacoding: t.Optional(t.String({ description: "auto, plain, or unicode" })),
+        reference: t.Optional(t.String({ description: "Client reference" })),
+        reportUrl: t.Optional(t.String({ description: "Status report webhook URL (requires reference)" })),
+        validity: t.Optional(t.Number({ description: "Validity in seconds" })),
+        gateway: t.Optional(t.Number({ description: "SMS route gateway" })),
+        mclass: t.Optional(t.Number({ description: "0=normal, 1=flash" })),
+        scheduledDatetime: t.Optional(t.String({ description: "Scheduled send time (RFC3339)" })),
+        groupIds: t.Optional(t.String({ description: "Comma-separated group IDs (alternative to recipients)" })),
       },
-      recipients: {
-        type: "string",
-        required: true,
-        description:
-          "Comma-separated recipient phone numbers (international format)",
-      },
-      body: { type: "string", required: true, description: "Message text" },
-      type: {
-        type: "string",
-        required: false,
-        description: "sms (default), binary, or flash",
-      },
-      datacoding: {
-        type: "string",
-        required: false,
-        description: "auto, plain, or unicode",
-      },
-      reference: {
-        type: "string",
-        required: false,
-        description: "Client reference",
-      },
-      reportUrl: {
-        type: "string",
-        required: false,
-        description: "Status report webhook URL (requires reference)",
-      },
-      validity: {
-        type: "number",
-        required: false,
-        description: "Validity in seconds",
-      },
-      gateway: {
-        type: "number",
-        required: false,
-        description: "SMS route gateway",
-      },
-      mclass: {
-        type: "number",
-        required: false,
-        description: "0=normal, 1=flash",
-      },
-      scheduledDatetime: {
-        type: "string",
-        required: false,
-        description: "Scheduled send time (RFC3339)",
-      },
-      groupIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated group IDs (alternative to recipients)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {

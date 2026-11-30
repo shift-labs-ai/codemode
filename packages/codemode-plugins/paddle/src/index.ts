@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { paddleCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** A Paddle JSON call; an answer without success is a failure. */
 async function apiRequest(
@@ -70,41 +71,24 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("coupon.create", {
     access: "write",
     description: "Create a coupon",
-    inputSchema: {
-      couponType: {
-        type: "string",
-        required: true,
-        description: "product or checkout",
+    inputSchema: t.Object(
+      {
+        couponType: t.String({ description: "product or checkout" }),
+        discountType: t.String({ description: "flat or percentage" }),
+        discountAmount: t.Number(),
+        productIds: t.Optional(t.String({ description: "Comma-separated product IDs (for product coupon type)" })),
+        currency: t.Optional(t.String({ description: "Currency code (required for flat discount)" })),
+        allowedUses: t.Optional(t.Number()),
+        couponCode: t.Optional(t.String()),
+        couponPrefix: t.Optional(t.String()),
+        expires: t.Optional(t.String({ description: "Expiry date YYYY-MM-DD" })),
+        group: t.Optional(t.String()),
+        recurring: t.Optional(t.Boolean()),
+        numberOfCoupons: t.Optional(t.Number()),
+        description: t.Optional(t.String()),
       },
-      discountType: {
-        type: "string",
-        required: true,
-        description: "flat or percentage",
-      },
-      discountAmount: { type: "number", required: true },
-      productIds: {
-        type: "string",
-        required: false,
-        description: "Comma-separated product IDs (for product coupon type)",
-      },
-      currency: {
-        type: "string",
-        required: false,
-        description: "Currency code (required for flat discount)",
-      },
-      allowedUses: { type: "number", required: false },
-      couponCode: { type: "string", required: false },
-      couponPrefix: { type: "string", required: false },
-      expires: {
-        type: "string",
-        required: false,
-        description: "Expiry date YYYY-MM-DD",
-      },
-      group: { type: "string", required: false },
-      recurring: { type: "boolean", required: false },
-      numberOfCoupons: { type: "number", required: false },
-      description: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -134,10 +118,13 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("coupon.list", {
     access: "read",
     description: "List coupons for a product",
-    inputSchema: {
-      productId: { type: "string", required: true, description: "Product ID" },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        productId: t.String({ description: "Product ID" }),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const resp = (await apiRequest(ctx, "2.0/product/list_coupons", {
@@ -151,26 +138,21 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("coupon.update", {
     access: "write",
     description: "Update a coupon by code or group",
-    inputSchema: {
-      couponCode: {
-        type: "string",
-        required: false,
-        description: "Coupon code to update",
+    inputSchema: t.Object(
+      {
+        couponCode: t.Optional(t.String({ description: "Coupon code to update" })),
+        group: t.Optional(t.String({ description: "Group name to update" })),
+        newCouponCode: t.Optional(t.String()),
+        newGroup: t.Optional(t.String()),
+        allowedUses: t.Optional(t.Number()),
+        currency: t.Optional(t.String()),
+        discountAmount: t.Optional(t.Number()),
+        expires: t.Optional(t.String()),
+        productIds: t.Optional(t.String()),
+        recurring: t.Optional(t.Boolean()),
       },
-      group: {
-        type: "string",
-        required: false,
-        description: "Group name to update",
-      },
-      newCouponCode: { type: "string", required: false },
-      newGroup: { type: "string", required: false },
-      allowedUses: { type: "number", required: false },
-      currency: { type: "string", required: false },
-      discountAmount: { type: "number", required: false },
-      expires: { type: "string", required: false },
-      productIds: { type: "string", required: false },
-      recurring: { type: "boolean", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -193,15 +175,18 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("payment.list", {
     access: "read",
     description: "List subscription payments",
-    inputSchema: {
-      subscriptionId: { type: "number", required: false },
-      plan: { type: "string", required: false },
-      state: { type: "string", required: false },
-      isPaid: { type: "boolean", required: false },
-      from: { type: "string", required: false, description: "YYYY-MM-DD" },
-      to: { type: "string", required: false, description: "YYYY-MM-DD" },
-      limit: { type: "number", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        subscriptionId: t.Optional(t.Number()),
+        plan: t.Optional(t.String()),
+        state: t.Optional(t.String()),
+        isPaid: t.Optional(t.Boolean()),
+        from: t.Optional(t.String({ description: "YYYY-MM-DD" })),
+        to: t.Optional(t.String({ description: "YYYY-MM-DD" })),
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -224,14 +209,13 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("payment.reschedule", {
     access: "write",
     description: "Reschedule a payment",
-    inputSchema: {
-      paymentId: { type: "number", required: true },
-      date: {
-        type: "string",
-        required: true,
-        description: "New payment date YYYY-MM-DD",
+    inputSchema: t.Object(
+      {
+        paymentId: t.Number(),
+        date: t.String({ description: "New payment date YYYY-MM-DD" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { paymentId, date } = input as Record<string, unknown>;
       return apiRequest(ctx, "2.0/subscription/payments_reschedule", {
@@ -246,7 +230,12 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("plan.get", {
     access: "read",
     description: "Get a subscription plan by ID",
-    inputSchema: { planId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        planId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { planId } = input as Record<string, unknown>;
       return apiRequest(ctx, "2.0/subscription/plans", {
@@ -258,7 +247,12 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("plan.list", {
     access: "read",
     description: "List all subscription plans",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const resp = (await apiRequest(
         ctx,
@@ -275,7 +269,12 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("product.list", {
     access: "read",
     description: "List all products",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const resp = (await apiRequest(
         ctx,
@@ -293,16 +292,15 @@ export default function paddle(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List subscription users",
-    inputSchema: {
-      state: {
-        type: "string",
-        required: false,
-        description: "active, past_due, trialing, paused, deleted",
+    inputSchema: t.Object(
+      {
+        state: t.Optional(t.String({ description: "active, past_due, trialing, paused, deleted" })),
+        planId: t.Optional(t.String()),
+        subscriptionId: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
       },
-      planId: { type: "string", required: false },
-      subscriptionId: { type: "string", required: false },
-      limit: { type: "number", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const body: Record<string, unknown> = {};

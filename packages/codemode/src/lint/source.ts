@@ -58,7 +58,18 @@ export interface SourceFacts {
   secretLiterals: Array<{ name: string; line: number }>;
   /** What the code can do beyond calling APIs: `eval`, raw sockets. */
   capabilities: Set<string>;
+  /** `// codemode-lint-allow <rule>: <reason>`: a rule allowed on this line and the next. */
+  allows: LintAllow[];
 }
+
+export interface LintAllow {
+  rule: string;
+  reason: string;
+  line: number;
+}
+
+/** `codemode-lint-allow credential/by-hand: Wolt's step-up login`. */
+const ALLOW_COMMENT = /^\s*codemode-lint-allow\s+([\w/-]+)\s*:\s*(.*?)\s*$/;
 
 export interface ActionFact {
   name: string;
@@ -112,11 +123,14 @@ export async function readSource(
     tlsDisabled: [],
     secretLiterals: [],
     capabilities: new Set(),
+    allows: [],
   };
   const { parse } = await import("@babel/parser");
   let program: B.Program;
+  let comments: B.Comment[];
   try {
-    program = parse(text, {
+    let parsed: B.Comment[] | null | undefined;
+    ({ program, comments: parsed } = parse(text, {
       sourceType: "unambiguous",
       plugins: pluginsFor(file),
       errorRecovery: true,
@@ -124,10 +138,21 @@ export async function readSource(
       allowAwaitOutsideFunction: true,
       allowImportExportEverywhere: true,
       allowUndeclaredExports: true,
-    }).program;
+    }));
+    comments = parsed ?? [];
   } catch (error) {
     facts.parseError = (error as Error).message.split("\n")[0];
     return facts;
+  }
+  for (const comment of comments) {
+    const allow = ALLOW_COMMENT.exec(comment.value);
+    // A reason is what makes an exemption reviewable; without one nothing is allowed.
+    if (allow?.[2])
+      facts.allows.push({
+        rule: allow[1],
+        reason: allow[2],
+        line: comment.loc?.start.line ?? 0,
+      });
   }
 
   const nodes = collect(program);

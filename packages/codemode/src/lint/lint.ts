@@ -12,7 +12,7 @@ import {
 } from "./files.js";
 import { isLoginName } from "./names.js";
 import { secretsIn } from "./secrets.js";
-import { readSource, type SourceFacts } from "./source.js";
+import { type LintAllow, readSource, type SourceFacts } from "./source.js";
 
 /** `info` says what was not checked; it never fails a package. */
 export type LintLevel = "error" | "warning" | "info";
@@ -170,7 +170,7 @@ export async function lintPackage(
     manifest = readPackageManifest(dir, dir);
   } catch (error) {
     add({ rule: "load/failed", level: "error", message: messageOf(error) });
-    return report(findings, [], allowances(pkg), options.levels);
+    return report(findings, [], allowances(pkg), [], options.levels);
   }
   for (const module of manifest.bundledHostModules)
     add({
@@ -233,7 +233,10 @@ export async function lintPackage(
   if (loose.length)
     checkSource(undefined, loose, credentialFieldsOf(loose), add);
 
-  return report(findings, plugins, allowances(pkg), options.levels);
+  const inline = [...sources.values()].flatMap((facts) =>
+    facts.allows.map((allow) => ({ ...allow, file: facts.file })),
+  );
+  return report(findings, plugins, allowances(pkg), inline, options.levels);
 }
 
 /** One plugin: its declarations, its actions, and the source rules over its files. */
@@ -596,15 +599,40 @@ function resolveImport(
 
 /**
  * The report: one finding per cause, with every action it concerns, each
- * at the level the host gives its rule, and a rule the package allows
- * turned into a warning that says why.
+ * at the level the host gives its rule, and an error the package allows
+ * turned into a warning that says why. An inline allowance covers a
+ * finding only when it covers every place the finding was seen; one that
+ * covers nothing is reported, so a stale exemption does not linger.
  */
 function report(
   findings: LintFinding[],
   plugins: LintedPlugin[],
   allowed: ReadonlyMap<string, string>,
+  inline: Array<LintAllow & { file: string }>,
   levels: Readonly<Record<string, LintLevel | "off">> = {},
 ): LintReport {
+  const used = new Set<LintAllow>();
+  /** The reasons inline comments give for every place of this finding, or undefined. */
+  const inlineReason = (finding: LintFinding): string | undefined => {
+    const places =
+      finding.locations ??
+      (finding.file !== undefined
+        ? [{ file: finding.file, line: finding.line }]
+        : []);
+    if (!places.length) return undefined;
+    const covering = places.map((place) =>
+      inline.find(
+        (allow) =>
+          allow.rule === finding.rule &&
+          allow.file === place.file &&
+          place.line !== undefined &&
+          (place.line === allow.line || place.line === allow.line + 1),
+      ),
+    );
+    if (covering.some((allow) => !allow)) return undefined;
+    for (const allow of covering) used.add(allow as LintAllow);
+    return [...new Set(covering.map((allow) => allow?.reason))].join("; ");
+  };
   const merged = new Map<string, LintFinding>();
   for (const found of findings) {
     const level = Object.hasOwn(levels, found.rule)
@@ -626,7 +654,9 @@ function report(
       ];
     else if (!existing) {
       const reason =
-        finding.level === "error" ? allowed.get(finding.rule) : undefined;
+        finding.level === "error"
+          ? (allowed.get(finding.rule) ?? inlineReason(finding))
+          : undefined;
       merged.set(
         key,
         reason === undefined
@@ -635,6 +665,17 @@ function report(
       );
     }
   }
+  const unused = levels["lint/unused-allow"];
+  if (unused !== "off")
+    for (const allow of inline)
+      if (!used.has(allow))
+        merged.set(`unused:${allow.file}:${allow.line}:${allow.rule}`, {
+          rule: "lint/unused-allow",
+          level: unused ?? "warning",
+          file: allow.file,
+          line: allow.line,
+          message: `Remove this codemode-lint-allow: no ${allow.rule} finding is here`,
+        });
   const all = [...merged.values()];
   return { ok: !all.some((f) => f.level === "error"), findings: all, plugins };
 }

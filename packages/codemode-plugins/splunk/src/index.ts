@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { splunkCredential } from "./credentials.js";
+import * as t from "typebox";
 
 // The Splunk REST API takes form-urlencoded POST bodies and answers JSON
 // because every request carries output_mode=json.
@@ -64,18 +65,17 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("search.create", {
     access: "write",
     description: "Create a search job",
-    inputSchema: {
-      search: { type: "string", required: true, description: "SPL query" },
-      execMode: {
-        type: "string",
-        required: false,
-        description: "blocking, normal, or oneshot",
+    inputSchema: t.Object(
+      {
+        search: t.String({ description: "SPL query" }),
+        execMode: t.Optional(t.String({ description: "blocking, normal, or oneshot" })),
+        earliestTime: t.Optional(t.String()),
+        latestTime: t.Optional(t.String()),
+        maxTime: t.Optional(t.Number()),
+        namespace: t.Optional(t.String()),
       },
-      earliestTime: { type: "string", required: false },
-      latestTime: { type: "string", required: false },
-      maxTime: { type: "number", required: false },
-      namespace: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { search: p.search };
@@ -98,7 +98,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("search.get", {
     access: "read",
     description: "Get a search job by ID",
-    inputSchema: { searchJobId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        searchJobId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -111,11 +116,14 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("search.list", {
     access: "read",
     description: "List search jobs",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      sortKey: { type: "string", required: false },
-      sortDir: { type: "string", required: false, description: "asc or desc" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        sortKey: t.Optional(t.String()),
+        sortDir: t.Optional(t.String({ description: "asc or desc" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -130,7 +138,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("search.delete", {
     access: "write",
     description: "Delete a search job",
-    inputSchema: { searchJobId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        searchJobId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -144,20 +157,15 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("search.getResults", {
     access: "read",
     description: "Get results of a search job",
-    inputSchema: {
-      searchJobId: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      filterKey: {
-        type: "string",
-        required: false,
-        description: "Filter field name",
+    inputSchema: t.Object(
+      {
+        searchJobId: t.String(),
+        limit: t.Optional(t.Number()),
+        filterKey: t.Optional(t.String({ description: "Filter field name" })),
+        filterValue: t.Optional(t.String({ description: "Filter field value" })),
       },
-      filterValue: {
-        type: "string",
-        required: false,
-        description: "Filter field value",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -180,7 +188,7 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("alert.getMetrics", {
     access: "read",
     description: "Get metric alerts",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "GET", "alerts/metric_alerts");
     },
@@ -189,7 +197,7 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("alert.getFired", {
     access: "read",
     description: "Get fired alerts report",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return api(ctx, "GET", "alerts/fired_alerts");
     },
@@ -200,17 +208,16 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("report.create", {
     access: "write",
     description: "Create a saved search / report from a search job",
-    inputSchema: {
-      name: { type: "string", required: true },
-      search: {
-        type: "string",
-        required: true,
-        description: "SPL query for the report",
+    inputSchema: t.Object(
+      {
+        name: t.String(),
+        search: t.String({ description: "SPL query for the report" }),
+        cronSchedule: t.Optional(t.String()),
+        earliestTime: t.Optional(t.String()),
+        latestTime: t.Optional(t.String()),
       },
-      cronSchedule: { type: "string", required: false },
-      earliestTime: { type: "string", required: false },
-      latestTime: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -228,7 +235,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("report.get", {
     access: "read",
     description: "Get a saved search / report",
-    inputSchema: { reportId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        reportId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -241,7 +253,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("report.list", {
     access: "read",
     description: "List saved searches / reports",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -254,7 +271,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("report.delete", {
     access: "write",
     description: "Delete a saved search / report",
-    inputSchema: { reportId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        reportId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -270,17 +292,16 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a Splunk user",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Login name" },
-      password: { type: "string", required: true },
-      roles: {
-        type: "object",
-        required: true,
-        description: "Array of role names",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Login name" }),
+        password: t.String(),
+        roles: t.Array(t.Unknown(), { description: "Array of role names" }),
+        email: t.Optional(t.String()),
+        realname: t.Optional(t.String({ description: "Full name" })),
       },
-      email: { type: "string", required: false },
-      realname: { type: "string", required: false, description: "Full name" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = {
@@ -297,9 +318,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return api(
         ctx,
@@ -312,7 +336,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users",
-    inputSchema: { limit: { type: "number", required: false } },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -325,17 +354,16 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-      email: { type: "string", required: false },
-      realname: { type: "string", required: false },
-      password: { type: "string", required: false },
-      roles: {
-        type: "object",
-        required: false,
-        description: "Array of role names",
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+        email: t.Optional(t.String()),
+        realname: t.Optional(t.String()),
+        password: t.Optional(t.String()),
+        roles: t.Optional(t.Array(t.Unknown(), { description: "Array of role names" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { userId, ...fields } = input as Record<string, unknown>;
       const body: Record<string, unknown> = {};
@@ -355,9 +383,12 @@ export default function splunk(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete a user",
-    inputSchema: {
-      userId: { type: "string", required: true, description: "Username" },
-    },
+    inputSchema: t.Object(
+      {
+        userId: t.String({ description: "Username" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,

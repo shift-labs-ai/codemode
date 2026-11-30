@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { wordpressCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function apiRequest(
   ctx: ActionContext,
@@ -31,16 +32,15 @@ function registerContentCrud(
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: {
-      title: { type: "string", required: true },
-      content: { type: "string", required: false },
-      status: {
-        type: "string",
-        required: false,
-        description: "publish, draft, pending, private",
+    inputSchema: t.Object(
+      {
+        title: t.String(),
+        content: t.Optional(t.String()),
+        status: t.Optional(t.String({ description: "publish, draft, pending, private" })),
+        slug: t.Optional(t.String()),
       },
-      slug: { type: "string", required: false },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", plural, input as Record<string, unknown>);
     },
@@ -49,7 +49,12 @@ function registerContentCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -62,12 +67,15 @@ function registerContentCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${plural}`,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      search: { type: "string", required: false },
-      status: { type: "string", required: false },
-      orderby: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        search: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        orderby: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -82,13 +90,16 @@ function registerContentCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      title: { type: "string", required: false },
-      content: { type: "string", required: false },
-      status: { type: "string", required: false },
-      slug: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        title: t.Optional(t.String()),
+        content: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        slug: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", `${plural}/${pathSegment(id)}`, fields);
@@ -98,10 +109,13 @@ function registerContentCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      force: { type: "boolean", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        force: t.Optional(t.Boolean()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -150,12 +164,15 @@ export default function wordpress(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create a user",
-    inputSchema: {
-      username: { type: "string", required: true },
-      email: { type: "string", required: true },
-      password: { type: "string", required: true },
-      name: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        username: t.String(),
+        email: t.String(),
+        password: t.String(),
+        name: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", "users", input as Record<string, unknown>);
     },
@@ -164,7 +181,12 @@ export default function wordpress(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by ID",
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -177,10 +199,13 @@ export default function wordpress(rl: CodemodePluginAPI) {
   rl.registerAction("user.list", {
     access: "read",
     description: "List users",
-    inputSchema: {
-      limit: { type: "number", required: false },
-      search: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        search: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -193,12 +218,15 @@ export default function wordpress(rl: CodemodePluginAPI) {
   rl.registerAction("user.update", {
     access: "write",
     description: "Update a user",
-    inputSchema: {
-      id: { type: "string", required: true },
-      name: { type: "string", required: false },
-      email: { type: "string", required: false },
-      description: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        name: t.Optional(t.String()),
+        email: t.Optional(t.String()),
+        description: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { id, ...fields } = input as Record<string, unknown>;
       return apiRequest(ctx, "POST", `users/${pathSegment(id)}`, fields);
@@ -208,13 +236,12 @@ export default function wordpress(rl: CodemodePluginAPI) {
   rl.registerAction("user.delete", {
     access: "write",
     description: "Delete the current user",
-    inputSchema: {
-      reassign: {
-        type: "string",
-        required: true,
-        description: "User ID to reassign content to",
+    inputSchema: t.Object(
+      {
+        reassign: t.String({ description: "User ID to reassign content to" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(ctx, "DELETE", "users/me", undefined, {
         reassign: (input as Record<string, unknown>).reassign,

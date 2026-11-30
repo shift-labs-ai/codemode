@@ -6,6 +6,8 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { woocommerceCredential } from "./credentials.js";
+import * as t from "typebox";
+import type { TSchema } from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -27,15 +29,12 @@ function registerCrud(
   rl: CodemodePluginAPI,
   resource: string,
   plural: string,
-  createSchema: Record<
-    string,
-    { type: string; required: boolean; description?: string }
-  >,
+  createSchema: Record<string, TSchema>,
 ) {
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: createSchema,
+    inputSchema: t.Object(createSchema, { additionalProperties: false }),
     async execute(input, ctx) {
       return apiRequest(ctx, "POST", plural, input as Record<string, unknown>);
     },
@@ -44,7 +43,12 @@ function registerCrud(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by ID`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -57,11 +61,14 @@ function registerCrud(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${plural}`,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      search: { type: "string", required: false },
-      status: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        search: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -75,10 +82,13 @@ function registerCrud(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      id: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return apiRequest(
@@ -93,7 +103,12 @@ function registerCrud(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { id: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        id: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -132,36 +147,23 @@ export default function woocommerce(rl: CodemodePluginAPI) {
   });
 
   registerCrud(rl, "product", "products", {
-    name: { type: "string", required: true },
-    type: {
-      type: "string",
-      required: false,
-      description: "simple, grouped, external, variable",
-    },
-    regular_price: { type: "string", required: false },
-    description: { type: "string", required: false },
-    sku: { type: "string", required: false },
+    name: t.String(),
+    type: t.Optional(t.String({ description: "simple, grouped, external, variable" })),
+    regular_price: t.Optional(t.String()),
+    description: t.Optional(t.String()),
+    sku: t.Optional(t.String()),
   });
 
   registerCrud(rl, "order", "orders", {
-    status: {
-      type: "string",
-      required: false,
-      description:
-        "pending, processing, on-hold, completed, cancelled, refunded, failed",
-    },
-    customer_id: { type: "number", required: false },
-    line_items: {
-      type: "object",
-      required: false,
-      description: "Array of { product_id, quantity }",
-    },
-    payment_method: { type: "string", required: false },
+    status: t.Optional(t.String({ description: "pending, processing, on-hold, completed, cancelled, refunded, failed" })),
+    customer_id: t.Optional(t.Number()),
+    line_items: t.Optional(t.Array(t.Unknown(), { description: "Array of { product_id, quantity }" })),
+    payment_method: t.Optional(t.String()),
   });
 
   registerCrud(rl, "customer", "customers", {
-    email: { type: "string", required: true },
-    first_name: { type: "string", required: false },
-    last_name: { type: "string", required: false },
+    email: t.String(),
+    first_name: t.Optional(t.String()),
+    last_name: t.Optional(t.String()),
   });
 }

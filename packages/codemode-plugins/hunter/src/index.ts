@@ -4,6 +4,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { hunterCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -33,19 +34,14 @@ export default function hunter(rl: CodemodePluginAPI) {
   rl.registerAction("domainSearch", {
     access: "read",
     description: "Search for email addresses associated with a domain",
-    inputSchema: {
-      domain: {
-        type: "string",
-        required: true,
-        description: "Domain name (e.g. example.com)",
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Domain name (e.g. example.com)" }),
+        type: t.Optional(t.String({ description: "personal or generic" })),
+        limit: t.Optional(t.Number({ description: "Max results" })),
       },
-      type: {
-        type: "string",
-        required: false,
-        description: "personal or generic",
-      },
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain, type, limit } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { domain };
@@ -62,11 +58,14 @@ export default function hunter(rl: CodemodePluginAPI) {
   rl.registerAction("emailFinder", {
     access: "read",
     description: "Find the email address of a person",
-    inputSchema: {
-      domain: { type: "string", required: true, description: "Domain" },
-      firstName: { type: "string", required: true, description: "First name" },
-      lastName: { type: "string", required: true, description: "Last name" },
-    },
+    inputSchema: t.Object(
+      {
+        domain: t.String({ description: "Domain" }),
+        firstName: t.String({ description: "First name" }),
+        lastName: t.String({ description: "Last name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { domain, firstName, lastName } = input as Record<string, unknown>;
       const data = (await apiRequest(ctx, "email-finder", {
@@ -81,9 +80,12 @@ export default function hunter(rl: CodemodePluginAPI) {
   rl.registerAction("emailVerifier", {
     access: "read",
     description: "Verify an email address",
-    inputSchema: {
-      email: { type: "string", required: true, description: "Email to verify" },
-    },
+    inputSchema: t.Object(
+      {
+        email: t.String({ description: "Email to verify" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await apiRequest(ctx, "email-verifier", {
         email: (input as { email: string }).email,

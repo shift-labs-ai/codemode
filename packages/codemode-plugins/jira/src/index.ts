@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { jiraCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function jr(
   ctx: ActionContext,
@@ -59,45 +60,20 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.create", {
     access: "write",
     description: "Create an issue",
-    inputSchema: {
-      projectKey: {
-        type: "string",
-        required: true,
-        description: "Project key (e.g. PROJ)",
+    inputSchema: t.Object(
+      {
+        projectKey: t.String({ description: "Project key (e.g. PROJ)" }),
+        issueType: t.String({ description: "Issue type (Bug, Task, Story, Epic...)" }),
+        summary: t.String({ description: "Issue summary" }),
+        description: t.Optional(t.String({ description: "Description" })),
+        assigneeId: t.Optional(t.String({ description: "Assignee account ID" })),
+        priority: t.Optional(t.String({ description: "Priority name (Highest, High, Medium, Low, Lowest)" })),
+        labels: t.Optional(t.Array(t.Unknown(), { description: "Labels" })),
+        parentKey: t.Optional(t.String({ description: "Parent issue key (for subtasks)" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields" })),
       },
-      issueType: {
-        type: "string",
-        required: true,
-        description: "Issue type (Bug, Task, Story, Epic...)",
-      },
-      summary: { type: "string", required: true, description: "Issue summary" },
-      description: {
-        type: "string",
-        required: false,
-        description: "Description",
-      },
-      assigneeId: {
-        type: "string",
-        required: false,
-        description: "Assignee account ID",
-      },
-      priority: {
-        type: "string",
-        required: false,
-        description: "Priority name (Highest, High, Medium, Low, Lowest)",
-      },
-      labels: { type: "array", required: false, description: "Labels" },
-      parentKey: {
-        type: "string",
-        required: false,
-        description: "Parent issue key (for subtasks)",
-      },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         projectKey,
@@ -128,23 +104,14 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.get", {
     access: "read",
     description: "Get an issue",
-    inputSchema: {
-      issueKey: {
-        type: "string",
-        required: true,
-        description: "Issue key (e.g. PROJ-123)",
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key (e.g. PROJ-123)" }),
+        fields: t.Optional(t.String({ description: "Comma-separated fields to return" })),
+        expand: t.Optional(t.String({ description: "Comma-separated expansions" })),
       },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields to return",
-      },
-      expand: {
-        type: "string",
-        required: false,
-        description: "Comma-separated expansions",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, fields, expand } = (input ?? {}) as Record<
         string,
@@ -167,31 +134,16 @@ export default function jira(rl: CodemodePluginAPI) {
     access: "read",
     description:
       "Search issues using JQL (uses /rest/api/3/search/jql; pagination is cursor-based via nextPageToken)",
-    inputSchema: {
-      jql: { type: "string", required: true, description: "JQL query" },
-      fields: {
-        type: "array",
-        required: false,
-        description:
-          "Fields to return (e.g. ['summary','status']). Defaults to ['*all'] to match the legacy /search behavior.",
+    inputSchema: t.Object(
+      {
+        jql: t.String({ description: "JQL query" }),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Fields to return (e.g. ['summary','status']). Defaults to ['*all'] to match the legacy /search behavior." })),
+        maxResults: t.Optional(t.Number({ description: "Max results per page (server caps at 100)" })),
+        nextPageToken: t.Optional(t.String({ description: "Cursor returned by the previous response. Pass to fetch the next page." })),
+        expand: t.Optional(t.String({ description: "Comma-separated expansions" })),
       },
-      maxResults: {
-        type: "number",
-        required: false,
-        description: "Max results per page (server caps at 100)",
-      },
-      nextPageToken: {
-        type: "string",
-        required: false,
-        description:
-          "Cursor returned by the previous response. Pass to fetch the next page.",
-      },
-      expand: {
-        type: "string",
-        required: false,
-        description: "Comma-separated expansions",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { jql, fields, maxResults, nextPageToken, expand } =
         input as Record<string, unknown>;
@@ -213,20 +165,15 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.update", {
     access: "write",
     description: "Update an issue",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      fields: { type: "object", required: false, description: "Fields to set" },
-      update: {
-        type: "object",
-        required: false,
-        description: "Update operations",
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        fields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Fields to set" })),
+        update: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Update operations" })),
+        transition: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Transition {id}" })),
       },
-      transition: {
-        type: "object",
-        required: false,
-        description: "Transition {id}",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, fields, update, transition } = input as Record<
         string,
@@ -243,9 +190,12 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.delete", {
     access: "write",
     description: "Delete an issue",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await jr(
         ctx,
@@ -259,19 +209,14 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.transition", {
     access: "write",
     description: "Transition an issue to a new status",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      transitionId: {
-        type: "string",
-        required: true,
-        description: "Transition ID",
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        transitionId: t.String({ description: "Transition ID" }),
+        comment: t.Optional(t.String({ description: "Comment to add" })),
       },
-      comment: {
-        type: "string",
-        required: false,
-        description: "Comment to add",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, transitionId, comment } = input as Record<
         string,
@@ -293,9 +238,12 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.getTransitions", {
     access: "read",
     description: "Get available transitions for an issue",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return jr(
         ctx,
@@ -308,9 +256,12 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.getChangelog", {
     access: "read",
     description: "Get issue changelog",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return jr(
         ctx,
@@ -323,16 +274,15 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issue.notify", {
     access: "write",
     description: "Send notification about an issue",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      subject: { type: "string", required: true, description: "Email subject" },
-      htmlBody: { type: "string", required: true, description: "HTML body" },
-      to: {
-        type: "object",
-        required: true,
-        description: "{users: [{accountId}], groups: [{name}]}",
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        subject: t.String({ description: "Email subject" }),
+        htmlBody: t.String({ description: "HTML body" }),
+        to: t.Record(t.String(), t.Unknown(), { description: "{users: [{accountId}], groups: [{name}]}" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, subject, htmlBody, to } = input as Record<
         string,
@@ -351,10 +301,13 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issueComment.add", {
     access: "write",
     description: "Add a comment to an issue",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      body: { type: "string", required: true, description: "Comment body" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        body: t.String({ description: "Comment body" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, body: commentBody } = input as Record<string, unknown>;
       return jr(ctx, "POST", `api/2/issue/${pathSegment(issueKey)}/comment`, {
@@ -366,10 +319,13 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issueComment.get", {
     access: "read",
     description: "Get a comment",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      commentId: { type: "string", required: true, description: "Comment ID" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        commentId: t.String({ description: "Comment ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, commentId } = input as Record<string, unknown>;
       return jr(
@@ -383,9 +339,12 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issueComment.list", {
     access: "read",
     description: "List comments on an issue",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return jr(
         ctx,
@@ -398,11 +357,14 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issueComment.update", {
     access: "write",
     description: "Update a comment",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      commentId: { type: "string", required: true, description: "Comment ID" },
-      body: { type: "string", required: true, description: "New body" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        commentId: t.String({ description: "Comment ID" }),
+        body: t.String({ description: "New body" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, commentId, body: b } = input as Record<string, unknown>;
       return jr(
@@ -419,10 +381,13 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("issueComment.delete", {
     access: "write",
     description: "Delete a comment",
-    inputSchema: {
-      issueKey: { type: "string", required: true, description: "Issue key" },
-      commentId: { type: "string", required: true, description: "Comment ID" },
-    },
+    inputSchema: t.Object(
+      {
+        issueKey: t.String({ description: "Issue key" }),
+        commentId: t.String({ description: "Comment ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { issueKey, commentId } = input as Record<string, unknown>;
       await jr(
@@ -439,9 +404,12 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get a user by account ID",
-    inputSchema: {
-      accountId: { type: "string", required: true, description: "Account ID" },
-    },
+    inputSchema: t.Object(
+      {
+        accountId: t.String({ description: "Account ID" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return jr(ctx, "GET", "api/2/user", undefined, {
         accountId: (input as { accountId: string }).accountId,
@@ -452,14 +420,13 @@ export default function jira(rl: CodemodePluginAPI) {
   rl.registerAction("user.search", {
     access: "read",
     description: "Search users",
-    inputSchema: {
-      query: { type: "string", required: true, description: "Search query" },
-      maxResults: {
-        type: "number",
-        required: false,
-        description: "Max results",
+    inputSchema: t.Object(
+      {
+        query: t.String({ description: "Search query" }),
+        maxResults: t.Optional(t.Number({ description: "Max results" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { query, maxResults } = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { query };

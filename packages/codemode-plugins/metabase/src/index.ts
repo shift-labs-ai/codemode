@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { metabaseCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -51,7 +52,12 @@ export default function metabase(rl: CodemodePluginAPI) {
   rl.registerAction("question.get", {
     access: "read",
     description: "Get a specific question/card",
-    inputSchema: { questionId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        questionId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -72,15 +78,13 @@ export default function metabase(rl: CodemodePluginAPI) {
   rl.registerAction("question.getResults", {
     access: "read",
     description: "Get the results of a question as JSON",
-    inputSchema: {
-      questionId: { type: "number", required: true },
-      format: {
-        type: "string",
-        required: false,
-        description:
-          "json (default), csv, xlsx — note: only json returns structured data",
+    inputSchema: t.Object(
+      {
+        questionId: t.Number(),
+        format: t.Optional(t.String({ description: "json (default), csv, xlsx — note: only json returns structured data" })),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { questionId, format = "json" } = input as Record<string, unknown>;
       return apiRequest(
@@ -96,7 +100,12 @@ export default function metabase(rl: CodemodePluginAPI) {
   rl.registerAction("alert.get", {
     access: "read",
     description: "Get a specific alert",
-    inputSchema: { alertId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        alertId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -131,7 +140,12 @@ export default function metabase(rl: CodemodePluginAPI) {
   rl.registerAction("database.getFields", {
     access: "read",
     description: "Get fields from a database",
-    inputSchema: { databaseId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        databaseId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,
@@ -144,36 +158,19 @@ export default function metabase(rl: CodemodePluginAPI) {
   rl.registerAction("database.add", {
     access: "write",
     description: "Add a new database/datasource",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Display name" },
-      engine: {
-        type: "string",
-        required: true,
-        description: "postgres, mysql, h2, sqlite, mongo, redshift",
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Display name" }),
+        engine: t.String({ description: "postgres, mysql, h2, sqlite, mongo, redshift" }),
+        host: t.Optional(t.String({ description: "Database host (for postgres/mysql/mongo/redshift)" })),
+        port: t.Optional(t.Number({ description: "Database port" })),
+        user: t.Optional(t.String({ description: "Database user" })),
+        password: t.Optional(t.String({ description: "Database password" })),
+        dbName: t.Optional(t.String({ description: "Database name or file path (for h2/sqlite)" })),
+        isFullSync: t.Optional(t.Boolean({ description: "Full sync (default true)" })),
       },
-      host: {
-        type: "string",
-        required: false,
-        description: "Database host (for postgres/mysql/mongo/redshift)",
-      },
-      port: { type: "number", required: false, description: "Database port" },
-      user: { type: "string", required: false, description: "Database user" },
-      password: {
-        type: "string",
-        required: false,
-        description: "Database password",
-      },
-      dbName: {
-        type: "string",
-        required: false,
-        description: "Database name or file path (for h2/sqlite)",
-      },
-      isFullSync: {
-        type: "boolean",
-        required: false,
-        description: "Full sync (default true)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         name,
@@ -205,7 +202,12 @@ export default function metabase(rl: CodemodePluginAPI) {
   rl.registerAction("metric.get", {
     access: "read",
     description: "Get a specific metric",
-    inputSchema: { metricId: { type: "number", required: true } },
+    inputSchema: t.Object(
+      {
+        metricId: t.Number(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       return apiRequest(
         ctx,

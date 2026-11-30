@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { profitwellCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -35,7 +36,7 @@ export default function profitwell(rl: CodemodePluginAPI) {
   rl.registerAction("company.getSettings", {
     access: "read",
     description: "Get company settings",
-    inputSchema: {},
+    inputSchema: t.Object({}, { additionalProperties: false }),
     async execute(_input, ctx) {
       return apiRequest(ctx, "company/settings/");
     },
@@ -44,24 +45,15 @@ export default function profitwell(rl: CodemodePluginAPI) {
   rl.registerAction("metric.get", {
     access: "read",
     description: "Get financial metrics (daily or monthly)",
-    inputSchema: {
-      type: { type: "string", required: true, description: "daily or monthly" },
-      month: {
-        type: "string",
-        required: false,
-        description: "Month (YYYY-MM) — required for daily metrics",
+    inputSchema: t.Object(
+      {
+        type: t.String({ description: "daily or monthly" }),
+        month: t.Optional(t.String({ description: "Month (YYYY-MM) — required for daily metrics" })),
+        metrics: t.Optional(t.String({ description: "Comma-separated metric names to retrieve" })),
+        planId: t.Optional(t.String({ description: "Filter by plan ID" })),
       },
-      metrics: {
-        type: "string",
-        required: false,
-        description: "Comma-separated metric names to retrieve",
-      },
-      planId: {
-        type: "string",
-        required: false,
-        description: "Filter by plan ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};

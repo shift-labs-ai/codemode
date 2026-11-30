@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { servicenowCredential } from "./credentials.js";
+import * as t from "typebox";
 
 function api(
   ctx: ActionContext,
@@ -41,7 +42,12 @@ function registerTableResource(
   rl.registerAction(`${resource}.create`, {
     access: "write",
     description: `Create a ${resource}`,
-    inputSchema: { data: { type: "object", required: true } },
+    inputSchema: t.Object(
+      {
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -56,7 +62,12 @@ function registerTableResource(
   rl.registerAction(`${resource}.get`, {
     access: "read",
     description: `Get a ${resource} by sys_id`,
-    inputSchema: { sysId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        sysId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = (await api(
         ctx,
@@ -70,19 +81,14 @@ function registerTableResource(
   rl.registerAction(`${resource}.list`, {
     access: "read",
     description: `List ${resource}s`,
-    inputSchema: {
-      limit: { type: "number", required: false },
-      query: {
-        type: "string",
-        required: false,
-        description: "Encoded query string",
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number()),
+        query: t.Optional(t.String({ description: "Encoded query string" })),
+        fields: t.Optional(t.String({ description: "Comma-separated fields" })),
       },
-      fields: {
-        type: "string",
-        required: false,
-        description: "Comma-separated fields",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -103,10 +109,13 @@ function registerTableResource(
   rl.registerAction(`${resource}.update`, {
     access: "write",
     description: `Update a ${resource}`,
-    inputSchema: {
-      sysId: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        sysId: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -122,7 +131,12 @@ function registerTableResource(
   rl.registerAction(`${resource}.delete`, {
     access: "write",
     description: `Delete a ${resource}`,
-    inputSchema: { sysId: { type: "string", required: true } },
+    inputSchema: t.Object(
+      {
+        sysId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await api(
         ctx,
@@ -168,10 +182,13 @@ export default function servicenow(rl: CodemodePluginAPI) {
   rl.registerAction("tableRecord.create", {
     access: "write",
     description: "Create a record in any table",
-    inputSchema: {
-      tableName: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        tableName: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -187,10 +204,13 @@ export default function servicenow(rl: CodemodePluginAPI) {
   rl.registerAction("tableRecord.get", {
     access: "read",
     description: "Get a record from any table",
-    inputSchema: {
-      tableName: { type: "string", required: true },
-      sysId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        tableName: t.String(),
+        sysId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -205,11 +225,14 @@ export default function servicenow(rl: CodemodePluginAPI) {
   rl.registerAction("tableRecord.list", {
     access: "read",
     description: "List records from any table",
-    inputSchema: {
-      tableName: { type: "string", required: true },
-      limit: { type: "number", required: false },
-      query: { type: "string", required: false },
-    },
+    inputSchema: t.Object(
+      {
+        tableName: t.String(),
+        limit: t.Optional(t.Number()),
+        query: t.Optional(t.String()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = {};
@@ -229,11 +252,14 @@ export default function servicenow(rl: CodemodePluginAPI) {
   rl.registerAction("tableRecord.update", {
     access: "write",
     description: "Update a record in any table",
-    inputSchema: {
-      tableName: { type: "string", required: true },
-      sysId: { type: "string", required: true },
-      data: { type: "object", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        tableName: t.String(),
+        sysId: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const data = (await api(
@@ -249,10 +275,13 @@ export default function servicenow(rl: CodemodePluginAPI) {
   rl.registerAction("tableRecord.delete", {
     access: "write",
     description: "Delete a record from any table",
-    inputSchema: {
-      tableName: { type: "string", required: true },
-      sysId: { type: "string", required: true },
-    },
+    inputSchema: t.Object(
+      {
+        tableName: t.String(),
+        sysId: t.String(),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await api(

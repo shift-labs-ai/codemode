@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { odooCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /**
  * One JSON-RPC call. Every Odoo service takes the password as its third
@@ -124,19 +125,13 @@ export default function odoo(rl: CodemodePluginAPI) {
     access: "write",
     description:
       "Create a record in any Odoo model (contact, opportunity, note, or custom model name)",
-    inputSchema: {
-      model: {
-        type: "string",
-        required: true,
-        description:
-          "Model: contact, opportunity, note, or Odoo model name (e.g. res.partner)",
+    inputSchema: t.Object(
+      {
+        model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name (e.g. res.partner)" }),
+        fields: t.Array(t.Unknown(), { description: "Fields to set on the new record" }),
       },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Fields to set on the new record",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { model, fields } = input as Record<string, unknown>;
       const id = await call(
@@ -152,19 +147,14 @@ export default function odoo(rl: CodemodePluginAPI) {
   rl.registerAction("record.get", {
     access: "read",
     description: "Read a record by ID",
-    inputSchema: {
-      model: {
-        type: "string",
-        required: true,
-        description: "Model: contact, opportunity, note, or Odoo model name",
+    inputSchema: t.Object(
+      {
+        model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name" }),
+        id: t.Number({ description: "Record ID" }),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Array of field names to return (default: all)" })),
       },
-      id: { type: "number", required: true, description: "Record ID" },
-      fields: {
-        type: "object",
-        required: false,
-        description: "Array of field names to return (default: all)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const fieldsToRead = (p.fields as string[]) ?? [];
@@ -181,33 +171,16 @@ export default function odoo(rl: CodemodePluginAPI) {
   rl.registerAction("record.list", {
     access: "read",
     description: "Search and read records from any Odoo model",
-    inputSchema: {
-      model: {
-        type: "string",
-        required: true,
-        description: "Model: contact, opportunity, note, or Odoo model name",
+    inputSchema: t.Object(
+      {
+        model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name" }),
+        filters: t.Optional(t.Array(t.Unknown(), { description: 'Array of filter tuples, e.g. [["name", "like", "test"]]' })),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Array of field names to return" })),
+        limit: t.Optional(t.Number({ description: "Max records (0 = no limit)" })),
+        offset: t.Optional(t.Number({ description: "Offset for pagination" })),
       },
-      filters: {
-        type: "object",
-        required: false,
-        description: 'Array of filter tuples, e.g. [["name", "like", "test"]]',
-      },
-      fields: {
-        type: "object",
-        required: false,
-        description: "Array of field names to return",
-      },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max records (0 = no limit)",
-      },
-      offset: {
-        type: "number",
-        required: false,
-        description: "Offset for pagination",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const filters = (p.filters as unknown[]) ?? [];
@@ -229,19 +202,14 @@ export default function odoo(rl: CodemodePluginAPI) {
   rl.registerAction("record.update", {
     access: "write",
     description: "Update a record by ID",
-    inputSchema: {
-      model: {
-        type: "string",
-        required: true,
-        description: "Model: contact, opportunity, note, or Odoo model name",
+    inputSchema: t.Object(
+      {
+        model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name" }),
+        id: t.Number({ description: "Record ID" }),
+        fields: t.Array(t.Unknown(), { description: "Fields to update" }),
       },
-      id: { type: "number", required: true, description: "Record ID" },
-      fields: {
-        type: "object",
-        required: true,
-        description: "Fields to update",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await call(
@@ -258,14 +226,13 @@ export default function odoo(rl: CodemodePluginAPI) {
   rl.registerAction("record.delete", {
     access: "write",
     description: "Delete a record by ID",
-    inputSchema: {
-      model: {
-        type: "string",
-        required: true,
-        description: "Model: contact, opportunity, note, or Odoo model name",
+    inputSchema: t.Object(
+      {
+        model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name" }),
+        id: t.Number({ description: "Record ID" }),
       },
-      id: { type: "number", required: true, description: "Record ID" },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       await call(ctx, resolveModel(p.model as string), "unlink", [p.id]);
@@ -276,13 +243,12 @@ export default function odoo(rl: CodemodePluginAPI) {
   rl.registerAction("model.getFields", {
     access: "read",
     description: "Get field definitions for an Odoo model",
-    inputSchema: {
-      model: {
-        type: "string",
-        required: true,
-        description: "Model: contact, opportunity, note, or Odoo model name",
+    inputSchema: t.Object(
+      {
+        model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { model } = input as Record<string, unknown>;
       return call(

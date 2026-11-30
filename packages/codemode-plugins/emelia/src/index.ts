@@ -5,6 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { emeliaCredential } from "./credentials.js";
+import * as t from "typebox";
 
 async function gql(
   ctx: ActionContext,
@@ -42,9 +43,12 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.create", {
     access: "write",
     description: "Create a new campaign",
-    inputSchema: {
-      name: { type: "string", required: true, description: "Campaign name" },
-    },
+    inputSchema: t.Object(
+      {
+        name: t.String({ description: "Campaign name" }),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -61,13 +65,12 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.get", {
     access: "read",
     description: "Get a campaign by ID",
-    inputSchema: {
-      campaignId: {
-        type: "string",
-        required: true,
-        description: "Campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String({ description: "Campaign ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const data = await gql(
         ctx,
@@ -88,9 +91,12 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.list", {
     access: "read",
     description: "List all campaigns",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = await gql(
@@ -112,21 +118,16 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.addContact", {
     access: "write",
     description: "Add a contact to a campaign",
-    inputSchema: {
-      campaignId: {
-        type: "string",
-        required: true,
-        description: "Campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String({ description: "Campaign ID" }),
+        email: t.String({ description: "Contact email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields as key-value pairs" })),
       },
-      email: { type: "string", required: true, description: "Contact email" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { campaignId, email, firstName, lastName, customFields } =
         input as Record<string, unknown>;
@@ -149,13 +150,12 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.start", {
     access: "write",
     description: "Start a campaign",
-    inputSchema: {
-      campaignId: {
-        type: "string",
-        required: true,
-        description: "Campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String({ description: "Campaign ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await gql(
         ctx,
@@ -169,13 +169,12 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.pause", {
     access: "write",
     description: "Pause a campaign",
-    inputSchema: {
-      campaignId: {
-        type: "string",
-        required: true,
-        description: "Campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String({ description: "Campaign ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       await gql(
         ctx,
@@ -189,38 +188,17 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("campaign.duplicate", {
     access: "write",
     description: "Duplicate a campaign",
-    inputSchema: {
-      campaignId: {
-        type: "string",
-        required: true,
-        description: "Source campaign ID",
+    inputSchema: t.Object(
+      {
+        campaignId: t.String({ description: "Source campaign ID" }),
+        name: t.String({ description: "New campaign name" }),
+        copySettings: t.Optional(t.Boolean({ description: "Copy settings (default: true)" })),
+        copyMails: t.Optional(t.Boolean({ description: "Copy mail templates (default: true)" })),
+        copyContacts: t.Optional(t.Boolean({ description: "Copy contacts (default: false)" })),
+        copyProvider: t.Optional(t.Boolean({ description: "Copy provider (default: true)" })),
       },
-      name: {
-        type: "string",
-        required: true,
-        description: "New campaign name",
-      },
-      copySettings: {
-        type: "boolean",
-        required: false,
-        description: "Copy settings (default: true)",
-      },
-      copyMails: {
-        type: "boolean",
-        required: false,
-        description: "Copy mail templates (default: true)",
-      },
-      copyContacts: {
-        type: "boolean",
-        required: false,
-        description: "Copy contacts (default: false)",
-      },
-      copyProvider: {
-        type: "boolean",
-        required: false,
-        description: "Copy provider (default: true)",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const {
         campaignId,
@@ -254,9 +232,12 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.list", {
     access: "read",
     description: "List all contact lists",
-    inputSchema: {
-      limit: { type: "number", required: false, description: "Max results" },
-    },
+    inputSchema: t.Object(
+      {
+        limit: t.Optional(t.Number({ description: "Max results" })),
+      },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { limit } = (input ?? {}) as { limit?: number };
       const data = await gql(
@@ -275,21 +256,16 @@ export default function emelia(rl: CodemodePluginAPI) {
   rl.registerAction("contactList.addContact", {
     access: "write",
     description: "Add a contact to a contact list",
-    inputSchema: {
-      contactListId: {
-        type: "string",
-        required: true,
-        description: "Contact list ID",
+    inputSchema: t.Object(
+      {
+        contactListId: t.String({ description: "Contact list ID" }),
+        email: t.String({ description: "Contact email" }),
+        firstName: t.Optional(t.String({ description: "First name" })),
+        lastName: t.Optional(t.String({ description: "Last name" })),
+        customFields: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom fields as key-value pairs" })),
       },
-      email: { type: "string", required: true, description: "Contact email" },
-      firstName: { type: "string", required: false, description: "First name" },
-      lastName: { type: "string", required: false, description: "Last name" },
-      customFields: {
-        type: "object",
-        required: false,
-        description: "Custom fields as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { contactListId, email, firstName, lastName, customFields } =
         input as Record<string, unknown>;

@@ -6,6 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { erpnextCredential } from "./credentials.js";
+import * as t from "typebox";
 
 /** One ERPNext call: every endpoint is a path beneath the instance's /api/. */
 function req(
@@ -58,18 +59,13 @@ export default function erpnext(rl: CodemodePluginAPI) {
   rl.registerAction("document.get", {
     access: "read",
     description: "Get a document by DocType and name",
-    inputSchema: {
-      docType: {
-        type: "string",
-        required: true,
-        description: "Document type (e.g. Customer, Sales Order)",
+    inputSchema: t.Object(
+      {
+        docType: t.String({ description: "Document type (e.g. Customer, Sales Order)" }),
+        documentName: t.String({ description: "Document name/ID" }),
       },
-      documentName: {
-        type: "string",
-        required: true,
-        description: "Document name/ID",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docType, documentName } = input as {
         docType: string;
@@ -87,30 +83,17 @@ export default function erpnext(rl: CodemodePluginAPI) {
   rl.registerAction("document.list", {
     access: "read",
     description: "List documents of a DocType",
-    inputSchema: {
-      docType: { type: "string", required: true, description: "Document type" },
-      fields: {
-        type: "array",
-        required: false,
-        description: "Fields to return (default: ['name']). Use ['*'] for all.",
+    inputSchema: t.Object(
+      {
+        docType: t.String({ description: "Document type" }),
+        fields: t.Optional(t.Array(t.Unknown(), { description: "Fields to return (default: ['name']). Use ['*'] for all." })),
+        filters: t.Optional(t.Array(t.Unknown(), { description: "Filters as [[doctype, field, operator, value], ...]" })),
+        limit: t.Optional(t.Number({ description: "Max results (default: 20)" })),
+        offset: t.Optional(t.Number({ description: "Start offset" })),
+        orderBy: t.Optional(t.String({ description: "Order by (e.g. 'creation desc')" })),
       },
-      filters: {
-        type: "array",
-        required: false,
-        description: "Filters as [[doctype, field, operator, value], ...]",
-      },
-      limit: {
-        type: "number",
-        required: false,
-        description: "Max results (default: 20)",
-      },
-      offset: { type: "number", required: false, description: "Start offset" },
-      orderBy: {
-        type: "string",
-        required: false,
-        description: "Order by (e.g. 'creation desc')",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docType, fields, filters, limit, offset, orderBy } = (input ??
         {}) as Record<string, unknown>;
@@ -134,14 +117,13 @@ export default function erpnext(rl: CodemodePluginAPI) {
   rl.registerAction("document.create", {
     access: "write",
     description: "Create a document",
-    inputSchema: {
-      docType: { type: "string", required: true, description: "Document type" },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Document field values as key-value pairs",
+    inputSchema: t.Object(
+      {
+        docType: t.String({ description: "Document type" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Document field values as key-value pairs" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docType, properties } = input as {
         docType: string;
@@ -160,19 +142,14 @@ export default function erpnext(rl: CodemodePluginAPI) {
   rl.registerAction("document.update", {
     access: "write",
     description: "Update a document",
-    inputSchema: {
-      docType: { type: "string", required: true, description: "Document type" },
-      documentName: {
-        type: "string",
-        required: true,
-        description: "Document name/ID",
+    inputSchema: t.Object(
+      {
+        docType: t.String({ description: "Document type" }),
+        documentName: t.String({ description: "Document name/ID" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Fields to update as key-value pairs" }),
       },
-      properties: {
-        type: "object",
-        required: true,
-        description: "Fields to update as key-value pairs",
-      },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docType, documentName, properties } = input as {
         docType: string;
@@ -192,14 +169,13 @@ export default function erpnext(rl: CodemodePluginAPI) {
   rl.registerAction("document.delete", {
     access: "write",
     description: "Delete a document",
-    inputSchema: {
-      docType: { type: "string", required: true, description: "Document type" },
-      documentName: {
-        type: "string",
-        required: true,
-        description: "Document name/ID",
+    inputSchema: t.Object(
+      {
+        docType: t.String({ description: "Document type" }),
+        documentName: t.String({ description: "Document name/ID" }),
       },
-    },
+      { additionalProperties: false },
+    ),
     async execute(input, ctx) {
       const { docType, documentName } = input as {
         docType: string;
