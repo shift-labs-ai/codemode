@@ -80,7 +80,7 @@ const DOCS = "https://github.com/shift-labs-ai/codemode/blob/main/docs/";
 const LINKS = {
   credentials: `${DOCS}credentials.md`,
   shell: `${DOCS}plugins.md#run-a-shell-command`,
-  tools: `${DOCS}tools.md`,
+  binaries: `${DOCS}binaries.md`,
   actions: `${DOCS}plugins.md#define-actions`,
   connection: `${DOCS}plugins.md#declare-a-connection`,
   packages: `${DOCS}packages.md#declare-dependencies`,
@@ -195,7 +195,7 @@ export async function lintPackage(
         rule: "package/executable",
         level: "error",
         file: file.path,
-        message: `${file.path} is ${kind}: declare the program under codemode.tools, so it is downloaded, pinned by its SHA-256 and installed once (${LINKS.tools})`,
+        message: `${file.path} is ${kind}: declare the program under codemode.binaries, so it is downloaded, pinned by its SHA-256 and installed once (${LINKS.binaries})`,
       });
   }
 
@@ -513,7 +513,7 @@ function checkSource(
       level: "error",
       ...spawns[0],
       locations: spawns.map(({ file, line }) => ({ file, line })),
-      message: `Starts programs through ${[...new Set(spawns.map((s) => s.module))].join(", ")}: use runShell or shellRunAction from @shiftlabs/codemode/utils/cli, which bound, abort and clean up the process (${LINKS.shell})`,
+      message: `Starts programs through ${[...new Set(spawns.map((s) => s.module))].join(", ")}: use runProgram, runShell or shellRunAction from @shiftlabs/codemode/utils/cli, which bound, abort and clean up the process (${LINKS.shell})`,
     });
 
   for (const f of facts)

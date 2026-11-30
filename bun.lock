@@ -198,7 +198,7 @@
         "runline": "./cli.js",
       },
       "dependencies": {
-        "@shiftlabs/codemode": "0.47.0",
+        "@shiftlabs/codemode": "0.48.0",
       },
       "devDependencies": {
         "typescript": "^5.8.0",

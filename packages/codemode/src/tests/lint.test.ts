@@ -466,7 +466,7 @@ describe("lintPackage", () => {
   });
 
   describe("what a plugin runs", () => {
-    it("starting programs directly is an error that names runShell", async () => {
+    it("starting programs directly is an error that names runProgram and runShell", async () => {
       for (const source of [
         'import { spawn } from "node:child_process";',
         'const cp = require("child_process");',
@@ -474,12 +474,12 @@ describe("lintPackage", () => {
       ]) {
         const report = await lint({ "index.ts": `${source}\n${CLEAN}` });
         assert.deepEqual(rules(report), ["source/subprocess"], source);
-        assert.match(report.findings[0]?.message ?? "", /runShell/);
+        assert.match(report.findings[0]?.message ?? "", /runProgram, runShell/);
         assert.deepEqual(report.plugins[0]?.capabilities, ["subprocess"]);
       }
     });
 
-    it("a program shipped in the package is an error that names codemode.tools", async () => {
+    it("a program shipped in the package is an error that names codemode.binaries", async () => {
       const elf = Buffer.concat([
         Buffer.from([0x7f, 0x45, 0x4c, 0x46]),
         Buffer.alloc(60),
@@ -506,7 +506,7 @@ describe("lintPackage", () => {
           ["package/executable", "lib/addon.node"],
         ],
       );
-      assert.match(report.findings[0]?.message ?? "", /codemode\.tools/);
+      assert.match(report.findings[0]?.message ?? "", /codemode\.binaries/);
     });
 
     it("turning TLS verification off is an error, written plainly or minified", async () => {

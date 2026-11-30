@@ -318,9 +318,9 @@ A plugin passes when each person's login comes from their connection and reaches
 | `credential/by-hand` | error | The code builds an `Authorization` header, or reads a login field of `ctx.connection.config`, instead of sending through the [credential helpers](credentials.md). Every place is listed |
 | `credential/insecure-target` | error | The credential is declared for a host that is not `https` or `wss` |
 | `source/secret` | error | A key, token, private key or session is written in a file of the package, data files included |
-| `source/subprocess` | error | The code starts programs through `child_process`, `Bun.spawn` or a wrapper such as `execa`, instead of [`runShell` or `shellRunAction`](#run-a-shell-command) |
+| `source/subprocess` | error | The code starts programs through `child_process`, `Bun.spawn` or a wrapper such as `execa`, instead of [`runProgram`](#run-a-program), or [`runShell` or `shellRunAction`](#run-a-shell-command) |
 | `source/tls-disabled` | error | The code turns TLS certificate verification off |
-| `package/executable` | error | The package ships a program or native module instead of declaring it under [`codemode.tools`](tools.md) |
+| `package/executable` | error | The package ships a program or native module instead of declaring it under [`codemode.binaries`](binaries.md) |
 | `package/install-script`, `package/host-module-dependency` | error | `package.json` has an install script, or lists codemode or typebox as a dependency |
 | `name/reserved` | warning | The plugin takes a bundled plugin's name, so it replaces that plugin and receives the accounts connected for it |
 | `action/input-schema` | warning | An input is written as a field map: describe it with a JSON Schema, which codemode validates before the action runs |
