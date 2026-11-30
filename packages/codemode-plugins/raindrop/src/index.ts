@@ -6,7 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { raindropCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -41,13 +41,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.create", {
     access: "write",
     description: "Create a bookmark (raindrop)",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        link: tb.String({ description: "URL to bookmark" }),
-        collectionId: tb.String(),
-        title: tb.Optional(tb.String()),
-        tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
-        pleaseParse: tb.Optional(tb.Boolean({ description: "Auto-parse page metadata" })),
+        link: t.String({ description: "URL to bookmark" }),
+        collectionId: t.String(),
+        title: t.Optional(t.String()),
+        tags: t.Optional(t.String({ description: "Comma-separated tags" })),
+        pleaseParse: t.Optional(t.Boolean({ description: "Auto-parse page metadata" })),
       },
       { additionalProperties: false },
     ),
@@ -59,7 +59,7 @@ export default function raindrop(rl: CodemodePluginAPI) {
       };
       if (p.title) body.title = p.title;
       if (p.tags)
-        body.tags = (p.tags as string).split(",").map((t) => t.trim());
+        body.tags = (p.tags as string).split(",").map((tag) => tag.trim());
       if (p.pleaseParse) body.pleaseParse = {};
       const data = (await apiRequest(ctx, "POST", "raindrop", body)) as Record<
         string,
@@ -72,9 +72,9 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.get", {
     access: "read",
     description: "Get a bookmark by ID",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        bookmarkId: tb.String(),
+        bookmarkId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -92,10 +92,10 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.list", {
     access: "read",
     description: "List bookmarks in a collection",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        collectionId: tb.String(),
-        limit: tb.Optional(tb.Number()),
+        collectionId: t.String(),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -115,13 +115,13 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.update", {
     access: "write",
     description: "Update a bookmark",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        bookmarkId: tb.String(),
-        title: tb.Optional(tb.String()),
-        link: tb.Optional(tb.String()),
-        tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
-        collectionId: tb.Optional(tb.String()),
+        bookmarkId: t.String(),
+        title: t.Optional(t.String()),
+        link: t.Optional(t.String()),
+        tags: t.Optional(t.String({ description: "Comma-separated tags" })),
+        collectionId: t.Optional(t.String()),
       },
       { additionalProperties: false },
     ),
@@ -131,7 +131,7 @@ export default function raindrop(rl: CodemodePluginAPI) {
       if (p.title) body.title = p.title;
       if (p.link) body.link = p.link;
       if (p.tags)
-        body.tags = (p.tags as string).split(",").map((t) => t.trim());
+        body.tags = (p.tags as string).split(",").map((tag) => tag.trim());
       if (p.collectionId) body.collection = { $id: Number(p.collectionId) };
       const data = (await apiRequest(
         ctx,
@@ -146,9 +146,9 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("bookmark.delete", {
     access: "write",
     description: "Delete a bookmark",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        bookmarkId: tb.String(),
+        bookmarkId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -163,10 +163,10 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.create", {
     access: "write",
     description: "Create a collection",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        title: tb.String(),
-        parentId: tb.Optional(tb.String({ description: "Parent collection ID" })),
+        title: t.String(),
+        parentId: t.Optional(t.String({ description: "Parent collection ID" })),
       },
       { additionalProperties: false },
     ),
@@ -187,9 +187,9 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.get", {
     access: "read",
     description: "Get a collection by ID",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        collectionId: tb.String(),
+        collectionId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -207,10 +207,10 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.list", {
     access: "read",
     description: "List collections",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        type: tb.Optional(tb.String({ description: "parent (default) or children" })),
-        limit: tb.Optional(tb.Number()),
+        type: t.Optional(t.String({ description: "parent (default) or children" })),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -231,11 +231,11 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.update", {
     access: "write",
     description: "Update a collection",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        collectionId: tb.String(),
-        title: tb.Optional(tb.String()),
-        parentId: tb.Optional(tb.String()),
+        collectionId: t.String(),
+        title: t.Optional(t.String()),
+        parentId: t.Optional(t.String()),
       },
       { additionalProperties: false },
     ),
@@ -257,9 +257,9 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("collection.delete", {
     access: "write",
     description: "Delete a collection",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        collectionId: tb.String(),
+        collectionId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -278,10 +278,10 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List tags (optionally filtered by collection)",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        collectionId: tb.Optional(tb.String()),
-        limit: tb.Optional(tb.Number()),
+        collectionId: t.Optional(t.String()),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -303,10 +303,10 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("tag.delete", {
     access: "write",
     description: "Delete tags",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        tags: tb.String({ description: "Comma-separated tag names to delete" }),
-        collectionId: tb.Optional(tb.String()),
+        tags: t.String({ description: "Comma-separated tag names to delete" }),
+        collectionId: t.Optional(t.String()),
       },
       { additionalProperties: false },
     ),
@@ -316,7 +316,7 @@ export default function raindrop(rl: CodemodePluginAPI) {
         ? `tags/${pathSegment(p.collectionId)}`
         : "tags";
       return apiRequest(ctx, "DELETE", endpoint, {
-        tags: (p.tags as string).split(",").map((t) => t.trim()),
+        tags: (p.tags as string).split(",").map((tag) => tag.trim()),
       });
     },
   });
@@ -326,9 +326,9 @@ export default function raindrop(rl: CodemodePluginAPI) {
   rl.registerAction("user.get", {
     access: "read",
     description: "Get user info (self or by ID)",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        userId: tb.Optional(tb.String({ description: "User ID (omit for self)" })),
+        userId: t.Optional(t.String({ description: "User ID (omit for self)" })),
       },
       { additionalProperties: false },
     ),

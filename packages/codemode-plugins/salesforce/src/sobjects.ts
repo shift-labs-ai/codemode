@@ -28,15 +28,18 @@ const Data = t.Record(t.String(), t.Unknown(), {
 });
 
 const QueryInput = (sObject: string) =>
-  t.Object({
-    fields: t.Optional(
-      t.String({
-        description: `Comma-separated fields (default: ${DEFAULT_FIELDS[sObject] ?? "Id"})`,
-      }),
-    ),
-    where: t.Optional(t.String({ description: "SOQL WHERE clause" })),
-    limit: t.Optional(t.Number({ description: "Max records" })),
-  });
+  t.Object(
+    {
+      fields: t.Optional(
+        t.String({
+          description: `Comma-separated fields (default: ${DEFAULT_FIELDS[sObject] ?? "Id"})`,
+        }),
+      ),
+      where: t.Optional(t.String({ description: "SOQL WHERE clause" })),
+      limit: t.Optional(t.Number({ description: "Max records" })),
+    },
+    { additionalProperties: false },
+  );
 
 function buildQuery(sObject: string, input: unknown): string {
   const p = (input ?? {}) as {

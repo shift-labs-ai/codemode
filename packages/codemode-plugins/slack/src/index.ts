@@ -88,7 +88,7 @@ export default function slack(rl: CodemodePluginAPI) {
       {
         channel: t.String(),
         text: t.Optional(t.String()),
-        blocks: t.Optional(t.Record(t.String(), t.Unknown())),
+        blocks: t.Optional(t.Array(t.Unknown(), { description: "Block Kit blocks" })),
         threadTs: t.Optional(t.String()),
         replyBroadcast: t.Optional(t.Boolean()),
         unfurlLinks: t.Optional(t.Boolean()),
@@ -115,7 +115,7 @@ export default function slack(rl: CodemodePluginAPI) {
         channel: t.String(),
         ts: t.String(),
         text: t.Optional(t.String()),
-        blocks: t.Optional(t.Record(t.String(), t.Unknown())),
+        blocks: t.Optional(t.Array(t.Unknown(), { description: "Block Kit blocks" })),
       },
       { additionalProperties: false },
     ),
@@ -164,7 +164,7 @@ export default function slack(rl: CodemodePluginAPI) {
     inputSchema: t.Object(
       {
         query: t.String(),
-        sort: t.Optional(t.String({ description: "score or timestamp" })),
+        sort: t.Optional(t.String({ description: "score (relevance) or timestamp" })),
         limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
@@ -172,7 +172,7 @@ export default function slack(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const qs: Record<string, unknown> = { query: p.query };
-      if (p.sort) qs.sort = p.sort === "relevance" ? "score" : "timestamp";
+      if (p.sort) qs.sort = p.sort === "relevance" ? "score" : p.sort;
       if (p.limit) qs.count = p.limit;
       const data = (await api(
         ctx,

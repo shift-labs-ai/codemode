@@ -128,7 +128,7 @@ export default function odoo(rl: CodemodePluginAPI) {
     inputSchema: t.Object(
       {
         model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name (e.g. res.partner)" }),
-        fields: t.Array(t.Unknown(), { description: "Fields to set on the new record" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values to set on the new record, by field name" }),
       },
       { additionalProperties: false },
     ),
@@ -206,7 +206,7 @@ export default function odoo(rl: CodemodePluginAPI) {
       {
         model: t.String({ description: "Model: contact, opportunity, note, or Odoo model name" }),
         id: t.Number({ description: "Record ID" }),
-        fields: t.Array(t.Unknown(), { description: "Fields to update" }),
+        fields: t.Record(t.String(), t.Unknown(), { description: "Field values to write, by field name" }),
       },
       { additionalProperties: false },
     ),

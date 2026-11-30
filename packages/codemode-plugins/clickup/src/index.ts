@@ -943,7 +943,7 @@ export default function clickup(rl: CodemodePluginAPI) {
       {
         taskId: t.String({ description: "Task ID" }),
         fieldId: t.String({ description: "Custom field ID" }),
-        value: t.String({ description: "Value (string, number, or JSON)" }),
+        value: t.Unknown({ description: "Value (string, number, or JSON)" }),
       },
       { additionalProperties: false },
     ),

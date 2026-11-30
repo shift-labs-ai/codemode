@@ -84,21 +84,20 @@ export default function autopilot(rl: CodemodePluginAPI) {
         phone: t.Optional(t.String({ description: "Phone" })),
         listId: t.Optional(t.String({ description: "Add to this list" })),
         newEmail: t.Optional(t.String({ description: "Change email address" })),
+        fields: t.Optional(
+          t.Record(t.String(), t.Unknown(), {
+            description:
+              "Other Autopilot contact fields by their API names (e.g. custom, MailingCity), sent as given",
+          }),
+        ),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const {
-        email,
-        firstName,
-        lastName,
-        company,
-        phone,
-        listId,
-        newEmail,
-        ...rest
-      } = input as Record<string, unknown>;
-      const contact: Record<string, unknown> = { Email: email, ...rest };
+    async execute(
+      { email, firstName, lastName, company, phone, listId, newEmail, fields },
+      ctx,
+    ) {
+      const contact: Record<string, unknown> = { ...fields, Email: email };
       if (firstName) contact.FirstName = firstName;
       if (lastName) contact.LastName = lastName;
       if (company) contact.Company = company;

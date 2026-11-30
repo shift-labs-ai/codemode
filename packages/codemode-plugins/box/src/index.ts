@@ -6,7 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { boxCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -69,13 +69,13 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.copy", {
     access: "write",
     description: "Copy a file to a folder",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        fileId: tb.String({ description: "File ID" }),
-        parentId: tb.String({ description: "Destination folder ID (0 for root)" }),
-        name: tb.Optional(tb.String({ description: "New name for the copy" })),
-        version: tb.Optional(tb.String({ description: "Specific version to copy" })),
-        fields: tb.Optional(tb.String({ description: "Comma-separated fields to return" })),
+        fileId: t.String({ description: "File ID" }),
+        parentId: t.String({ description: "Destination folder ID (0 for root)" }),
+        name: t.Optional(t.String({ description: "New name for the copy" })),
+        version: t.Optional(t.String({ description: "Specific version to copy" })),
+        fields: t.Optional(t.String({ description: "Comma-separated fields to return" })),
       },
       { additionalProperties: false },
     ),
@@ -102,9 +102,9 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.delete", {
     access: "write",
     description: "Delete a file",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        fileId: tb.String({ description: "File ID" }),
+        fileId: t.String({ description: "File ID" }),
       },
       { additionalProperties: false },
     ),
@@ -118,10 +118,10 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.get", {
     access: "read",
     description: "Get file metadata",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        fileId: tb.String({ description: "File ID" }),
-        fields: tb.Optional(tb.String({ description: "Comma-separated fields to return" })),
+        fileId: t.String({ description: "File ID" }),
+        fields: t.Optional(t.String({ description: "Comma-separated fields to return" })),
       },
       { additionalProperties: false },
     ),
@@ -142,14 +142,14 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.search", {
     access: "read",
     description: "Search for files",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        query: tb.String({ description: "Search query" }),
-        limit: tb.Optional(tb.Number({ description: "Max results" })),
-        contentTypes: tb.Optional(tb.String({ description: "Comma-separated content types (name, description, file_content, comments, tags)" })),
-        createdAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
-        updatedAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
-        ancestorFolderIds: tb.Optional(tb.String({ description: "Comma-separated folder IDs to search within" })),
+        query: t.String({ description: "Search query" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        contentTypes: t.Optional(t.String({ description: "Comma-separated content types (name, description, file_content, comments, tags)" })),
+        createdAtRange: t.Optional(t.String({ description: "Date range: from,to (ISO 8601)" })),
+        updatedAtRange: t.Optional(t.String({ description: "Date range: from,to (ISO 8601)" })),
+        ancestorFolderIds: t.Optional(t.String({ description: "Comma-separated folder IDs to search within" })),
       },
       { additionalProperties: false },
     ),
@@ -180,16 +180,16 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("file.share", {
     access: "write",
     description: "Share a file (create a collaboration)",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        fileId: tb.String({ description: "File ID" }),
-        role: tb.String({ description: "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner" }),
-        accessibleByType: tb.String({ description: "'user' or 'group'" }),
-        accessibleById: tb.Optional(tb.String({ description: "User/group ID (use this or email)" })),
-        email: tb.Optional(tb.String({ description: "User email (alternative to ID, only for user type)" })),
-        canViewPath: tb.Optional(tb.Boolean({ description: "Can view path to this item" })),
-        expiresAt: tb.Optional(tb.String({ description: "Expiration date (ISO 8601)" })),
-        notify: tb.Optional(tb.Boolean({ description: "Send notification email" })),
+        fileId: t.String({ description: "File ID" }),
+        role: t.String({ description: "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner" }),
+        accessibleByType: t.String({ description: "'user' or 'group'" }),
+        accessibleById: t.Optional(t.String({ description: "User/group ID (use this or email)" })),
+        email: t.Optional(t.String({ description: "User email (alternative to ID, only for user type)" })),
+        canViewPath: t.Optional(t.Boolean({ description: "Can view path to this item" })),
+        expiresAt: t.Optional(t.String({ description: "Expiration date (ISO 8601)" })),
+        notify: t.Optional(t.Boolean({ description: "Send notification email" })),
       },
       { additionalProperties: false },
     ),
@@ -226,11 +226,11 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.create", {
     access: "write",
     description: "Create a folder",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        name: tb.String({ description: "Folder name" }),
-        parentId: tb.Optional(tb.String({ description: "Parent folder ID (0 for root)" })),
-        fields: tb.Optional(tb.String({ description: "Comma-separated fields to return" })),
+        name: t.String({ description: "Folder name" }),
+        parentId: t.Optional(t.String({ description: "Parent folder ID (0 for root)" })),
+        fields: t.Optional(t.String({ description: "Comma-separated fields to return" })),
       },
       { additionalProperties: false },
     ),
@@ -249,10 +249,10 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.delete", {
     access: "write",
     description: "Delete a folder",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        folderId: tb.String({ description: "Folder ID" }),
-        recursive: tb.Optional(tb.Boolean({ description: "Delete non-empty folder recursively" })),
+        folderId: t.String({ description: "Folder ID" }),
+        recursive: t.Optional(t.Boolean({ description: "Delete non-empty folder recursively" })),
       },
       { additionalProperties: false },
     ),
@@ -277,9 +277,9 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.get", {
     access: "read",
     description: "Get folder metadata",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        folderId: tb.String({ description: "Folder ID" }),
+        folderId: t.String({ description: "Folder ID" }),
       },
       { additionalProperties: false },
     ),
@@ -292,13 +292,13 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.search", {
     access: "read",
     description: "Search for folders",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        query: tb.String({ description: "Search query" }),
-        limit: tb.Optional(tb.Number({ description: "Max results" })),
-        contentTypes: tb.Optional(tb.String({ description: "Comma-separated content types" })),
-        createdAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
-        updatedAtRange: tb.Optional(tb.String({ description: "Date range: from,to (ISO 8601)" })),
+        query: t.String({ description: "Search query" }),
+        limit: t.Optional(t.Number({ description: "Max results" })),
+        contentTypes: t.Optional(t.String({ description: "Comma-separated content types" })),
+        createdAtRange: t.Optional(t.String({ description: "Date range: from,to (ISO 8601)" })),
+        updatedAtRange: t.Optional(t.String({ description: "Date range: from,to (ISO 8601)" })),
       },
       { additionalProperties: false },
     ),
@@ -322,16 +322,16 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.share", {
     access: "write",
     description: "Share a folder (create a collaboration)",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        folderId: tb.String({ description: "Folder ID" }),
-        role: tb.String({ description: "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner" }),
-        accessibleByType: tb.String({ description: "'user' or 'group'" }),
-        accessibleById: tb.Optional(tb.String({ description: "User/group ID" })),
-        email: tb.Optional(tb.String({ description: "User email (alternative to ID)" })),
-        canViewPath: tb.Optional(tb.Boolean({ description: "Can view path" })),
-        expiresAt: tb.Optional(tb.String({ description: "Expiration (ISO 8601)" })),
-        notify: tb.Optional(tb.Boolean({ description: "Send notification" })),
+        folderId: t.String({ description: "Folder ID" }),
+        role: t.String({ description: "Role: editor, viewer, previewer, uploader, previewer_uploader, viewer_uploader, co-owner" }),
+        accessibleByType: t.String({ description: "'user' or 'group'" }),
+        accessibleById: t.Optional(t.String({ description: "User/group ID" })),
+        email: t.Optional(t.String({ description: "User email (alternative to ID)" })),
+        canViewPath: t.Optional(t.Boolean({ description: "Can view path" })),
+        expiresAt: t.Optional(t.String({ description: "Expiration (ISO 8601)" })),
+        notify: t.Optional(t.Boolean({ description: "Send notification" })),
       },
       { additionalProperties: false },
     ),
@@ -366,14 +366,14 @@ export default function box(rl: CodemodePluginAPI) {
   rl.registerAction("folder.update", {
     access: "write",
     description: "Update a folder (move, rename, tag)",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        folderId: tb.String({ description: "Folder ID" }),
-        name: tb.Optional(tb.String({ description: "New name" })),
-        parentId: tb.Optional(tb.String({ description: "Move to this parent folder ID" })),
-        description: tb.Optional(tb.String({ description: "Description" })),
-        tags: tb.Optional(tb.String({ description: "Comma-separated tags" })),
-        fields: tb.Optional(tb.String({ description: "Fields to return" })),
+        folderId: t.String({ description: "Folder ID" }),
+        name: t.Optional(t.String({ description: "New name" })),
+        parentId: t.Optional(t.String({ description: "Move to this parent folder ID" })),
+        description: t.Optional(t.String({ description: "Description" })),
+        tags: t.Optional(t.String({ description: "Comma-separated tags" })),
+        fields: t.Optional(t.String({ description: "Fields to return" })),
       },
       { additionalProperties: false },
     ),
@@ -384,7 +384,7 @@ export default function box(rl: CodemodePluginAPI) {
       if (name) body.name = name;
       if (parentId) body.parent = { id: parentId };
       if (description) body.description = description;
-      if (tags) body.tags = (tags as string).split(",").map((t) => t.trim());
+      if (tags) body.tags = (tags as string).split(",").map((tag) => tag.trim());
       const qs: Record<string, unknown> = {};
       if (fields) qs.fields = fields;
       return apiRequest(

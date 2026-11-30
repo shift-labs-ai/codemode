@@ -1,7 +1,7 @@
-import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import { type CodemodePluginAPI, pathSegment } from "@shiftlabs/codemode";
 import * as t from "typebox";
 
-const ALGOLIA_URL = "http://hn.algolia.com/api/v1";
+const ALGOLIA_URL = "https://hn.algolia.com/api/v1";
 const FIREBASE_URL = "https://hacker-news.firebaseio.com/v0";
 
 async function algoliaRequest(
@@ -45,7 +45,7 @@ export default function hackernews(rl: CodemodePluginAPI) {
     ),
     async execute(input) {
       return firebaseRequest(
-        `item/${(input as { articleId: string }).articleId}`,
+        `item/${pathSegment((input as { articleId: string }).articleId)}`,
       );
     },
   });
@@ -85,7 +85,7 @@ export default function hackernews(rl: CodemodePluginAPI) {
     ),
     async execute(input) {
       return firebaseRequest(
-        `user/${(input as { username: string }).username}`,
+        `user/${pathSegment((input as { username: string }).username)}`,
       );
     },
   });

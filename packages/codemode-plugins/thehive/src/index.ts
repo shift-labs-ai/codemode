@@ -6,7 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { thehiveCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 async function api(
   ctx: ActionContext,
@@ -48,16 +48,16 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.create", {
     access: "write",
     description: "Create an alert",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        title: tb.String(),
-        description: tb.String(),
-        severity: tb.Number({ description: "1-4" }),
-        type: tb.String(),
-        source: tb.String(),
-        sourceRef: tb.String(),
-        tlp: tb.Optional(tb.Number()),
-        tags: tb.Optional(tb.String({ description: "Comma-separated" })),
+        title: t.String(),
+        description: t.String(),
+        severity: t.Number({ description: "1-4" }),
+        type: t.String(),
+        source: t.String(),
+        sourceRef: t.String(),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.String({ description: "Comma-separated" })),
       },
       { additionalProperties: false },
     ),
@@ -65,7 +65,7 @@ export default function thehive(rl: CodemodePluginAPI) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { ...p, date: Date.now() };
       if (p.tags)
-        body.tags = (p.tags as string).split(",").map((t) => t.trim());
+        body.tags = (p.tags as string).split(",").map((tag) => tag.trim());
       return api(ctx, "POST", "alert", body);
     },
   });
@@ -73,9 +73,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.get", {
     access: "read",
     description: "Get an alert by ID",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -91,9 +91,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.list", {
     access: "read",
     description: "List alerts",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        limit: tb.Optional(tb.Number()),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -112,10 +112,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.update", {
     access: "write",
     description: "Update an alert",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        data: tb.Record(tb.String(), tb.Unknown()),
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
       },
       { additionalProperties: false },
     ),
@@ -133,9 +133,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.markAsRead", {
     access: "write",
     description: "Mark an alert as read",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -151,9 +151,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.markAsUnread", {
     access: "write",
     description: "Mark an alert as unread",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -169,9 +169,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.promote", {
     access: "write",
     description: "Promote an alert to a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -187,10 +187,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("alert.merge", {
     access: "write",
     description: "Merge an alert into an existing case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        alertId: tb.String(),
-        caseId: tb.String(),
+        alertId: t.String(),
+        caseId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -209,14 +209,14 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.create", {
     access: "write",
     description: "Create a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        title: tb.String(),
-        description: tb.String(),
-        severity: tb.Number(),
-        tlp: tb.Optional(tb.Number()),
-        tags: tb.Optional(tb.String({ description: "Comma-separated" })),
-        owner: tb.Optional(tb.String()),
+        title: t.String(),
+        description: t.String(),
+        severity: t.Number(),
+        tlp: t.Optional(t.Number()),
+        tags: t.Optional(t.String({ description: "Comma-separated" })),
+        owner: t.Optional(t.String()),
       },
       { additionalProperties: false },
     ),
@@ -224,7 +224,7 @@ export default function thehive(rl: CodemodePluginAPI) {
       const p = input as Record<string, unknown>;
       const body: Record<string, unknown> = { ...p, startDate: Date.now() };
       if (p.tags)
-        body.tags = (p.tags as string).split(",").map((t) => t.trim());
+        body.tags = (p.tags as string).split(",").map((tag) => tag.trim());
       return api(ctx, "POST", "case", body);
     },
   });
@@ -232,9 +232,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.get", {
     access: "read",
     description: "Get a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -250,9 +250,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.list", {
     access: "read",
     description: "List cases",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        limit: tb.Optional(tb.Number()),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -271,10 +271,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("case.update", {
     access: "write",
     description: "Update a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        data: tb.Record(tb.String(), tb.Unknown()),
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
       },
       { additionalProperties: false },
     ),
@@ -294,15 +294,15 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.create", {
     access: "write",
     description: "Create an observable on a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        caseId: tb.String(),
-        dataType: tb.String(),
-        data: tb.String(),
-        message: tb.Optional(tb.String()),
-        tlp: tb.Optional(tb.Number()),
-        ioc: tb.Optional(tb.Boolean()),
-        sighted: tb.Optional(tb.Boolean()),
+        caseId: t.String(),
+        dataType: t.String(),
+        data: t.String(),
+        message: t.Optional(t.String()),
+        tlp: t.Optional(t.Number()),
+        ioc: t.Optional(t.Boolean()),
+        sighted: t.Optional(t.Boolean()),
       },
       { additionalProperties: false },
     ),
@@ -315,9 +315,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.get", {
     access: "read",
     description: "Get an observable",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -342,10 +342,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.list", {
     access: "read",
     description: "List observables for a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        caseId: tb.String(),
-        limit: tb.Optional(tb.Number()),
+        caseId: t.String(),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -368,10 +368,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("observable.update", {
     access: "write",
     description: "Update an observable",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        data: tb.Record(tb.String(), tb.Unknown()),
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
       },
       { additionalProperties: false },
     ),
@@ -391,12 +391,12 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.create", {
     access: "write",
     description: "Create a task on a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        caseId: tb.String(),
-        title: tb.String(),
-        status: tb.Optional(tb.String({ description: "Waiting, InProgress, Completed, Cancel" })),
-        flag: tb.Optional(tb.Boolean()),
+        caseId: t.String(),
+        title: t.String(),
+        status: t.Optional(t.String({ description: "Waiting, InProgress, Completed, Cancel" })),
+        flag: t.Optional(t.Boolean()),
       },
       { additionalProperties: false },
     ),
@@ -409,9 +409,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.get", {
     access: "read",
     description: "Get a task",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -436,10 +436,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.list", {
     access: "read",
     description: "List tasks for a case",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        caseId: tb.String(),
-        limit: tb.Optional(tb.Number()),
+        caseId: t.String(),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),
@@ -459,10 +459,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("task.update", {
     access: "write",
     description: "Update a task",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        data: tb.Record(tb.String(), tb.Unknown()),
+        id: t.String(),
+        data: t.Record(t.String(), t.Unknown()),
       },
       { additionalProperties: false },
     ),
@@ -482,11 +482,11 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("log.create", {
     access: "write",
     description: "Create a log entry on a task",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        taskId: tb.String(),
-        message: tb.String(),
-        status: tb.Optional(tb.String({ description: "Ok, Deleted" })),
+        taskId: t.String(),
+        message: t.String(),
+        status: t.Optional(t.String({ description: "Ok, Deleted" })),
       },
       { additionalProperties: false },
     ),
@@ -500,9 +500,9 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("log.get", {
     access: "read",
     description: "Get a log entry",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
+        id: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -527,10 +527,10 @@ export default function thehive(rl: CodemodePluginAPI) {
   rl.registerAction("log.list", {
     access: "read",
     description: "List logs for a task",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        taskId: tb.String(),
-        limit: tb.Optional(tb.Number()),
+        taskId: t.String(),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),

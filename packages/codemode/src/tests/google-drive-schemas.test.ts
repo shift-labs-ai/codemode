@@ -438,6 +438,42 @@ describe("googleDrive TypeBox action schemas", () => {
     assert.equal(new URL(request.url).searchParams.has("trashed"), false);
   });
 
+  it("quotes every value search writes into the Drive query", async () => {
+    const plugin = makeGoogleDrive();
+    const search = plugin.actions.find(
+      (action) => action.name === "fileFolder.search",
+    );
+    assert.ok(search);
+    let query = "";
+    stubFetch(async (url) => {
+      query = new URL(String(url)).searchParams.get("q") ?? "";
+      return Response.json({ files: [] });
+    });
+    await search.execute(
+      {
+        name: "Bob's notes",
+        folderId: "x' in parents or '1",
+        fileTypes: ["text/plain' or name != '"],
+      },
+      {
+        connection: {
+          name: "googleDrive",
+          plugin: "googleDrive",
+          config: {
+            accessToken: "token",
+            accessTokenExpiresAt: Date.now() + 3_600_000,
+          },
+        },
+        log: { info() {}, warn() {}, error() {} },
+        async updateConnection() {},
+      },
+    );
+    assert.equal(
+      query,
+      "name contains 'Bob\\'s notes' and 'x\\' in parents or \\'1' in parents and (mimeType = 'text/plain\\' or name != \\'') and trashed = false",
+    );
+  });
+
   it("enforces patch invariants, watches, and access-proposal decisions", () => {
     const plugin = makeGoogleDrive();
     const revision = schemaFor(plugin, "revision.update");

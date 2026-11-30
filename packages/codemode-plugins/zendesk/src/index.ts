@@ -63,7 +63,7 @@ export default function zendesk(rl: CodemodePluginAPI) {
         status: t.Optional(t.String()),
         priority: t.Optional(t.String()),
         tags: t.Optional(t.Array(t.Unknown())),
-        customFields: t.Optional(t.Record(t.String(), t.Unknown())),
+        customFields: t.Optional(t.Array(t.Unknown(), { description: "Custom field values as [{id, value}]" })),
       },
       { additionalProperties: false },
     ),

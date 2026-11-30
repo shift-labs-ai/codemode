@@ -168,7 +168,7 @@ export default function mailerlite(rl: CodemodePluginAPI) {
       const body: Record<string, unknown> = {};
       if (fields) body.fields = fields;
       for (const [k, v] of Object.entries(rest)) {
-        if (v !== undefined && v !== null && k !== "subscriberId") body[k] = v;
+        if (v !== undefined && v !== null) body[k] = v;
       }
       return api(ctx, "PUT", `subscribers/${pathSegment(subscriberId)}`, body);
     },

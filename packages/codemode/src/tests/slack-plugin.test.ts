@@ -201,3 +201,19 @@ describe("slack file.upload", () => {
     );
   });
 });
+
+describe("slack message.search", () => {
+  it("sorts by the documented score or timestamp, and takes relevance as score", async () => {
+    const { api, resolve } = createPluginAPI("slack");
+    slack(api);
+    const search = getAction(resolve(), "message.search");
+    const sorts: Array<string | null> = [];
+    stubFetch(async (url) => {
+      sorts.push(new URL(String(url)).searchParams.get("sort"));
+      return Response.json({ ok: true, messages: { matches: [] } });
+    });
+    for (const sort of ["score", "timestamp", "relevance"])
+      await search.execute({ query: "deploy", sort }, ctx);
+    assert.deepEqual(sorts, ["score", "timestamp", "score"]);
+  });
+});

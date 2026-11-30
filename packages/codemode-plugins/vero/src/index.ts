@@ -5,7 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { veroCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 /** A Vero form call; object values travel JSON-encoded. */
 function apiRequest(
@@ -44,11 +44,11 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.create", {
     access: "write",
     description: "Create/identify a user",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        email: tb.Optional(tb.String()),
-        data: tb.Optional(tb.Record(tb.String(), tb.Unknown(), { description: "Custom attributes" })),
+        id: t.String(),
+        email: t.Optional(t.String()),
+        data: t.Optional(t.Record(t.String(), t.Unknown(), { description: "Custom attributes" })),
       },
       { additionalProperties: false },
     ),
@@ -64,10 +64,10 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.alias", {
     access: "write",
     description: "Alias (re-identify) a user",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        newId: tb.String(),
+        id: t.String(),
+        newId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -84,9 +84,9 @@ export default function vero(rl: CodemodePluginAPI) {
     rl.registerAction(`user.${op}`, {
       access: "write",
       description: `${op.charAt(0).toUpperCase() + op.slice(1)} a user`,
-      inputSchema: tb.Object(
+      inputSchema: t.Object(
         {
-          id: tb.String(),
+          id: t.String(),
         },
         { additionalProperties: false },
       ),
@@ -101,10 +101,10 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.addTags", {
     access: "write",
     description: "Add tags to a user",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        tags: tb.String({ description: "Comma-separated tags" }),
+        id: t.String(),
+        tags: t.String({ description: "Comma-separated tags" }),
       },
       { additionalProperties: false },
     ),
@@ -112,7 +112,7 @@ export default function vero(rl: CodemodePluginAPI) {
       const p = input as Record<string, unknown>;
       return apiRequest(ctx, "PUT", "users/tags/edit", {
         id: p.id,
-        add: JSON.stringify((p.tags as string).split(",").map((t) => t.trim())),
+        add: JSON.stringify((p.tags as string).split(",").map((tag) => tag.trim())),
       });
     },
   });
@@ -120,10 +120,10 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("user.removeTags", {
     access: "write",
     description: "Remove tags from a user",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        tags: tb.String({ description: "Comma-separated tags" }),
+        id: t.String(),
+        tags: t.String({ description: "Comma-separated tags" }),
       },
       { additionalProperties: false },
     ),
@@ -132,7 +132,7 @@ export default function vero(rl: CodemodePluginAPI) {
       return apiRequest(ctx, "PUT", "users/tags/edit", {
         id: p.id,
         remove: JSON.stringify(
-          (p.tags as string).split(",").map((t) => t.trim()),
+          (p.tags as string).split(",").map((tag) => tag.trim()),
         ),
       });
     },
@@ -141,13 +141,13 @@ export default function vero(rl: CodemodePluginAPI) {
   rl.registerAction("event.track", {
     access: "write",
     description: "Track an event",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        id: tb.String(),
-        email: tb.String(),
-        eventName: tb.String(),
-        data: tb.Optional(tb.Record(tb.String(), tb.Unknown())),
-        extras: tb.Optional(tb.Record(tb.String(), tb.Unknown())),
+        id: t.String(),
+        email: t.String(),
+        eventName: t.String(),
+        data: t.Optional(t.Record(t.String(), t.Unknown())),
+        extras: t.Optional(t.Record(t.String(), t.Unknown())),
       },
       { additionalProperties: false },
     ),

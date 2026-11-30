@@ -601,8 +601,9 @@ function resolveImport(
  * The report: one finding per cause, with every action it concerns, each
  * at the level the host gives its rule, and an error the package allows
  * turned into a warning that says why. An inline allowance covers a
- * finding only when it covers every place the finding was seen; one that
- * covers nothing is reported, so a stale exemption does not linger.
+ * finding only when it covers every place the finding was seen; one with
+ * no finding of its rule at its place is reported, so a stale exemption
+ * does not linger.
  */
 function report(
   findings: LintFinding[],
@@ -611,26 +612,37 @@ function report(
   inline: Array<LintAllow & { file: string }>,
   levels: Readonly<Record<string, LintLevel | "off">> = {},
 ): LintReport {
+  const placesOf = (finding: LintFinding) =>
+    finding.locations ??
+    (finding.file !== undefined
+      ? [{ file: finding.file, line: finding.line }]
+      : []);
+  /** The inline allowance for this finding's rule at one of its places. */
+  const allowAt = (
+    finding: LintFinding,
+    place: { file: string; line?: number },
+  ) =>
+    inline.find(
+      (allow) =>
+        allow.rule === finding.rule &&
+        allow.file === place.file &&
+        place.line !== undefined &&
+        (place.line === allow.line || place.line === allow.line + 1),
+    );
+  // An allowance is used when a finding of its rule is at its place, even
+  // one it cannot turn into a warning: "unused" means nothing is there.
   const used = new Set<LintAllow>();
+  for (const finding of findings)
+    for (const place of placesOf(finding)) {
+      const allow = allowAt(finding, place);
+      if (allow) used.add(allow);
+    }
   /** The reasons inline comments give for every place of this finding, or undefined. */
   const inlineReason = (finding: LintFinding): string | undefined => {
-    const places =
-      finding.locations ??
-      (finding.file !== undefined
-        ? [{ file: finding.file, line: finding.line }]
-        : []);
+    const places = placesOf(finding);
     if (!places.length) return undefined;
-    const covering = places.map((place) =>
-      inline.find(
-        (allow) =>
-          allow.rule === finding.rule &&
-          allow.file === place.file &&
-          place.line !== undefined &&
-          (place.line === allow.line || place.line === allow.line + 1),
-      ),
-    );
+    const covering = places.map((place) => allowAt(finding, place));
     if (covering.some((allow) => !allow)) return undefined;
-    for (const allow of covering) used.add(allow as LintAllow);
     return [...new Set(covering.map((allow) => allow?.reason))].join("; ");
   };
   const merged = new Map<string, LintFinding>();

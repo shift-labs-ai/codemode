@@ -130,11 +130,15 @@ export default function sendgrid(rl: CodemodePluginAPI) {
         );
         return data;
       }
+      // SGQL has no escape for a quote inside a string literal.
+      const email = String(p.email ?? "");
+      if (email.includes("'"))
+        throw new Error("sendgrid: email cannot contain a single quote");
       const { data } = await apiRequest(
         ctx,
         "POST",
         "marketing/contacts/search",
-        { query: `email LIKE '${p.email}'` },
+        { query: `email LIKE '${email}'` },
       );
       const result = (data as Record<string, unknown>).result as unknown[];
       return result?.[0];

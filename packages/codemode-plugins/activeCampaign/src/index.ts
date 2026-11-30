@@ -8,6 +8,12 @@ import {
 import { activeCampaignCredential } from "./credentials.js";
 import * as t from "typebox";
 
+/** ActiveCampaign's other fields for a resource, by their API names, sent as given. */
+const fields = (resource: string) =>
+  t.Record(t.String(), t.Unknown(), {
+    description: `Other ActiveCampaign ${resource} fields by their API names (e.g. fieldValues), sent as given`,
+  });
+
 function apiRequest(
   ctx: ActionContext,
   method: HttpMethod,
@@ -87,13 +93,15 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
         lastName: t.Optional(t.String({ description: "Last name" })),
         phone: t.Optional(t.String({ description: "Phone number" })),
         updateIfExists: t.Optional(t.Boolean({ description: "Update if contact exists" })),
+        fields: t.Optional(fields("contact")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { email, firstName, lastName, phone, updateIfExists, ...rest } =
-        input as Record<string, unknown>;
-      const contact: Record<string, unknown> = { email, ...rest };
+    async execute(
+      { email, firstName, lastName, phone, updateIfExists, fields: other },
+      ctx,
+    ) {
+      const contact: Record<string, unknown> = { ...other, email };
       if (firstName) contact.firstName = firstName;
       if (lastName) contact.lastName = lastName;
       if (phone) contact.phone = phone;
@@ -176,13 +184,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
     inputSchema: t.Object(
       {
         name: t.String({ description: "Account name" }),
+        fields: t.Optional(fields("account")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { name, ...rest } = input as Record<string, unknown>;
+    async execute({ name, fields: other }, ctx) {
       return apiRequest(ctx, "POST", "accounts", {
-        account: { name, ...rest },
+        account: { ...other, name },
       });
     },
   });
@@ -425,13 +433,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
       {
         name: t.String({ description: "Tag name" }),
         tagType: t.String({ description: "Tag type (contact, template, etc)" }),
+        fields: t.Optional(fields("tag")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { name, tagType, ...rest } = input as Record<string, unknown>;
+    async execute({ name, tagType, fields: other }, ctx) {
       return apiRequest(ctx, "POST", "tags", {
-        tag: { tag: name, tagType, ...rest },
+        tag: { ...other, tag: name, tagType },
       });
     },
   });
@@ -474,15 +482,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
         tagId: t.String({ description: "Tag ID" }),
         name: t.Optional(t.String({ description: "Tag name" })),
         tagType: t.Optional(t.String({ description: "Tag type" })),
+        fields: t.Optional(fields("tag")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { tagId, name, tagType, ...rest } = input as Record<
-        string,
-        unknown
-      >;
-      const tag: Record<string, unknown> = { ...rest };
+    async execute({ tagId, name, tagType, fields: other }, ctx) {
+      const tag: Record<string, unknown> = { ...other };
       if (name) tag.tag = name;
       if (tagType) tag.tagType = tagType;
       return apiRequest(ctx, "PUT", `tags/${pathSegment(tagId)}`, {
@@ -702,18 +707,16 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
     inputSchema: t.Object(
       {
         connectionId: t.String({ description: "Connection ID" }),
+        fields: fields("connection"),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { connectionId, ...fields } = input as Record<string, unknown>;
+    async execute({ connectionId, fields: changes }, ctx) {
       return apiRequest(
         ctx,
         "PUT",
         `connections/${pathSegment(connectionId)}`,
-        {
-          connection: fields,
-        },
+        { connection: changes },
       );
     },
   });
@@ -800,15 +803,12 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
       {
         customerId: t.String({ description: "Customer ID" }),
         acceptsMarketing: t.Optional(t.Boolean({ description: "Accepts marketing" })),
+        fields: t.Optional(fields("e-commerce customer")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { customerId, acceptsMarketing, ...rest } = input as Record<
-        string,
-        unknown
-      >;
-      const customer: Record<string, unknown> = { ...rest };
+    async execute({ customerId, acceptsMarketing, fields: other }, ctx) {
+      const customer: Record<string, unknown> = { ...other };
       if (acceptsMarketing !== undefined) {
         customer.acceptsMarketing = acceptsMarketing ? "1" : "0";
       }
@@ -904,13 +904,13 @@ export default function activeCampaign(rl: CodemodePluginAPI) {
     inputSchema: t.Object(
       {
         orderId: t.String({ description: "Order ID" }),
+        fields: fields("e-commerce order"),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { orderId, ...fields } = input as Record<string, unknown>;
+    async execute({ orderId, fields: changes }, ctx) {
       return apiRequest(ctx, "PUT", `ecomOrders/${pathSegment(orderId)}`, {
-        ecomOrder: fields,
+        ecomOrder: changes,
       });
     },
   });

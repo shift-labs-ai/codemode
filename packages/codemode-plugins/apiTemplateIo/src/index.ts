@@ -5,7 +5,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { apiTemplateIoCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -48,9 +48,9 @@ export default function apiTemplateIo(rl: CodemodePluginAPI) {
   rl.registerAction("template.list", {
     access: "read",
     description: "List all templates",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        format: tb.Optional(tb.String({ description: "Filter by format: JPEG, PNG, or PDF" })),
+        format: t.Optional(t.String({ description: "Filter by format: JPEG, PNG, or PDF" })),
       },
       { additionalProperties: false },
     ),
@@ -62,7 +62,7 @@ export default function apiTemplateIo(rl: CodemodePluginAPI) {
         "list-templates",
       )) as Array<Record<string, unknown>>;
       if (format) {
-        return templates.filter((t) => t.format === format.toUpperCase());
+        return templates.filter((template) => template.format === format.toUpperCase());
       }
       return templates;
     },
@@ -71,10 +71,10 @@ export default function apiTemplateIo(rl: CodemodePluginAPI) {
   rl.registerAction("image.create", {
     access: "write",
     description: "Create an image from a template",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        templateId: tb.String({ description: "Image template ID" }),
-        overrides: tb.Optional(tb.Array(tb.Unknown(), { description: "Array of override objects with template field values" })),
+        templateId: t.String({ description: "Image template ID" }),
+        overrides: t.Optional(t.Array(t.Unknown(), { description: "Array of override objects with template field values" })),
       },
       { additionalProperties: false },
     ),
@@ -98,10 +98,10 @@ export default function apiTemplateIo(rl: CodemodePluginAPI) {
   rl.registerAction("pdf.create", {
     access: "write",
     description: "Create a PDF from a template",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        templateId: tb.String({ description: "PDF template ID" }),
-        properties: tb.Record(tb.String(), tb.Unknown(), { description: "Template properties as key-value pairs" }),
+        templateId: t.String({ description: "PDF template ID" }),
+        properties: t.Record(t.String(), t.Unknown(), { description: "Template properties as key-value pairs" }),
       },
       { additionalProperties: false },
     ),

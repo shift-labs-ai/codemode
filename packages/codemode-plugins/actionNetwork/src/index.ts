@@ -6,10 +6,16 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { actionNetworkCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 /** Public API base, used only for the resource links Action Network expects in bodies. */
 const BASE_URL = "https://actionnetwork.org/api/v2";
+
+/** Action Network's other fields for a resource, by their API names, sent as given. */
+const fields = (resource: string) =>
+  t.Record(t.String(), t.Unknown(), {
+    description: `Other Action Network ${resource} fields by their API names (e.g. browser_url), sent as given`,
+  });
 
 async function apiRequest(
   ctx: ActionContext,
@@ -75,10 +81,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("attendance.create", {
     access: "write",
     description: "Record a person's attendance at an event",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        eventId: tb.String({ description: "Event ID" }),
-        personId: tb.String({ description: "Person ID" }),
+        eventId: t.String({ description: "Event ID" }),
+        personId: t.String({ description: "Person ID" }),
       },
       { additionalProperties: false },
     ),
@@ -106,10 +112,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("attendance.get", {
     access: "read",
     description: "Get a specific attendance record",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        eventId: tb.String({ description: "Event ID" }),
-        attendanceId: tb.String({ description: "Attendance ID" }),
+        eventId: t.String({ description: "Event ID" }),
+        attendanceId: t.String({ description: "Attendance ID" }),
       },
       { additionalProperties: false },
     ),
@@ -129,10 +135,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("attendance.list", {
     access: "read",
     description: "List attendances for an event",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        eventId: tb.String({ description: "Event ID" }),
-        limit: tb.Optional(tb.Number({ description: "Max results to return" })),
+        eventId: t.String({ description: "Event ID" }),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
       { additionalProperties: false },
     ),
@@ -152,25 +158,22 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("event.create", {
     access: "write",
     description: "Create a new event",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        title: tb.String({ description: "Event title" }),
-        originSystem: tb.String({ description: "Origin system identifier" }),
-        description: tb.Optional(tb.String({ description: "Event description" })),
+        title: t.String({ description: "Event title" }),
+        originSystem: t.String({ description: "Origin system identifier" }),
+        description: t.Optional(t.String({ description: "Event description" })),
+        fields: t.Optional(fields("event")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { title, originSystem, description, ...rest } = input as Record<
-        string,
-        unknown
-      >;
+    async execute({ title, originSystem, description, fields: other }, ctx) {
       const body: Record<string, unknown> = {
+        ...other,
         title,
         origin_system: originSystem,
       };
       if (description) body.description = description;
-      Object.assign(body, rest);
       return apiRequest(ctx, "POST", "events", body);
     },
   });
@@ -178,9 +181,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("event.get", {
     access: "read",
     description: "Get a specific event",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        eventId: tb.String({ description: "Event ID" }),
+        eventId: t.String({ description: "Event ID" }),
       },
       { additionalProperties: false },
     ),
@@ -193,9 +196,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("event.list", {
     access: "read",
     description: "List all events",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        limit: tb.Optional(tb.Number({ description: "Max results to return" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
       { additionalProperties: false },
     ),
@@ -210,27 +213,24 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("person.create", {
     access: "write",
     description: "Create a new person",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        email: tb.String({ description: "Email address" }),
-        givenName: tb.Optional(tb.String({ description: "First name" })),
-        familyName: tb.Optional(tb.String({ description: "Last name" })),
+        email: t.String({ description: "Email address" }),
+        givenName: t.Optional(t.String({ description: "First name" })),
+        familyName: t.Optional(t.String({ description: "Last name" })),
+        fields: t.Optional(fields("person")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { email, givenName, familyName, ...rest } = input as Record<
-        string,
-        unknown
-      >;
+    async execute({ email, givenName, familyName, fields: other }, ctx) {
       const body: Record<string, unknown> = {
         person: {
+          ...other,
           email_addresses: [
             { address: email, primary: true, status: "subscribed" },
           ],
           ...(givenName ? { given_name: givenName } : {}),
           ...(familyName ? { family_name: familyName } : {}),
-          ...rest,
         },
       };
       return apiRequest(ctx, "POST", "people", body);
@@ -240,9 +240,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("person.get", {
     access: "read",
     description: "Get a specific person",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        personId: tb.String({ description: "Person ID" }),
+        personId: t.String({ description: "Person ID" }),
       },
       { additionalProperties: false },
     ),
@@ -255,9 +255,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("person.list", {
     access: "read",
     description: "List all people",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        limit: tb.Optional(tb.Number({ description: "Max results to return" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
       { additionalProperties: false },
     ),
@@ -270,20 +270,17 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("person.update", {
     access: "write",
     description: "Update a person",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        personId: tb.String({ description: "Person ID" }),
-        givenName: tb.Optional(tb.String({ description: "First name" })),
-        familyName: tb.Optional(tb.String({ description: "Last name" })),
+        personId: t.String({ description: "Person ID" }),
+        givenName: t.Optional(t.String({ description: "First name" })),
+        familyName: t.Optional(t.String({ description: "Last name" })),
+        fields: t.Optional(fields("person")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { personId, givenName, familyName, ...rest } = input as Record<
-        string,
-        unknown
-      >;
-      const body: Record<string, unknown> = { ...rest };
+    async execute({ personId, givenName, familyName, fields: other }, ctx) {
+      const body: Record<string, unknown> = { ...other };
       if (givenName !== undefined) body.given_name = givenName;
       if (familyName !== undefined) body.family_name = familyName;
       return apiRequest(ctx, "PUT", `people/${pathSegment(personId)}`, body);
@@ -295,28 +292,25 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("petition.create", {
     access: "write",
     description: "Create a new petition",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        title: tb.String({ description: "Petition title" }),
-        originSystem: tb.String({ description: "Origin system identifier" }),
-        target: tb.Optional(tb.String({ description: "Comma-separated list of targets" })),
+        title: t.String({ description: "Petition title" }),
+        originSystem: t.String({ description: "Origin system identifier" }),
+        target: t.Optional(t.String({ description: "Comma-separated list of targets" })),
+        fields: t.Optional(fields("petition")),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { title, originSystem, target, ...rest } = input as Record<
-        string,
-        unknown
-      >;
+    async execute({ title, originSystem, target, fields: other }, ctx) {
       const body: Record<string, unknown> = {
+        ...other,
         title,
         origin_system: originSystem,
-        ...rest,
       };
       if (target) {
         body.target = (target as string)
           .split(",")
-          .map((t) => ({ name: t.trim() }));
+          .map((name) => ({ name: name.trim() }));
       }
       return apiRequest(ctx, "POST", "petitions", body);
     },
@@ -325,9 +319,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("petition.get", {
     access: "read",
     description: "Get a specific petition",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        petitionId: tb.String({ description: "Petition ID" }),
+        petitionId: t.String({ description: "Petition ID" }),
       },
       { additionalProperties: false },
     ),
@@ -340,9 +334,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("petition.list", {
     access: "read",
     description: "List all petitions",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        limit: tb.Optional(tb.Number({ description: "Max results to return" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
       { additionalProperties: false },
     ),
@@ -355,11 +349,11 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("petition.update", {
     access: "write",
     description: "Update a petition",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        petitionId: tb.String({ description: "Petition ID" }),
-        title: tb.Optional(tb.String({ description: "Petition title" })),
-        target: tb.Optional(tb.String({ description: "Comma-separated list of targets" })),
+        petitionId: t.String({ description: "Petition ID" }),
+        title: t.Optional(t.String({ description: "Petition title" })),
+        target: t.Optional(t.String({ description: "Comma-separated list of targets" })),
       },
       { additionalProperties: false },
     ),
@@ -369,7 +363,7 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
       if (target) {
         body.target = (target as string)
           .split(",")
-          .map((t) => ({ name: t.trim() }));
+          .map((name) => ({ name: name.trim() }));
       }
       return apiRequest(
         ctx,
@@ -385,10 +379,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("signature.create", {
     access: "write",
     description: "Add a signature to a petition",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        petitionId: tb.String({ description: "Petition ID" }),
-        personId: tb.String({ description: "Person ID" }),
+        petitionId: t.String({ description: "Petition ID" }),
+        personId: t.String({ description: "Person ID" }),
       },
       { additionalProperties: false },
     ),
@@ -414,10 +408,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("signature.get", {
     access: "read",
     description: "Get a specific signature",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        petitionId: tb.String({ description: "Petition ID" }),
-        signatureId: tb.String({ description: "Signature ID" }),
+        petitionId: t.String({ description: "Petition ID" }),
+        signatureId: t.String({ description: "Signature ID" }),
       },
       { additionalProperties: false },
     ),
@@ -437,10 +431,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("signature.list", {
     access: "read",
     description: "List signatures on a petition",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        petitionId: tb.String({ description: "Petition ID" }),
-        limit: tb.Optional(tb.Number({ description: "Max results to return" })),
+        petitionId: t.String({ description: "Petition ID" }),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
       { additionalProperties: false },
     ),
@@ -461,23 +455,20 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("signature.update", {
     access: "write",
     description: "Update a signature",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        petitionId: tb.String({ description: "Petition ID" }),
-        signatureId: tb.String({ description: "Signature ID" }),
+        petitionId: t.String({ description: "Petition ID" }),
+        signatureId: t.String({ description: "Signature ID" }),
+        fields: fields("signature"),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { petitionId, signatureId, ...rest } = input as Record<
-        string,
-        unknown
-      >;
+    async execute({ petitionId, signatureId, fields: changes }, ctx) {
       return apiRequest(
         ctx,
         "PUT",
         `petitions/${pathSegment(petitionId)}/signatures/${pathSegment(signatureId)}`,
-        rest,
+        changes,
       );
     },
   });
@@ -487,9 +478,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("tag.create", {
     access: "write",
     description: "Create a new tag",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        name: tb.String({ description: "Tag name" }),
+        name: t.String({ description: "Tag name" }),
       },
       { additionalProperties: false },
     ),
@@ -502,9 +493,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("tag.get", {
     access: "read",
     description: "Get a specific tag",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        tagId: tb.String({ description: "Tag ID" }),
+        tagId: t.String({ description: "Tag ID" }),
       },
       { additionalProperties: false },
     ),
@@ -517,9 +508,9 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("tag.list", {
     access: "read",
     description: "List all tags",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        limit: tb.Optional(tb.Number({ description: "Max results to return" })),
+        limit: t.Optional(t.Number({ description: "Max results to return" })),
       },
       { additionalProperties: false },
     ),
@@ -534,10 +525,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("personTag.add", {
     access: "write",
     description: "Add a tag to a person",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        tagId: tb.String({ description: "Tag ID" }),
-        personId: tb.String({ description: "Person ID" }),
+        tagId: t.String({ description: "Tag ID" }),
+        personId: t.String({ description: "Person ID" }),
       },
       { additionalProperties: false },
     ),
@@ -560,10 +551,10 @@ export default function actionNetwork(rl: CodemodePluginAPI) {
   rl.registerAction("personTag.remove", {
     access: "write",
     description: "Remove a tag from a person",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        tagId: tb.String({ description: "Tag ID" }),
-        taggingId: tb.String({ description: "Tagging ID" }),
+        tagId: t.String({ description: "Tag ID" }),
+        taggingId: t.String({ description: "Tagging ID" }),
       },
       { additionalProperties: false },
     ),

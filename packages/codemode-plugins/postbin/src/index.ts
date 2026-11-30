@@ -1,4 +1,4 @@
-import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import { type CodemodePluginAPI, pathSegment } from "@shiftlabs/codemode";
 import * as t from "typebox";
 
 const BASE = "https://www.postb.in";
@@ -106,7 +106,7 @@ export default function postbin(rl: CodemodePluginAPI) {
     async execute(input) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);
-      return apiRequest("GET", `/api/bin/${id}/req/${p.requestId}`);
+      return apiRequest("GET", `/api/bin/${id}/req/${pathSegment(p.requestId)}`);
     },
   });
 

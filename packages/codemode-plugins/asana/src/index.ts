@@ -89,21 +89,20 @@ export default function asana(rl: CodemodePluginAPI) {
         notes: t.Optional(t.String({ description: "Task notes" })),
         dueOn: t.Optional(t.String({ description: "Due date (YYYY-MM-DD)" })),
         completed: t.Optional(t.Boolean({ description: "Mark as completed" })),
+        fields: t.Optional(
+          t.Record(t.String(), t.Unknown(), {
+            description:
+              "Other Asana task fields by their API names (e.g. custom_fields, followers), sent as given",
+          }),
+        ),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const {
-        name,
-        workspace,
-        assignee,
-        projects,
-        notes,
-        dueOn,
-        completed,
-        ...rest
-      } = input as Record<string, unknown>;
-      const body: Record<string, unknown> = { name, workspace, ...rest };
+    async execute(
+      { name, workspace, assignee, projects, notes, dueOn, completed, fields },
+      ctx,
+    ) {
+      const body: Record<string, unknown> = { ...fields, name, workspace };
       if (assignee) body.assignee = assignee;
       if (projects) body.projects = projects;
       if (notes) body.notes = notes;

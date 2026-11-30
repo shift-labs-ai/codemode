@@ -125,7 +125,7 @@ export default function supabase(rl: CodemodePluginAPI) {
     inputSchema: t.Object(
       {
         table: t.String(),
-        data: t.Union([t.Record(t.String(), t.Unknown()), t.Array(t.Unknown())], { description: "Fields to update" }),
+        data: t.Record(t.String(), t.Unknown(), { description: "Fields to update" }),
         filters: t.Record(t.String(), t.Unknown(), { description: "PostgREST filters to match rows" }),
         schema: t.Optional(t.String()),
       },

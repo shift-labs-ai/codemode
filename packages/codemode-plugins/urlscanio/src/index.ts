@@ -6,7 +6,7 @@ import {
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { urlscanioCredential } from "./credentials.js";
-import * as tb from "typebox";
+import * as t from "typebox";
 
 function apiRequest(
   ctx: ActionContext,
@@ -40,12 +40,12 @@ export default function urlscanio(rl: CodemodePluginAPI) {
   rl.registerAction("scan.perform", {
     access: "write",
     description: "Submit a URL for scanning",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        url: tb.String(),
-        visibility: tb.Optional(tb.String({ description: "public, private, or unlisted" })),
-        tags: tb.Optional(tb.String({ description: "Comma-separated tags (max 10)" })),
-        customAgent: tb.Optional(tb.String()),
+        url: t.String(),
+        visibility: t.Optional(t.String({ description: "public, private, or unlisted" })),
+        tags: t.Optional(t.String({ description: "Comma-separated tags (max 10)" })),
+        customAgent: t.Optional(t.String()),
       },
       { additionalProperties: false },
     ),
@@ -54,7 +54,7 @@ export default function urlscanio(rl: CodemodePluginAPI) {
       const body: Record<string, unknown> = { url: p.url };
       if (p.visibility) body.visibility = p.visibility;
       if (p.tags)
-        body.tags = (p.tags as string).split(",").map((t) => t.trim());
+        body.tags = (p.tags as string).split(",").map((tag) => tag.trim());
       if (p.customAgent) body.customAgent = p.customAgent;
       return apiRequest(ctx, "POST", "scan", body);
     },
@@ -63,9 +63,9 @@ export default function urlscanio(rl: CodemodePluginAPI) {
   rl.registerAction("scan.get", {
     access: "read",
     description: "Get scan results by ID",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        scanId: tb.String(),
+        scanId: t.String(),
       },
       { additionalProperties: false },
     ),
@@ -81,10 +81,10 @@ export default function urlscanio(rl: CodemodePluginAPI) {
   rl.registerAction("scan.search", {
     access: "read",
     description: "Search scan results",
-    inputSchema: tb.Object(
+    inputSchema: t.Object(
       {
-        query: tb.Optional(tb.String({ description: "Search query" })),
-        limit: tb.Optional(tb.Number()),
+        query: t.Optional(t.String({ description: "Search query" })),
+        limit: t.Optional(t.Number()),
       },
       { additionalProperties: false },
     ),

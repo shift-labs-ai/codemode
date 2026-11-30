@@ -463,6 +463,11 @@ async function exported(
 
 // ─── Shared helpers ─────────────────────────────────────────────
 
+/** A Drive query string literal: single-quoted, with \' escaping. */
+function quoted(value: string): string {
+  return `'${value.replace(/'/g, "\\'")}'`;
+}
+
 function toStringArray(v: string | string[] | undefined): string[] | undefined {
   if (v === undefined || Array.isArray(v)) return v;
   return v
@@ -1140,12 +1145,10 @@ export default function googleDrive(rl: CodemodePluginAPI) {
       if (p.query) {
         clauses.push(p.query);
       } else if (p.name) {
-        // Drive expects single-quoted strings with \' escaping.
-        const escaped = p.name.replace(/'/g, "\\'");
-        clauses.push(`name contains '${escaped}'`);
+        clauses.push(`name contains ${quoted(p.name)}`);
       }
       if (p.folderId && p.folderId !== "root") {
-        clauses.push(`'${p.folderId}' in parents`);
+        clauses.push(`${quoted(p.folderId)} in parents`);
       }
       const whatToSearch = p.whatToSearch ?? "all";
       if (whatToSearch === "folders") {
@@ -1156,7 +1159,9 @@ export default function googleDrive(rl: CodemodePluginAPI) {
         }
         const types = toStringArray(p.fileTypes);
         if (types && !types.includes("*")) {
-          const typeClause = types.map((t) => `mimeType = '${t}'`).join(" or ");
+          const typeClause = types
+            .map((type) => `mimeType = ${quoted(type)}`)
+            .join(" or ");
           if (typeClause) clauses.push(`(${typeClause})`);
         }
       }

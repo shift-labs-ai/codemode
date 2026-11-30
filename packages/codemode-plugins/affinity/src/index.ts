@@ -111,19 +111,21 @@ export default function affinity(rl: CodemodePluginAPI) {
       {
         listId: t.String({ description: "List ID" }),
         entityId: t.Number({ description: "Entity ID to add" }),
+        fields: t.Optional(
+          t.Record(t.String(), t.Unknown(), {
+            description:
+              "Other Affinity list entry fields by their API names (e.g. creator_id), sent as given",
+          }),
+        ),
       },
       { additionalProperties: false },
     ),
-    async execute(input, ctx) {
-      const { listId, entityId, ...rest } = input as Record<string, unknown>;
+    async execute({ listId, entityId, fields }, ctx) {
       return apiRequest(
         ctx,
         "POST",
         `lists/${pathSegment(listId)}/list-entries`,
-        {
-          entity_id: entityId,
-          ...rest,
-        },
+        { ...fields, entity_id: entityId },
       );
     },
   });

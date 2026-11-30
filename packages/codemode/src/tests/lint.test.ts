@@ -639,12 +639,14 @@ describe("lintPackage", () => {
         ],
       );
       assert.equal(allowed.ok, true);
-      // A second place without its own comment keeps the finding an error.
+      // A second place without its own comment keeps the finding an error,
+      // and the comment that is there is not reported as allowing nothing.
       const partly = await header([
         "// codemode-lint-allow credential/by-hand: step-up login",
         "const h = {}; h.Authorization = 'Bearer ' + input.t;",
         "const g = {}; g.Authorization = 'Bearer ' + input.u;",
       ]);
+      assert.deepEqual(rules(partly), ["credential/by-hand"]);
       assert.equal(partly.ok, false);
       // No reason, no allowance.
       const blank = await header([
@@ -659,6 +661,21 @@ describe("lintPackage", () => {
       ]);
       assert.deepEqual(rules(stale), ["lint/unused-allow"]);
       assert.equal(stale.ok, true);
+    });
+
+    it("an inline allowance is used wherever a finding of its rule is, a warning's or a rule the host turned off", async () => {
+      const source = breaking(
+        'rl.registerAction("order.list"',
+        '// codemode-lint-allow action/access-verb: it previews what deleteAll would remove\n  rl.registerAction("trash.deleteAll"',
+      );
+      const warned = await lint({ "index.ts": source });
+      assert.deepEqual(rules(warned), ["action/access-verb"]);
+      const dir = pkg({ "package.json": PACKAGE, "index.ts": source });
+      const off = await lintPackage(dir, {
+        reservedNames: new Set(),
+        levels: { "action/access-verb": "off" },
+      });
+      assert.deepEqual(off.findings, []);
     });
 
     it("a rule the package allows, with a reason, is a warning that says why; a blank reason allows nothing", async () => {
