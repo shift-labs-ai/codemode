@@ -306,7 +306,7 @@ function checkPlugin(
     });
   if (unresolved)
     unreadable.push(
-      `${unresolved} action${unresolved === 1 ? "" : "s"} registered by computed code`,
+      `${count(unresolved, "action")} registered by computed code`,
     );
   if (objectForm) unreadable.push("the actions of its object export");
   if (delegated)
@@ -327,18 +327,14 @@ function checkPlugin(
         message: `Declare access: "read" or "write" (${LINKS.actions})`,
       });
     else if (action.access !== "computed") {
-      const label = {
-        name: action.name,
-        access: action.access as "read" | "write",
-      };
-      if (accessProblem(label)?.kind === "undeclared")
+      if (accessProblem(action)?.kind === "undeclared")
         add({
           ...here,
           rule: "action/access",
           level: "error",
           message: `Declare access as "read" or "write", not "${action.access}"`,
         });
-      const verb = writeVerbOf(label);
+      const verb = writeVerbOf(action);
       if (verb)
         add({
           ...here,
@@ -367,7 +363,7 @@ function checkPlugin(
         ...here,
         rule: "action/input-schema",
         level: "warning",
-        message: `Describe the input with a JSON Schema (TypeBox or written out): runline validates it before the action runs, and never validates a field map (${LINKS.actions})`,
+        message: `Describe the input with a JSON Schema (TypeBox or written out): codemode validates it before the action runs, and never validates a field map (${LINKS.actions})`,
       });
   }
 
@@ -452,11 +448,13 @@ function checkSource(
   const nonHttp = facts.some((f) =>
     f.modules.some((m) => NON_HTTP_CLIENTS.has(packageOf(m))),
   );
-  const reads = facts.flatMap((f) =>
-    f.configReads
-      .filter((r) => !nonHttp && login.fields.has(r.field))
-      .map((r) => ({ ...where(f.file, r.line), field: r.field })),
-  );
+  const reads = nonHttp
+    ? []
+    : facts.flatMap((f) =>
+        f.configReads
+          .filter((r) => login.fields.has(r.field))
+          .map((r) => ({ ...where(f.file, r.line), field: r.field })),
+      );
   if (headers.length || reads.length) {
     const evidence = [
       headers.length
@@ -604,7 +602,7 @@ function resolveImport(
 function report(
   findings: LintFinding[],
   plugins: LintedPlugin[],
-  allowed: ReadonlyMap<string, string> = new Map(),
+  allowed: ReadonlyMap<string, string>,
   levels: Readonly<Record<string, LintLevel | "off">> = {},
 ): LintReport {
   const merged = new Map<string, LintFinding>();
@@ -656,7 +654,8 @@ function allowances(pkg: PackageJson | undefined): Map<string, string> {
   return allowed;
 }
 
-function count(n: number, noun: string): string {
+/** `1 place`, `3 places`. */
+export function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 

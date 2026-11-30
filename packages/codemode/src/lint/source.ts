@@ -50,7 +50,7 @@ export interface SourceFacts {
   authHeaders: number[];
   /** `process.env.<NAME>` reads of names that hold a login. */
   envLogins: Array<{ name: string; line: number }>;
-  /** Imports of a module that starts programs. */
+  /** Imports of a module that starts programs, and `Bun.spawn` calls. */
   subprocess: Array<{ module: string; line: number }>;
   /** TLS certificate verification turned off. */
   tlsDisabled: number[];
@@ -300,27 +300,18 @@ function constantsOf(nodes: B.Node[]): Map<string, B.Node> {
   return out;
 }
 
-/** The node a value stands for: through `as`, `!`, `satisfies`, parentheses and one constant. */
+/** The node a value stands for: through casts, parentheses and up to three constants. */
 function resolve(
   node: B.Node | null | undefined,
   constants: Map<string, B.Node>,
   depth = 0,
 ): B.Node | undefined {
   if (!node) return undefined;
-  switch (node.type) {
-    case "TSAsExpression":
-    case "TSSatisfiesExpression":
-    case "TSNonNullExpression":
-    case "TSTypeAssertion":
-    case "ParenthesizedExpression":
-      return resolve(node.expression, constants, depth);
-    case "Identifier":
-      return depth < 3
-        ? resolve(constants.get(node.name), constants, depth + 1)
-        : undefined;
-    default:
-      return node;
-  }
+  const value = unwrap(node);
+  if (value.type !== "Identifier") return value;
+  return depth < 3
+    ? resolve(constants.get(value.name), constants, depth + 1)
+    : undefined;
 }
 
 function keyName(node: B.ObjectProperty | B.ObjectMethod): string | undefined {
@@ -424,18 +415,14 @@ function isConfigValue(
   aliases: Set<string>,
 ): boolean {
   if (!node) return false;
-  switch (node.type) {
-    case "TSAsExpression":
-    case "TSSatisfiesExpression":
-    case "TSNonNullExpression":
-    case "ParenthesizedExpression":
-      return isConfigValue(node.expression, aliases);
+  const value = unwrap(node);
+  switch (value.type) {
     case "LogicalExpression":
-      return isConfigValue(node.left, aliases);
+      return isConfigValue(value.left, aliases);
     case "Identifier":
-      return aliases.has(node.name);
+      return aliases.has(value.name);
     default:
-      return isConnectionConfig(node);
+      return isConnectionConfig(value);
   }
 }
 
@@ -716,8 +703,8 @@ function inputOf(
       node.callee.type === "MemberExpression" &&
       propertyName(node.callee) === "Object"
     ) {
-      const options = resolve(node.arguments[1] as B.Node, constants);
       if (!node.arguments[1]) return "open";
+      const options = resolve(node.arguments[1] as B.Node, constants);
       if (options?.type !== "ObjectExpression") return "unknown";
       return closedBy(options) ?? "open";
     }
@@ -729,8 +716,10 @@ function inputOf(
     (p) => p.type === "ObjectProperty" && keyName(p) === "type",
   ) as B.ObjectProperty | undefined;
   if (type) {
-    // A JSON Schema written out.
-    if (fixedString(type.value as B.Node) !== "object") return "closed";
+    // A JSON Schema written out; only an object one has fields to close.
+    const kind = fixedString(type.value as B.Node);
+    if (kind === undefined) return "unknown";
+    if (kind !== "object") return "closed";
     return closedBy(node) ?? "open";
   }
   // A field map: every entry describes one field.
@@ -838,8 +827,9 @@ function assignmentOf(facts: SourceFacts, node: B.AssignmentExpression): void {
 
 /**
  * A login-named variable or field set to a literal that reads as a secret:
- * long, no spaces, random enough, and not a placeholder, a URL or the name
- * of an environment variable (`MSSQL_PASSWORD`).
+ * long, no spaces, random enough, and not a placeholder, a URL, a file
+ * path, a cookie's name or an environment variable's name
+ * (`MSSQL_PASSWORD`).
  */
 function secretLiteral(facts: SourceFacts, name: string, value: B.Node): void {
   if (!isLoginName(name)) return;
@@ -848,7 +838,7 @@ function secretLiteral(facts: SourceFacts, name: string, value: B.Node): void {
   facts.secretLiterals.push({ name, line: line(value) });
 }
 
-export function looksSecret(text: string): boolean {
+function looksSecret(text: string): boolean {
   if (text.length < 16 || /\s/.test(text)) return false;
   if (/^[A-Z0-9_]+$/.test(text)) return false; // an environment variable's name
   if (/^(\/|\.{1,2}\/|~\/)/.test(text)) return false; // a file path

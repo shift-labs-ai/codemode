@@ -448,7 +448,7 @@ Examples:
 program
   .command("lint [dir]")
   .description(
-    "Check a plugin package: its files, what it registers, and what its actions send",
+    "Check a plugin package by reading it, never running it: its files, what it registers, and how it handles logins",
   )
   .action(async (dir, _opts, cmd) => {
     const globals = cmd.optsWithGlobals();

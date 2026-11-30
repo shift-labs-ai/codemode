@@ -1,4 +1,10 @@
-import type { ActionDef } from "../plugin/types.js";
+import { words } from "./names.js";
+
+/** An action as these rules see it: its name and its `access` label, whatever was written. */
+interface LabelledAction {
+  name: string;
+  access?: string;
+}
 
 /**
  * What is wrong with an action's `access` label, or undefined when nothing
@@ -7,12 +13,13 @@ import type { ActionDef } from "../plugin/types.js";
  * mislabelled mutation is a permission hole. Labelling a read-shaped
  * action `write` is always allowed, the conservative call.
  *
- * `codemode lint` and the bundled plugins' access check
- * (`scripts/lint-plugin-access.ts`) both decide through it, so they hold
- * one rule.
+ * The bundled plugins' access check (`scripts/lint-plugin-access.ts`)
+ * holds both halves as errors. `codemode lint` holds the undeclared half
+ * as an error and judges verbs with `writeVerbOf`, a wider vocabulary
+ * that warns, because it reads plugins whose names nobody here chose.
  */
 export function accessProblem(
-  action: Pick<ActionDef, "name" | "access">,
+  action: LabelledAction,
 ):
   | { kind: "undeclared" }
   | { kind: "mutating-read"; verb: string }
@@ -83,13 +90,17 @@ const MUTATING_VERBS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * An action name's verb: the leading word of its last segment
- * (`record.createMany` → `create`, `create_booking` → `create`), so a noun
- * such as `order.get` or `release.list` is not mistaken for one.
+ * The words of an action name's last segment (`record.createMany` →
+ * create, many; `create_booking` → create, booking). The first is its
+ * verb, so a noun such as `order.get` or `release.list` is not mistaken
+ * for one.
  */
+function nameWords(actionName: string): string[] {
+  return words(actionName.split(".").at(-1) ?? actionName);
+}
+
 function verbOf(actionName: string): string {
-  const last = actionName.split(".").at(-1) ?? actionName;
-  return (last.split(/(?=[A-Z])|[_-]/)[0] ?? last).toLowerCase();
+  return nameWords(actionName)[0] ?? "";
 }
 
 /**
@@ -134,7 +145,6 @@ const WRITE_VERBS: ReadonlySet<string> = new Set([
   "enroll",
   "erase",
   "follow",
-  "grant",
   "increment",
   "kick",
   "kill",
@@ -187,21 +197,14 @@ const WRITE_VERBS: ReadonlySet<string> = new Set([
 
 /**
  * The verb a `read` action's name suggests is a write, or `undefined`.
- * A name is a guess, so `codemode lint` makes this a warning: the label
- * stands, and a host enforces what the action actually sends.
+ * A name is a guess, so `codemode lint` makes this a warning and the
+ * label stands.
  */
-export function writeVerbOf(
-  action: Pick<ActionDef, "name" | "access">,
-): string | undefined {
+export function writeVerbOf(action: LabelledAction): string | undefined {
   if (action.access !== "read") return undefined;
-  const verb = verbOf(action.name);
+  const [verb = "", ...later] = nameWords(action.name);
   if (!WRITE_VERBS.has(verb)) return undefined;
-  // `trashRead`, `ordersList`, `deleteStatus`: a later word says it reads.
-  const last = action.name.split(".").at(-1) ?? action.name;
-  const later = last
-    .split(/(?=[A-Z])|[_-]/)
-    .slice(1)
-    .map((w) => w.toLowerCase());
+  // `trashRead`, `deleteStatus`: a later word says it reads.
   return later.some((word) => READ_WORDS.has(word)) ? undefined : verb;
 }
 

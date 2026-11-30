@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import chalk from "chalk";
 import {
+  count,
   type LintedPlugin,
   type LintFinding,
   lintPackage,
@@ -32,15 +33,13 @@ export async function lint(
     const warnings = report.findings.filter(
       (f) => f.level === "warning",
     ).length;
-    const plural = (n: number, noun: string) =>
-      `${n} ${noun}${n === 1 ? "" : "s"}`;
     console.log(
       errors
         ? chalk.red(
-            `✖ ${plural(errors, "error")}, ${plural(warnings, "warning")}`,
+            `✖ ${count(errors, "error")}, ${count(warnings, "warning")}`,
           )
         : chalk.green(
-            `✓ no errors${warnings ? `, ${plural(warnings, "warning")}` : ""}`,
+            `✓ no errors${warnings ? `, ${count(warnings, "warning")}` : ""}`,
           ),
     );
   }
@@ -72,7 +71,7 @@ function line(finding: LintFinding): string {
 }
 
 function summary(plugin: LintedPlugin): string {
-  const actions = `${plugin.actions} actions (${plugin.read} read, ${plugin.write} write${plugin.unresolved ? `, ${plugin.unresolved} computed` : ""})`;
+  const actions = `${count(plugin.actions, "action")} (${plugin.read} read, ${plugin.write} write${plugin.unresolved ? `, ${plugin.unresolved} computed` : ""})`;
   const hosts = plugin.hosts.length ? ` → ${plugin.hosts.join(", ")}` : "";
   const can = plugin.capabilities.length
     ? `; can: ${plugin.capabilities.join(", ")}`

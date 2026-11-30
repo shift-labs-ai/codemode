@@ -4,6 +4,7 @@ import {
   readdirSync,
   readFileSync,
   readSync,
+  statSync,
 } from "node:fs";
 import { extname, join, relative } from "node:path";
 
@@ -95,53 +96,46 @@ export function packageFiles(dir: string): PackageFile[] {
 export function executableKind(file: PackageFile): string | undefined {
   if (NATIVE_EXTENSIONS.has(extname(file.path).toLowerCase()))
     return "a native module";
-  const head = Buffer.alloc(64);
-  let read = 0;
+  let fd: number;
   try {
-    const fd = openSync(file.absolute, "r");
-    try {
-      read = readSync(fd, head, 0, 64, 0);
-    } finally {
-      closeSync(fd);
-    }
+    fd = openSync(file.absolute, "r");
   } catch {
     return undefined;
   }
-  if (read < 4) return undefined;
-  const magic = head.readUInt32BE(0);
-  if (magic === 0x7f454c46) return "a Linux program (ELF)";
-  if ([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(magic))
-    return "a macOS program (Mach-O)";
-  // A universal binary; Java class files share the magic, with a version far above 30.
-  if (magic === 0xcafebabe && read >= 8 && head.readUInt32BE(4) < 30)
-    return "a macOS program (Mach-O)";
-  if (head[0] === 0x4d && head[1] === 0x5a && read >= 64) {
-    const offset = head.readUInt32LE(60);
-    const pe = Buffer.alloc(4);
-    try {
-      const fd = openSync(file.absolute, "r");
-      try {
-        readSync(fd, pe, 0, 4, offset);
-      } finally {
-        closeSync(fd);
-      }
-    } catch {
-      return undefined;
+  try {
+    const head = Buffer.alloc(64);
+    const read = readSync(fd, head, 0, 64, 0);
+    if (read < 4) return undefined;
+    const magic = head.readUInt32BE(0);
+    if (magic === 0x7f454c46) return "a Linux program (ELF)";
+    if ([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(magic))
+      return "a macOS program (Mach-O)";
+    // A universal binary; Java class files share the magic, with a version far above 30.
+    if (magic === 0xcafebabe && read >= 8 && head.readUInt32BE(4) < 30)
+      return "a macOS program (Mach-O)";
+    if (head[0] === 0x4d && head[1] === 0x5a && read === 64) {
+      // An MZ stub names where the PE header starts.
+      const pe = Buffer.alloc(4);
+      readSync(fd, pe, 0, 4, head.readUInt32LE(60));
+      if (pe.toString("latin1") === "PE\0\0") return "a Windows program (PE)";
     }
-    if (pe.toString("latin1") === "PE\0\0") return "a Windows program (PE)";
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    closeSync(fd);
   }
-  return undefined;
 }
 
 /** A file's text, or `undefined` when it is binary or too large to read. */
 export function textOf(file: PackageFile): string | undefined {
   let buffer: Buffer;
   try {
+    if (statSync(file.absolute).size > MAX_TEXT_BYTES) return undefined;
     buffer = readFileSync(file.absolute);
   } catch {
     return undefined;
   }
-  if (buffer.length > MAX_TEXT_BYTES) return undefined;
   if (buffer.subarray(0, 8000).includes(0)) return undefined;
   return buffer.toString("utf8");
 }

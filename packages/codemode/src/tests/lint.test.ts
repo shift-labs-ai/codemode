@@ -77,12 +77,11 @@ const breaking = (from: string, to: string) => {
 };
 
 /** A plugin with no credential whose one action runs `body`. */
-const actionDoing = (body: string, extra = "") => `
+const actionDoing = (body: string) => `
 export default function orders(rl) {
   rl.setName("orders");
   rl.setVersion("1.0.0");
   rl.setConnectionSchema({ token: { type: "string" }, baseUrl: { type: "string" } });
-  ${extra}
   rl.registerAction("order.list", {
     access: "read",
     description: "List orders.",
@@ -213,6 +212,7 @@ describe("lintPackage", () => {
         "attachment.save",
         "invitation.link",
         "trashRead",
+        "delete_status",
       ])
         assert.deepEqual(rules(await named(read)), [], read);
     });
@@ -242,12 +242,23 @@ describe("lintPackage", () => {
       }
     });
 
-    it("an action registered through a cast wrapper counts as registered", async () => {
+    it("an action registered through a cast wrapper is a computed action, not a plugin with none", async () => {
       const report = await lint({
         "index.ts":
           'export default function robot(api) { api.setName("robot"); const register = ((n, d) => (api.registerAction as any)(n, d)); register("x", {}); }\n',
       });
-      assert.deepEqual(rules(report, "error"), []);
+      assert.deepEqual(rules(report), ["lint/unresolved"]);
+      assert.equal(report.plugins[0]?.unresolved, 1);
+    });
+
+    it("a JSON Schema whose type is computed is not judged open", async () => {
+      const report = await lint({
+        "index.ts": breaking(
+          `inputSchema: { type: "object", properties: { item: { type: "string" } }, additionalProperties: false }`,
+          "inputSchema: { type: KIND, properties: { item: { type: 'string' } } }",
+        ),
+      });
+      assert.deepEqual(report.findings, []);
     });
   });
 
@@ -308,6 +319,7 @@ describe("lintPackage", () => {
         "const { token } = ctx.connection.config; return token;",
         "return ctx?.connection?.config?.token;",
         "const c = (ctx.connection.config ?? {}); return c.token;",
+        "const c = <Record<string, string>>ctx.connection.config; return c.token;",
       ]) {
         const report = await lint({ "index.ts": actionDoing(body) });
         assert.deepEqual(rules(report), ["credential/by-hand"], body);
@@ -385,6 +397,18 @@ describe("lintPackage", () => {
       assert.doesNotMatch(JSON.stringify(report), new RegExp(key));
     });
 
+    it("names a secret's line however much non-ASCII text comes before it", async () => {
+      const key = `ghp_${"a1B2".repeat(9)}`;
+      const report = await lint({
+        "index.ts": CLEAN,
+        "notes.md": `# שלום 😀\n\nאסימון:\n${key}\n`,
+      });
+      assert.deepEqual(
+        report.findings.map((f) => [f.file, f.line]),
+        [["notes.md", 4]],
+      );
+    });
+
     it("CSS that merely contains a key's prefix is not a key", async () => {
       const report = await lint({
         "index.ts": CLEAN,
@@ -460,15 +484,25 @@ describe("lintPackage", () => {
         Buffer.from([0x7f, 0x45, 0x4c, 0x46]),
         Buffer.alloc(60),
       ]);
+      // An MZ stub whose offset at 60 points to the PE header at 64.
+      const pe = Buffer.alloc(68);
+      pe.write("MZ", 0, "latin1");
+      pe.writeUInt32LE(64, 60);
+      pe.write("PE\0\0", 64, "latin1");
+      const dosOnly = Buffer.from(pe);
+      dosOnly.write("XX", 64, "latin1");
       const report = await lint({
         "index.ts": CLEAN,
         "bin/tool": elf,
+        "bin/tool.exe.bak": pe,
+        "docs/readme.com": dosOnly,
         "lib/addon.node": "x",
       });
       assert.deepEqual(
         report.findings.map((f) => [f.rule, f.file]),
         [
           ["package/executable", "bin/tool"],
+          ["package/executable", "bin/tool.exe.bak"],
           ["package/executable", "lib/addon.node"],
         ],
       );

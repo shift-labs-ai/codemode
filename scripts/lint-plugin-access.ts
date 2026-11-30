@@ -10,8 +10,8 @@
  *
  * Hosts gate actions on `access`: a `read` action may run where writes
  * are refused, so every action declares one and a verb that changes
- * something is `write`. `accessProblem` (`lint/access.ts`) decides both,
- * the same rule `codemode lint` applies to every other package.
+ * something is `write`. `accessProblem` (`lint/access.ts`) decides both;
+ * `codemode lint` holds other packages to the same declaration rule.
  *
  * It loads the plugins rather than parsing them, so actions registered
  * through helpers and loops are checked as the host sees them.

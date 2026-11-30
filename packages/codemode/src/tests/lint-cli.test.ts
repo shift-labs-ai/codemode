@@ -14,10 +14,7 @@ import { promisify } from "node:util";
 
 const MAIN = fileURLToPath(new URL("../main.ts", import.meta.url));
 
-const plugin = (
-  body: string,
-  input = "t.Object({}, { additionalProperties: false })",
-) => `
+const plugin = (body: string) => `
 import type { CodemodePluginAPI } from "@shiftlabs/codemode";
 import * as t from "typebox";
 export default function shop(rl: CodemodePluginAPI) {
@@ -26,8 +23,8 @@ export default function shop(rl: CodemodePluginAPI) {
   rl.registerAction("item.list", {
     access: "read",
     description: "List items.",
-    inputSchema: ${input},
-    async execute() { ${body} },
+    inputSchema: t.Object({}, { additionalProperties: false }),
+    async execute(_input, ctx) { ${body} },
   });
 }
 `;
@@ -44,7 +41,7 @@ describe("codemode lint", () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
-  function write(body: string, input?: string): string {
+  function write(body: string): string {
     const dir = join(tmp, "shop");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -56,7 +53,7 @@ describe("codemode lint", () => {
         peerDependencies: { "@shiftlabs/codemode": "*", typebox: "*" },
       }),
     );
-    writeFileSync(join(dir, "index.ts"), plugin(body, input));
+    writeFileSync(join(dir, "index.ts"), plugin(body));
     return dir;
   }
 
@@ -77,7 +74,7 @@ describe("codemode lint", () => {
     const { code, stdout } = await codemode(["lint", write("return [];")]);
     assert.equal(code, 0, stdout);
     assert.match(stdout, /✓ no errors/);
-    assert.match(stdout, /shop 1\.0\.0: 1 actions \(1 read, 0 write\)/);
+    assert.match(stdout, /shop 1\.0\.0: 1 action \(1 read, 0 write\)/);
   });
 
   it("exits 1 on an error, and --json prints the report with the finding", async () => {
