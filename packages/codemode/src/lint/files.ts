@@ -6,7 +6,7 @@ import {
   readSync,
   statSync,
 } from "node:fs";
-import { extname, join, relative } from "node:path";
+import { extname, join, relative, sep } from "node:path";
 
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
 /** Files whose syntax tree is read. */
@@ -35,6 +35,11 @@ export interface PackageFile {
    * never the plugin's code, though still read for secrets.
    */
   hidden: boolean;
+}
+
+/** A path as the package names its files: relative, with `/` separators. */
+export function packagePath(dir: string, path: string): string {
+  return relative(dir, path).split(sep).join("/");
 }
 
 export function readJson(path: string): PackageJson | undefined {
@@ -71,7 +76,7 @@ export function packageFiles(dir: string): PackageFile[] {
       const absolute = join(current, entry.name);
       if (entry.isDirectory()) walk(absolute);
       else if (entry.isFile()) {
-        const path = relative(dir, absolute).split("\\").join("/");
+        const path = packagePath(dir, absolute);
         out.push({
           path,
           absolute,
@@ -128,11 +133,11 @@ export function executableKind(file: PackageFile): string | undefined {
 }
 
 /** A file's text, or `undefined` when it is binary or too large to read. */
-export function textOf(file: PackageFile): string | undefined {
+export function textOf(path: string): string | undefined {
   let buffer: Buffer;
   try {
-    if (statSync(file.absolute).size > MAX_TEXT_BYTES) return undefined;
-    buffer = readFileSync(file.absolute);
+    if (statSync(path).size > MAX_TEXT_BYTES) return undefined;
+    buffer = readFileSync(path);
   } catch {
     return undefined;
   }

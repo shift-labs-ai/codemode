@@ -133,6 +133,60 @@ describe("lintPackage", () => {
     assert.deepEqual(report.findings, []);
   });
 
+  it("a constant is followed wherever the rules read a value", async () => {
+    const header = (body: string) => lint({ "index.ts": actionDoing(body) });
+    assert.deepEqual(
+      rules(
+        await header(
+          "const AUTH = 'Basic static'; return { headers: { Authorization: AUTH } };",
+        ),
+      ),
+      [],
+    );
+    assert.deepEqual(
+      rules(
+        await header(
+          "const HEADER = 'Authorization'; const h = new Headers(); h.set(HEADER, input.t);",
+        ),
+      ),
+      ["credential/by-hand"],
+    );
+    const typed = await lint({
+      "index.ts": breaking(
+        `inputSchema: { type: "object", properties: { item: { type: "string" } }, additionalProperties: false }`,
+        "inputSchema: { type: OBJECT, properties: { item: { type: 'string' } } }",
+      ).replace(
+        "const credential",
+        'const OBJECT = "object";\nconst credential',
+      ),
+    });
+    assert.deepEqual(rules(typed), ["action/input-open"]);
+    const field = await lint({
+      "index.ts": breaking(
+        'local: { secret: "apiKey" }',
+        "local: { secret: KEY_FIELD }",
+      )
+        .replace(
+          "const credential",
+          'const KEY_FIELD = "apiKey";\nconst credential',
+        )
+        .replace(
+          'path: "orders" }),',
+          "path: ctx.connection.config.apiKey }),",
+        ),
+    });
+    assert.deepEqual(rules(field), ["credential/by-hand"]);
+    const spawning = await lint({
+      "index.ts": `const CP = "node:child_process";\nconst { spawn } = require(CP);\n${CLEAN}`,
+    });
+    assert.deepEqual(rules(spawning), ["source/subprocess"]);
+    const named = await lint({
+      "index.ts":
+        'const NAME = "orders";\nexport default { name: NAME, version: "1", actions: build() };\n',
+    });
+    assert.equal(named.plugins[0]?.name, "orders");
+  });
+
   describe("what a plugin declares", () => {
     const cases: Array<[string, string, string]> = [
       [
@@ -266,11 +320,9 @@ describe("lintPackage", () => {
       assert.equal(report.ok, true);
     });
 
-    describe("an input built from other files of the package", () => {
+    describe("an input built in other code", () => {
       const LIST_INPUT =
         "t.Object({ limit: t.Optional(t.Integer()) }, { additionalProperties: false })";
-      const withInput = (input: string, files: Record<string, string>) =>
-        lint({ "index.ts": breaking(LIST_INPUT, input), ...files });
       const STRICT_FILE = {
         "schemas.ts":
           "export const STRICT = { additionalProperties: false } as const;\nexport const LOOSE = { description: 'any' };\n",
@@ -437,15 +489,17 @@ describe("lintPackage", () => {
         assert.deepEqual(report.findings, []);
       });
 
-      it("lists an input whose options come from outside the package as not checked, and survives an import cycle", async () => {
-        const outside = await withInput("t.Object({}, STRICT)", {});
-        const fromOutside = await lint({
+      it("lists an input whose options it cannot find as not checked, and survives an import cycle", async () => {
+        const undeclared = await lint({
+          "index.ts": breaking(LIST_INPUT, "t.Object({}, STRICT)"),
+        });
+        const missingFile = await lint({
           "index.ts": importing(
             "STRICT",
             "../../_shared/schemas.js",
           )("t.Object({}, STRICT)"),
         });
-        for (const report of [outside, fromOutside]) {
+        for (const report of [undeclared, missingFile]) {
           assert.deepEqual(rules(report), ["lint/unresolved"]);
           assert.match(report.findings[0]?.message ?? "", /\(order\.list\)/);
         }

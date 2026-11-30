@@ -38,7 +38,7 @@ export interface SourceFacts {
   setsCredential: boolean;
   /** The connection fields a `staticCredential`'s `local` names. */
   credentialFields: string[];
-  /** Credential target base URLs written as literals. */
+  /** Credential target base URLs the source fixes, through constants and imports. */
   credentialTargets: Array<{ url: string; line: number }>;
   /** A credential whose targets are computed from config. */
   computedTargets: boolean;
@@ -101,10 +101,10 @@ const PLACEHOLDER =
 
 /**
  * A parsed source file and the names it binds, imports and exports, so
- * that a read in one file can follow an import into another file of the
- * same package.
+ * that a read in one file can follow an import into another file.
  */
 export interface SourceModule {
+  /** Relative to the package; absolute for a file outside it, read only to resolve names. */
   file: string;
   /** Why the file could not be parsed; nothing else is set then. */
   parseError?: string;
@@ -118,7 +118,7 @@ export interface SourceModule {
   exports: Map<string, string | Binding>;
   /** Modules re-exported whole: `export * from "./schemas.js"`. */
   exportsAll: string[];
-  /** The package's module a relative specifier names; set once every file is parsed. */
+  /** The module a relative specifier names, in the package or outside it; set once every file is parsed. */
   link?: (specifier: string) => SourceModule | undefined;
 }
 
@@ -443,7 +443,8 @@ function resolve(
     const local = module.constants.get(value.name);
     if (local) return resolve(local, steps + 1);
     const imported = module.imports.get(value.name);
-    return imported
+    // A namespace stands for no single value; its members resolve below.
+    return imported && imported.name !== "*"
       ? resolve(exported(module, imported, steps), steps + 1)
       : undefined;
   }
@@ -539,7 +540,9 @@ function exportOf(facts: SourceFacts, declaration: B.Node): void {
       const name = value.properties.find(
         (p) => p.type === "ObjectProperty" && keyName(p) === "name",
       ) as B.ObjectProperty | undefined;
-      facts.objectName = name ? fixedString(name.value as B.Node) : undefined;
+      facts.objectName = name
+        ? fixedString(resolve(name.value as B.Node))
+        : undefined;
       return;
     }
     default:
@@ -637,7 +640,7 @@ function callOf(
   node: B.CallExpression | B.OptionalCallExpression | B.ImportExpression,
 ): void {
   if (node.type === "ImportExpression") {
-    const module = fixedString(node.source);
+    const module = fixedString(resolve(node.source));
     if (module) importOf(facts, module, line(node));
     return;
   }
@@ -648,7 +651,7 @@ function callOf(
     (callee.type === "Identifier" && callee.name === "require") ||
     callee.type === "Import"
   ) {
-    const module = fixedString(node.arguments[0] as B.Node);
+    const module = fixedString(resolve(node.arguments[0] as B.Node));
     if (module) importOf(facts, module, line(node));
     return;
   }
@@ -705,7 +708,7 @@ function callOf(
     case "setHeader":
     case "header": {
       // headers.set("Authorization", token)
-      const name = fixedString(args[0]);
+      const name = fixedString(resolve(args[0]));
       if (name && AUTHORIZATION.test(name) && args[1] && builtHeader(args[1]))
         facts.authHeaders.push(line(node));
       return;
@@ -733,7 +736,8 @@ function credentialOf(facts: SourceFacts, arg: B.Node | undefined): void {
 }
 
 /** The config fields a `local` part reads: `"apiKey"`, `{ field }`, `{ concat: [...] }`. */
-function fieldNamesOf(node: B.Node): string[] {
+function fieldNamesOf(part: B.Node): string[] {
+  const node = resolve(part) ?? part;
   const fixed = fixedString(node);
   if (fixed !== undefined) return [fixed];
   if (node.type !== "ObjectExpression") return [];
@@ -742,7 +746,7 @@ function fieldNamesOf(node: B.Node): string[] {
     if (property.type !== "ObjectProperty") continue;
     const key = keyName(property);
     if (key === "field") {
-      const field = fixedString(property.value as B.Node);
+      const field = fixedString(resolve(property.value as B.Node));
       if (field) out.push(field);
     }
     if (key === "concat" && property.value.type === "ArrayExpression")
@@ -781,9 +785,8 @@ function fieldsOf(node: B.Node | undefined): string[] {
   const properties = node.properties.find(
     (p) => p.type === "ObjectProperty" && keyName(p) === "properties",
   ) as B.ObjectProperty | undefined;
-  if (properties?.value.type === "ObjectExpression")
-    return keysOf(properties.value);
-  return keysOf(node);
+  const fields = properties && resolve(properties.value as B.Node);
+  return keysOf(fields?.type === "ObjectExpression" ? fields : node);
 }
 
 function keysOf(node: B.ObjectExpression): string[] {
@@ -886,7 +889,7 @@ function inputOf(node: B.Node | undefined, steps = 0): ActionFact["input"] {
   ) as B.ObjectProperty | undefined;
   if (type) {
     // A JSON Schema written out; only an object one has fields to close.
-    const kind = fixedString(type.value as B.Node);
+    const kind = fixedString(resolve(type.value as B.Node));
     if (kind === undefined) return "unknown";
     if (kind !== "object") return "closed";
     return closedBy(node) ?? "open";
@@ -978,29 +981,23 @@ function additionalOf(
   value: B.Node | undefined,
 ): "closed" | "open" | "unknown" {
   if (!value) return "unknown";
-  if (falseLiteral(value)) return "closed";
-  if (
-    (value.type === "BooleanLiteral" && value.value) ||
-    (value.type === "UnaryExpression" &&
-      value.operator === "!" &&
-      value.argument.type === "NumericLiteral" &&
-      value.argument.value === 0) ||
-    value.type === "ObjectExpression" ||
-    value.type === "CallExpression"
-  )
-    return "open";
-  return "unknown";
+  const flag = booleanOf(value);
+  if (flag !== undefined) return flag ? "open" : "closed";
+  return value.type === "ObjectExpression" || value.type === "CallExpression"
+    ? "open"
+    : "unknown";
 }
 
-/** `false`, or `!1` as minifiers write it. */
-function falseLiteral(node: B.Node): boolean {
-  return (
-    (node.type === "BooleanLiteral" && node.value === false) ||
-    (node.type === "UnaryExpression" &&
-      node.operator === "!" &&
-      node.argument.type === "NumericLiteral" &&
-      node.argument.value === 1)
-  );
+/** A boolean the code writes: `true`, `false`, or `!0` and `!1` as minifiers write them. */
+function booleanOf(node: B.Node): boolean | undefined {
+  if (node.type === "BooleanLiteral") return node.value;
+  if (
+    node.type === "UnaryExpression" &&
+    node.operator === "!" &&
+    node.argument.type === "NumericLiteral"
+  )
+    return !node.argument.value;
+  return undefined;
 }
 
 function memberOf(
@@ -1055,7 +1052,10 @@ function propertyOf(facts: SourceFacts, node: B.ObjectProperty): void {
   const value = node.value as B.Node;
   if (AUTHORIZATION.test(key) && builtHeader(value))
     facts.authHeaders.push(line(node));
-  if (key === "rejectUnauthorized" && falseLiteral(value))
+  if (
+    key === "rejectUnauthorized" &&
+    booleanOf(resolve(value) ?? value) === false
+  )
     facts.tlsDisabled.push(line(node));
   secretLiteral(facts, key, value);
 }
@@ -1086,10 +1086,9 @@ const NOT_A_HEADER = new Set([
 ]);
 
 /** An `Authorization` value the code builds: not a fixed string, and something a header can hold. */
-function builtHeader(value: B.Node): boolean {
-  return (
-    fixedString(value) === undefined && !NOT_A_HEADER.has(unwrap(value).type)
-  );
+function builtHeader(node: B.Node): boolean {
+  const value = resolve(node) ?? unwrap(node);
+  return fixedString(value) === undefined && !NOT_A_HEADER.has(value.type);
 }
 
 /**

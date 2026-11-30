@@ -1,13 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import {
-  dirname,
-  isAbsolute,
-  join,
-  posix,
-  relative,
-  resolve,
-  sep,
-} from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { bundledPluginNames } from "../packages/manager.js";
 import { readPackageManifest } from "../packages/manifest.js";
 import { accessProblem, writeVerbOf } from "./access.js";
@@ -16,6 +8,7 @@ import {
   installScripts,
   type PackageJson,
   packageFiles,
+  packagePath,
   readJson,
   SOURCE_FILE,
   textOf,
@@ -159,9 +152,11 @@ function packageOf(module: string): string {
  * Check a plugin package against what a plugin must be to run for other
  * people, by reading it: its package.json, every file it ships, and the
  * syntax tree of its source. No code of the package is loaded or run, so
- * any package can be checked anywhere. What the source computes at run
- * time (actions registered in a loop, targets built from config) is not
- * read, and the report says so with an `info` finding.
+ * any package can be checked anywhere. A value is followed to where it
+ * is written, across the package's files and the files its imports reach.
+ * What the source computes at run time (actions registered in a loop,
+ * targets built from config, an input no read can follow) is not read,
+ * and the report says so with an `info` finding.
  */
 export async function lintPackage(
   packageDir: string,
@@ -217,7 +212,7 @@ export async function lintPackage(
 
   const modules = new Map<string, SourceModule>();
   for (const file of files) {
-    const text = textOf(file);
+    const text = textOf(file.absolute);
     if (text === undefined) continue;
     for (const hit of await secretsIn(text))
       add({
@@ -235,10 +230,8 @@ export async function lintPackage(
   const sources = new Map<string, SourceFacts>();
   for (const [path, module] of modules) sources.set(path, readSource(module));
 
-  const entries = manifest.pluginPaths.map((path) =>
-    relative(dir, path).split("\\").join("/"),
-  );
-  const owners = attribute(entries, sources);
+  const entries = manifest.pluginPaths.map((path) => packagePath(dir, path));
+  const owners = attribute(entries, sources, modules);
   const plugins: LintedPlugin[] = [];
   for (const entry of entries) {
     const own = [...sources.values()].filter((facts) =>
@@ -579,6 +572,7 @@ function checkSource(
 function attribute(
   entries: string[],
   sources: Map<string, SourceFacts>,
+  modules: Map<string, SourceModule>,
 ): Map<string, Set<string>> {
   const owners = new Map<string, Set<string>>();
   const own = (file: string, entry: string) => {
@@ -599,8 +593,8 @@ function attribute(
       seen.add(file);
       own(file, entry);
       for (const specifier of sources.get(file)?.imports ?? []) {
-        const target = resolveImport(file, specifier, sources);
-        if (target) queue.push(target);
+        const target = modules.get(file)?.link?.(specifier)?.file;
+        if (target !== undefined) queue.push(target);
       }
     }
   }
@@ -617,16 +611,6 @@ function importCandidates(base: string): string[] {
     ),
     ...["ts", "js", "mjs", "cjs"].map((ext) => `${base}/index.${ext}`),
   ];
-}
-
-/** A relative import as the package file it names. */
-function resolveImport(
-  from: string,
-  specifier: string,
-  sources: ReadonlyMap<string, unknown>,
-): string | undefined {
-  const base = posix.normalize(posix.join(posix.dirname(from), specifier));
-  return importCandidates(base).find((candidate) => sources.has(candidate));
 }
 
 /** The most files outside the package that resolving its imports reads. */
@@ -647,19 +631,18 @@ async function linkModules(
     isAbsolute(module.file) ? module.file : join(dir, module.file);
   const inPackage = (path: string) =>
     path === dir || path.startsWith(dir + sep);
-  const find = (module: SourceModule, specifier: string) => {
-    if (!specifier.startsWith(".")) return undefined;
-    if (!isAbsolute(module.file)) {
-      const inside = resolveImport(module.file, specifier, modules);
-      if (inside !== undefined) return modules.get(inside);
-    }
-    const base = resolve(dirname(absolute(module)), specifier);
-    for (const candidate of importCandidates(base)) {
-      const found = outside.get(candidate);
-      if (found) return found;
-    }
-    return undefined;
-  };
+  /** The files a relative import from a module may name, as absolute paths. */
+  const candidates = (module: SourceModule, specifier: string) =>
+    importCandidates(resolve(dirname(absolute(module)), specifier));
+  /** A package file by its absolute path, or a file already read outside it. */
+  const known = (path: string) =>
+    modules.get(packagePath(dir, path)) ?? outside.get(path);
+  const find = (module: SourceModule, specifier: string) =>
+    specifier.startsWith(".")
+      ? candidates(module, specifier)
+          .map(known)
+          .find((found) => found !== undefined)
+      : undefined;
   const specifiers = (module: SourceModule) => [
     ...[...module.imports.values()].map((binding) => binding.from),
     ...[...module.exports.values()].flatMap((entry) =>
@@ -669,12 +652,12 @@ async function linkModules(
   ];
 
   const queue = [...modules.values()];
-  while (queue.length && outside.size < MAX_OUTSIDE_FILES) {
+  while (queue.length) {
     const module = queue.pop() as SourceModule;
     for (const specifier of specifiers(module)) {
+      if (outside.size >= MAX_OUTSIDE_FILES) break;
       if (!specifier.startsWith(".") || find(module, specifier)) continue;
-      const base = resolve(dirname(absolute(module)), specifier);
-      const path = importCandidates(base).find(
+      const path = candidates(module, specifier).find(
         (candidate) =>
           !inPackage(candidate) &&
           SOURCE_FILE.test(candidate) &&
@@ -682,13 +665,7 @@ async function linkModules(
           statSync(candidate).isFile(),
       );
       if (path === undefined) continue;
-      const text = textOf({
-        path,
-        absolute: path,
-        source: true,
-        test: false,
-        hidden: false,
-      });
+      const text = textOf(path);
       if (text === undefined) continue;
       const found = await parseSource(path, text);
       outside.set(path, found);

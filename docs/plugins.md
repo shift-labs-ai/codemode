@@ -305,7 +305,7 @@ codemode lint ./orders
 
 `codemode lint` reads a plugin folder or package and never runs it: it reads `package.json`, every file the package ships, and the syntax tree of its source. Any package can be checked on any machine. It exits with 1 when any finding is an error.
 
-A value is followed to where it is written: through constants, imports and re-exports, properties of objects, spreads, both branches of a condition, and helpers that return it. An input built as `t.Object(fields, STRICT)` with `STRICT` imported from another file is judged as closed. An import that leaves the package, such as a monorepo's shared folder, is followed to read names only; that file is not checked as the package's code.
+A value is followed to where it is written: through constants, imports and re-exports, properties of objects, spreads, both branches of a condition, every member of a union, and helpers whose body returns it. An input built as `t.Object(fields, STRICT)` with `STRICT` imported from another file is judged as closed. An import that leaves the package, such as a monorepo's shared folder, is followed to read names only; that file is not checked as the package's code. What cannot be followed is listed under `lint/unresolved`.
 
 A plugin passes when each person's login comes from their connection and reaches the API through the credential helpers, as [Authenticate requests](#authenticate-requests) describes. That is what lets every person use their own account.
 
