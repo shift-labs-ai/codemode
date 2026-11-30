@@ -66,6 +66,13 @@ export interface LintOptions {
    * names, which select their connections and so their credentials.
    */
   reservedNames?: ReadonlySet<string>;
+  /**
+   * The level a host gives a rule, or `"off"` to drop it. A host that
+   * names a plugin after its folder turns `plugin/name` off; one that
+   * supplies typebox to plugins makes `package/host-module-dependency` a
+   * warning until it does. A package's own exemptions apply after these.
+   */
+  levels?: Readonly<Record<string, LintLevel | "off">>;
 }
 
 /** Where each finding's remedy is written down. */
@@ -163,7 +170,7 @@ export async function lintPackage(
     manifest = readPackageManifest(dir, dir);
   } catch (error) {
     add({ rule: "load/failed", level: "error", message: messageOf(error) });
-    return report(findings, [], allowances(pkg));
+    return report(findings, [], allowances(pkg), options.levels);
   }
   for (const module of manifest.bundledHostModules)
     add({
@@ -226,7 +233,7 @@ export async function lintPackage(
   if (loose.length)
     checkSource(undefined, loose, credentialFieldsOf(loose), add);
 
-  return report(findings, plugins, allowances(pkg));
+  return report(findings, plugins, allowances(pkg), options.levels);
 }
 
 /** One plugin: its declarations, its actions, and the source rules over its files. */
@@ -590,16 +597,23 @@ function resolveImport(
 }
 
 /**
- * The report: one finding per cause, with every action it concerns, and a
- * rule the package allows turned into a warning that says why.
+ * The report: one finding per cause, with every action it concerns, each
+ * at the level the host gives its rule, and a rule the package allows
+ * turned into a warning that says why.
  */
 function report(
   findings: LintFinding[],
   plugins: LintedPlugin[],
   allowed: ReadonlyMap<string, string> = new Map(),
+  levels: Readonly<Record<string, LintLevel | "off">> = {},
 ): LintReport {
   const merged = new Map<string, LintFinding>();
-  for (const finding of findings) {
+  for (const found of findings) {
+    const level = Object.hasOwn(levels, found.rule)
+      ? levels[found.rule]
+      : undefined;
+    if (level === "off") continue;
+    const finding = level ? { ...found, level } : found;
     const key = JSON.stringify([
       finding.rule,
       finding.plugin,

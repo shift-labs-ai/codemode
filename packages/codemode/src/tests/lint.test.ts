@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { lintPackage as lintFromIndex } from "../index.js";
 import { type LintReport, lintPackage } from "../lint/lint.js";
 
 const made: string[] = [];
@@ -494,6 +495,36 @@ describe("lintPackage", () => {
         "eval",
         "raw network",
       ]);
+    });
+  });
+
+  describe("in a host", () => {
+    it("is the same call from the package's public entry", () => {
+      assert.equal(lintFromIndex, lintPackage);
+    });
+
+    it("gives a rule the level the host chooses, or drops it", async () => {
+      const dir = pkg({
+        "package.json": PACKAGE,
+        "index.ts": breaking('rl.setName("orders");', ""),
+      });
+      assert.deepEqual(rules(await lintPackage(dir), "error"), ["plugin/name"]);
+      const demoted = await lintPackage(dir, {
+        levels: { "plugin/name": "warning" },
+      });
+      assert.deepEqual(rules(demoted, "warning"), ["plugin/name"]);
+      assert.equal(demoted.ok, true);
+      const dropped = await lintPackage(dir, {
+        levels: { "plugin/name": "off" },
+      });
+      assert.deepEqual(dropped.findings, []);
+    });
+
+    it("checks a folder of a host's custom plugin, with no package.json", async () => {
+      const report = await lintPackage(
+        pkg({ "index.ts": actionDoing("return ctx.connection.config.token;") }),
+      );
+      assert.deepEqual(rules(report), ["credential/by-hand"]);
     });
   });
 

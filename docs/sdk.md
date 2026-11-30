@@ -345,6 +345,31 @@ The hook does not see a process a plugin starts itself with `node:child_process`
 
 `PackageManager` installs, updates, and loads plugin packages with storage, folders, the process runner, and trust supplied by the host. See [Embed the package manager](packages.md#embed-the-package-manager).
 
+## Check a plugin package
+
+`lintPackage(dir, options)` is the check behind [`codemode lint`](plugins.md#check-a-plugin). It reads a plugin folder or package and never loads or runs its code, so a host calls it in its own process, on any plugin, before it installs, publishes or loads one:
+
+```typescript
+import { lintPackage } from "@shiftlabs/codemode";
+
+const report = await lintPackage("/data/workspaces/sales/.codemode/plugins/orders", {
+  levels: { "plugin/name": "off" },
+});
+if (!report.ok) {
+  for (const finding of report.findings.filter((f) => f.level === "error"))
+    console.log(finding.rule, finding.file, finding.line, finding.message);
+}
+```
+
+| Option | Purpose |
+|---|---|
+| `reservedNames` | Names that make `name/reserved` fire. Default: the bundled plugins' names |
+| `levels` | The level a host gives a rule (`"error"`, `"warning"`, `"info"`), or `"off"` to drop it. A package's own exemptions apply after these |
+
+The report has `ok`, true when no finding is an error; `findings`, each with `rule`, `level`, `message`, and where known `plugin`, `actions`, `file`, `line` and every `locations` entry; and `plugins`, each plugin's name, version, entry file, actions by access, the actions its source registers by computed code (`unresolved`), the hosts its credential is declared for, and its `capabilities`: `subprocess`, `raw network`, `eval`. A finding never contains a secret's value.
+
+A folder with no `package.json` is checked as a plugin folder: its entry is `src/index.ts`, `src/index.js`, `index.ts` or `index.js`. The rules are in [Check a plugin](plugins.md#check-a-plugin).
+
 ## Install binaries
 
 `codemode.binaries` lists the binaries the instance's plugins declare, installs them, and removes them. `BinaryManager` does the work, with the folder, `fetch`, and the process runner supplied by the host. See [Embed the binary manager](binaries.md#embed-the-binary-manager).
