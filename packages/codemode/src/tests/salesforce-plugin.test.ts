@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import salesforce from "../../../codemode-plugins/salesforce/src/index.js";
-import { OAUTH_CALLBACK_URI, buildAuthUrl } from "../core/oauth.js";
+import { buildAuthUrl, OAUTH_CALLBACK_URI } from "../core/oauth.js";
 import { CredentialRegistry } from "../credentials/registry.js";
 import { createPluginAPI } from "../plugin/api.js";
 import type { ActionContext, PluginDef } from "../plugin/types.js";

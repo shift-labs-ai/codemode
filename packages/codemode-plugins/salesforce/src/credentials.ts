@@ -3,10 +3,10 @@ import {
   type CredentialDeclaration,
   type CredentialTarget,
   type CredentialType,
-  type OAuth2Definition,
   configChoice,
   grantSchema,
   httpsBase,
+  type OAuth2Definition,
   staticCredential,
 } from "@shiftlabs/codemode";
 
