@@ -140,10 +140,16 @@ async function authWith(
       },
     });
 
+    // The metadata a definition keeps from the token response is named
+    // for the connection fields it fills (Salesforce's `instance_url` →
+    // `instanceUrl`), so a definition may name only fields of the
+    // plugin's connection schema. Spread first: a mapping can never
+    // shadow the grant or the client.
     await addConnection(
       connectionName,
       plugin,
       {
+        ...tokens.metadata,
         clientId,
         clientSecret,
         refreshToken: tokens.refreshToken,
