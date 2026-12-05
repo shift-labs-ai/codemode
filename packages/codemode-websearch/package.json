@@ -11,7 +11,8 @@
     "exa",
     "tavily",
     "parallel",
-    "perplexity"
+    "perplexity",
+    "keenable"
   ],
   "codemode": {
     "plugins": [

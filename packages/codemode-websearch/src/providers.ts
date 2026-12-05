@@ -534,10 +534,41 @@ export const serpapi: SearchProvider = {
   ],
 };
 
+export const keenable: SearchProvider = {
+  name: "keenable",
+  env: "KEENABLE_API_KEY",
+  key: { header: "X-API-Key" },
+  baseUrl: "https://api.keenable.ai/v1/",
+  method: "POST",
+  path: "search",
+  // Keenable takes one `site`, so a search for several sites is one it cannot
+  // filter, and the plugin sends it elsewhere. It takes no country or language.
+  params: (search) => ({
+    query: search.query,
+    max_results: search.numResults,
+    site:
+      search.includeDomains?.length === 1
+        ? search.includeDomains[0]
+        : undefined,
+    exclude_domains: search.excludeDomains,
+    published_after: search.publishedAfter,
+  }),
+  results: (answer) =>
+    list(object(answer).results).map((r) =>
+      result({
+        title: text(r.title) || text(r.url),
+        url: text(r.url),
+        content: text(r.snippet),
+        publishedDate: r.published_at,
+      }),
+    ),
+};
+
 /**
  * Every provider, in the order one is chosen when the connection names none:
  * providers with an index of their own, then those that read pages for a
- * search, then those that return Google's results.
+ * search, then those that return Google's results. Keenable comes last, so
+ * adding it changes no choice an existing set of keys makes.
  */
 export const PROVIDERS: SearchProvider[] = [
   parallel,
@@ -552,4 +583,5 @@ export const PROVIDERS: SearchProvider[] = [
   perplexity,
   serper,
   serpapi,
+  keenable,
 ];
