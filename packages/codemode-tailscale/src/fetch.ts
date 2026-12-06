@@ -16,12 +16,7 @@ import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
 import { connect as tlsConnect } from "node:tls";
-
-export type Dial = (
-  host: string,
-  port: number,
-  signal?: AbortSignal,
-) => Promise<Duplex>;
+import type { Network } from "@shiftlabs/codemode";
 
 /** An agent that hands `node:http` one stream already open. */
 function agentOver(stream: Duplex, secure: boolean): HttpAgent {
@@ -66,7 +61,7 @@ function headersOf(init: RequestInit | undefined, request?: Request): Headers {
  * the URL's own name stays the TLS server name and the `Host` header.
  */
 export function fetchOver(
-  dial: Dial,
+  dial: Network["dial"],
   resolve: (hostname: string) => Promise<string>,
 ): typeof globalThis.fetch {
   const fetch = async (
@@ -91,7 +86,7 @@ export function fetchOver(
       headers.set("content-length", String(body.length));
 
     const address = await resolve(url.hostname.replace(/^\[|\]$/g, ""));
-    let stream = await dial(address, port, signal);
+    let stream = await dial(address, port, { signal });
     if (secure) {
       const raw = stream;
       stream = await new Promise<Duplex>((done, fail) => {

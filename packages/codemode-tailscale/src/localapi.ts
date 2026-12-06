@@ -5,7 +5,7 @@
  * its connections.
  *
  * Two calls are used: `status`, to know the node is up and which devices
- * the tailnet has, and `dial`, which asks the node for a TCP stream to a
+ * the tailnet has, and `localDial`, which asks the node for a TCP stream to a
  * device. The dial is the one `tailscale nc` makes: an HTTP upgrade to
  * `ts-dial` that hands the socket over as the stream once it answers 101.
  */
@@ -240,7 +240,7 @@ export async function logout(socketPath: string): Promise<void> {
  * A TCP stream to `host:port` through the node. Answers the socket to
  * tailscaled itself, which carries the stream once the node has dialed.
  */
-export async function dial(
+export async function localDial(
   socketPath: string,
   host: string,
   port: number,

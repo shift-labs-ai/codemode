@@ -38,14 +38,13 @@ import type { Duplex } from "node:stream";
 import {
   type BinaryDeclarations,
   type BinaryManager,
-  type DialOptions,
   type Network,
   NetworkRefused,
 } from "@shiftlabs/codemode";
-import { type Dial, fetchOver } from "./fetch.js";
+import { fetchOver } from "./fetch.js";
 import {
   LocalApiError,
-  dial as localDial,
+  localDial,
   logout,
   type NodeStatus,
   status,
@@ -510,7 +509,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     await rm(socketPath, { force: true });
   }
 
-  async function addressOf(host: string): Promise<string> {
+  async function requireDevice(host: string): Promise<string> {
     await ensure();
     let address = lastStatus ? deviceAddress(lastStatus, host) : undefined;
     if (!address) {
@@ -535,7 +534,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       await ensure();
       return host;
     }
-    if (!options.exitNode) return addressOf(host);
+    if (!options.exitNode) return requireDevice(host);
     await ensure();
     const device = deviceAddress(lastStatus ?? {}, host);
     if (device) return device;
@@ -550,11 +549,11 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     return host;
   }
 
-  const dialChecked: Dial = async (host, port, signal) => {
+  const dialChecked: Network["dial"] = async (host, port, dialOptions) => {
     const address = await targetOf(host);
     let stream: Duplex;
     try {
-      stream = await localDial(socketPath, address, port, signal);
+      stream = await localDial(socketPath, address, port, dialOptions?.signal);
     } catch (error) {
       const detail =
         error instanceof LocalApiError ? error.message : String(error);
@@ -575,8 +574,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
 
   return {
     fetch: fetchOver(dialChecked, targetOf),
-    dial: (host: string, port: number, dialOptions?: DialOptions) =>
-      dialChecked(host, port, dialOptions?.signal),
+    dial: dialChecked,
     // Without an exit node every host reached is a device of the tailnet,
     // which Tailscale encrypts to end to end. With one, only those are:
     // the rest travels the internet past the exit node.

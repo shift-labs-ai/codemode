@@ -34,7 +34,7 @@ import {
   tailscale,
   upArgs,
 } from "../src/index.js";
-import { dial, LocalApiError, status } from "../src/localapi.js";
+import { LocalApiError, localDial, status } from "../src/localapi.js";
 
 const STATUS = {
   BackendState: "Running",
@@ -135,7 +135,7 @@ describe("the LocalAPI", () => {
   });
 
   it("dials by upgrading to ts-dial, and the socket carries the stream", async () => {
-    const stream = await dial(socketPath, "100.101.2.2", 5432);
+    const stream = await localDial(socketPath, "100.101.2.2", 5432);
     assert.deepEqual(dials.at(-1), { host: "100.101.2.2", port: "5432" });
     stream.write(
       "GET /direct HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n",
@@ -150,7 +150,7 @@ describe("the LocalAPI", () => {
 
   it("reports a refused dial with the node's words", async () => {
     await assert.rejects(
-      dial(socketPath, "100.99.99.99", 1),
+      localDial(socketPath, "100.99.99.99", 1),
       (e) =>
         e instanceof LocalApiError &&
         e.status === 502 &&
@@ -161,7 +161,7 @@ describe("the LocalAPI", () => {
 
 describe("fetch over dialed streams", () => {
   const fetch = fetchOver(
-    (host, port, signal) => dial(socketPath, host, port, signal),
+    (host, port, options) => localDial(socketPath, host, port, options?.signal),
     async (host) =>
       deviceAddress(STATUS, host) ??
       Promise.reject(new Error(`${host} is not a device`)),
