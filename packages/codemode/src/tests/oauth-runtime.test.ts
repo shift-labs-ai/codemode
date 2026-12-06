@@ -700,6 +700,34 @@ describe("OAuth2 definitions and protocol runtime", () => {
     );
   });
 
+  it("sends the CLI compatibility exchange through the host's fetch when it passes one", async () => {
+    globalThis.fetch = mock(() => {
+      throw new Error("the global fetch is not the host's");
+    });
+    const sent: string[] = [];
+    const tokens = await exchangeAuthCode(
+      {
+        authUrl: "https://auth.example/authorize",
+        tokenUrl: "https://auth.example/token",
+        scopes: ["read"],
+      },
+      {
+        clientId: "client",
+        clientSecret: "secret",
+        code: "code",
+        redirectUri: code.redirectUri,
+      },
+      {
+        fetch: async (input) => {
+          sent.push(input instanceof Request ? input.url : input.toString());
+          return Response.json({ access_token: "via-host" });
+        },
+      },
+    );
+    assert.deepEqual(tokens, { accessToken: "via-host" });
+    assert.deepEqual(sent, ["https://auth.example/token"]);
+  });
+
   it("keeps the CLI compatibility API on the same decoder and protected URL builder", async () => {
     globalThis.fetch = mock(() =>
       Response.json({ access_token: "access-only" }),
