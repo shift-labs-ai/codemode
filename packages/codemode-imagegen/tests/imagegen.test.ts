@@ -700,9 +700,7 @@ describe("replicate", () => {
         () => ({
           id: "p-1",
           status: "succeeded",
-          output: [
-            `data:image/png;base64,${Buffer.from(PNG).toString("base64")}`,
-          ],
+          output: [`data:image/png;base64,${B64}`],
         }),
       ],
     ]);
