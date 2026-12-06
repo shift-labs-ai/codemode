@@ -17,10 +17,15 @@ const LOCALAPI_HOST = "local-tailscaled.sock";
 const MAX_HEADER_BYTES = 64 * 1024;
 
 export interface PeerStatus {
+  ID?: string;
   DNSName?: string;
   HostName?: string;
   TailscaleIPs?: string[];
   Online?: boolean;
+  /** Whether this peer offers itself as an exit node. */
+  ExitNodeOption?: boolean;
+  /** Whether this node uses this peer as its exit node now. */
+  ExitNode?: boolean;
 }
 
 export interface NodeStatus {
@@ -29,6 +34,8 @@ export interface NodeStatus {
   Peer?: Record<string, PeerStatus>;
   MagicDNSSuffix?: string;
   CurrentTailnet?: { MagicDNSSuffix?: string } | null;
+  /** The exit node this node is set to use, when one is set. */
+  ExitNodeStatus?: { ID?: string; Online?: boolean } | null;
 }
 
 /** A LocalAPI refusal: the node answered, with this status and text. */

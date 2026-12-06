@@ -247,6 +247,26 @@ export function isTailnetHost(
   return suffix !== "" && wanted.endsWith(`.${suffix}`);
 }
 
+/**
+ * Why the exit node cannot carry a call now, or undefined when it can.
+ * Tailscale removes an exit node's route once the device stops offering
+ * itself, and a userspace node then dials the host from this machine's
+ * own connection: a call must not be sent unless the exit node is set,
+ * online and offering itself, or it would leave from the server instead.
+ */
+export function exitNodeUnready(nodeStatus: NodeStatus): string | undefined {
+  const chosen = nodeStatus.ExitNodeStatus;
+  if (!chosen?.ID) return "no exit node is in use";
+  if (!chosen.Online) return "the exit node is offline";
+  const peer = Object.values(nodeStatus.Peer ?? {}).find(
+    (p) => p.ID === chosen.ID,
+  );
+  if (!peer) return "the exit node is not on the tailnet";
+  if (!peer.ExitNodeOption) return "the exit node stopped running as one";
+  if (!peer.ExitNode) return "this node is not routing through it";
+  return undefined;
+}
+
 /** Sends every non-tailnet host through `exitNode`. */
 export function exitNodeArgs(socketPath: string, exitNode: string): string[] {
   return [`--socket=${socketPath}`, "set", `--exit-node=${exitNode}`];
@@ -505,7 +525,17 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     }
     if (!options.exitNode) return addressOf(host);
     await ensure();
-    return deviceAddress(lastStatus ?? {}, host) ?? host;
+    const device = deviceAddress(lastStatus ?? {}, host);
+    if (device) return device;
+    // Checked right before each dial: the node would otherwise fall back
+    // to this machine's own connection the moment the exit node goes.
+    lastStatus = await status(socketPath);
+    const unready = exitNodeUnready(lastStatus);
+    if (unready)
+      throw new NetworkRefused(
+        `Tailscale (${name}): ${host} was not called, because ${unready} (${options.exitNode}). Calls to the internet go only through the exit node; turn it back on and try again.`,
+      );
+    return host;
   }
 
   async function dialChecked(

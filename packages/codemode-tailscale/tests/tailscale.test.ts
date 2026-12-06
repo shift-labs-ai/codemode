@@ -27,6 +27,7 @@ import {
   assertPrivateDir,
   deviceAddress,
   exitNodeArgs,
+  exitNodeUnready,
   isTailnetAddress,
   isTailnetHost,
   tailscale,
@@ -313,5 +314,52 @@ describe("an exit node", () => {
   it("without one, every host the network reaches is a device", () => {
     const network = tailscale({ ...base, dir: join(dir, "exit-b") });
     assert.equal(network.secures?.(new URL("http://orders-db:3000/")), true);
+  });
+});
+
+describe("an exit node that goes away", () => {
+  const live = {
+    ...STATUS,
+    ExitNodeStatus: { ID: "nPhone", Online: true },
+    Peer: {
+      ...STATUS.Peer,
+      phone: {
+        ID: "nPhone",
+        DNSName: "phone.tail1234.ts.net.",
+        TailscaleIPs: ["100.101.9.9"],
+        Online: true,
+        ExitNodeOption: true,
+        ExitNode: true,
+      },
+    },
+  };
+
+  it("carries a call only while set, online and offering itself", () => {
+    assert.equal(exitNodeUnready(live), undefined);
+    assert.match(
+      exitNodeUnready({ ...live, ExitNodeStatus: null }) ?? "",
+      /no exit node/,
+    );
+    assert.match(
+      exitNodeUnready({
+        ...live,
+        ExitNodeStatus: { ID: "nPhone", Online: false },
+      }) ?? "",
+      /offline/,
+    );
+    assert.match(
+      exitNodeUnready({
+        ...live,
+        Peer: {
+          ...live.Peer,
+          phone: { ...live.Peer.phone, ExitNodeOption: false, ExitNode: false },
+        },
+      }) ?? "",
+      /stopped running as one/,
+    );
+    assert.match(
+      exitNodeUnready({ ...live, Peer: STATUS.Peer }) ?? "",
+      /not on the tailnet/,
+    );
   });
 });
