@@ -12,7 +12,9 @@
  *     tailnet's devices, and anything else is refused before any dial;
  *   - a node starts only in a folder no other user may enter;
  *   - with an exit node, plain http is allowed to tailnet devices only:
- *     the rest crosses the internet past the exit node;
+ *     the rest crosses the internet past the exit node, and a device's
+ *     name is known from the running node, so the first call to one by
+ *     name goes through;
  *   - the node itself, run by stand-in programs: it starts on the first
  *     call and signs in with the key from a file, carries a signed plain-
  *     http request to a device, refuses a non-device before dialing,
@@ -75,6 +77,23 @@ const STATUS = {
       DNSName: "ops-grafana.tail1234.ts.net.",
       TailscaleIPs: ["100.101.3.3"],
       Online: true,
+    },
+  },
+};
+
+/** A tailnet whose node routes through the device `phone`, online and offering itself. */
+const EXIT_LIVE = {
+  ...STATUS,
+  ExitNodeStatus: { ID: "nPhone", Online: true },
+  Peer: {
+    ...STATUS.Peer,
+    phone: {
+      ID: "nPhone",
+      DNSName: "phone.tail1234.ts.net.",
+      TailscaleIPs: ["100.101.9.9"],
+      Online: true,
+      ExitNodeOption: true,
+      ExitNode: true,
     },
   },
 };
@@ -495,21 +514,7 @@ describe("an exit node", () => {
 });
 
 describe("an exit node that goes away", () => {
-  const live = {
-    ...STATUS,
-    ExitNodeStatus: { ID: "nPhone", Online: true },
-    Peer: {
-      ...STATUS.Peer,
-      phone: {
-        ID: "nPhone",
-        DNSName: "phone.tail1234.ts.net.",
-        TailscaleIPs: ["100.101.9.9"],
-        Online: true,
-        ExitNodeOption: true,
-        ExitNode: true,
-      },
-    },
-  };
+  const live = EXIT_LIVE;
 
   it("carries a call only while set, online and offering itself", () => {
     assert.equal(exitNodeUnready(live), undefined);
@@ -566,23 +571,6 @@ describe("choosing the exit node", () => {
     assert.ok(!exitNodeNotSeenYet(""));
   });
 });
-
-/** A tailnet whose node routes through the device `phone`, online and offering itself. */
-const EXIT_LIVE = {
-  ...STATUS,
-  ExitNodeStatus: { ID: "nPhone", Online: true },
-  Peer: {
-    ...STATUS.Peer,
-    phone: {
-      ID: "nPhone",
-      DNSName: "phone.tail1234.ts.net.",
-      TailscaleIPs: ["100.101.9.9"],
-      Online: true,
-      ExitNodeOption: true,
-      ExitNode: true,
-    },
-  },
-};
 
 describe("a node of its own, run by stand-in Tailscale programs", () => {
   let bin: string;
@@ -748,11 +736,13 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
   });
 
   it("with an exit node, sends a non-tailnet host only while the exit node carries it", async () => {
-    const live = EXIT_LIVE;
     const { network, folder, events } = node(
       { exitNode: "phone" },
       {
-        status: { ...live, ExitNodeStatus: { ID: "nPhone", Online: false } },
+        status: {
+          ...EXIT_LIVE,
+          ExitNodeStatus: { ID: "nPhone", Online: false },
+        },
         routes: { [`example.com:${targetPort}`]: targetPort },
       },
     );
@@ -769,7 +759,7 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
       events().some((e) => /tailscale .* set --exit-node=phone/.test(e)),
     );
     standInConfig(folder, {
-      status: live,
+      status: EXIT_LIVE,
       routes: { [`example.com:${targetPort}`]: targetPort },
     });
     const res = await network.fetch(`http://example.com:${targetPort}/out`);

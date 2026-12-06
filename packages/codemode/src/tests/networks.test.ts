@@ -12,7 +12,8 @@
  *     reaches any network;
  *   - plain http is sent only to this machine or through a network that
  *     secures the hop to that host: refused on the internet and wherever
- *     `secures` says no, before any byte leaves;
+ *     `secures` says no, before any byte leaves, its answer waited on
+ *     when the network has to look;
  *   - a host that signs requests itself hears which network the call's
  *     connection names;
  *   - the requests a plugin makes without a credential (signed URLs,
