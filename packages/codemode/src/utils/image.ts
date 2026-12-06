@@ -50,8 +50,10 @@ export function imageDataUrl(image: {
  * They are in the URL itself, so nothing is fetched: media a provider
  * answers inline, or a caller passes inline, is read here, never through
  * the call's network, which takes http and https. Its size was bounded by
- * the answer or input that carried it. Empty media is refused. `subject`
- * names the caller in errors.
+ * the answer or input that carried it. The payload is base64 when the last
+ * parameter is `base64`, in any case, as the Fetch standard reads it, and
+ * percent-encoded otherwise. Empty media is refused. `subject` names the
+ * caller in errors.
  */
 export function readDataUrl(
   value: string,
@@ -64,9 +66,10 @@ export function readDataUrl(
   const payload = value.slice(comma + 1);
   let bytes: Buffer<ArrayBuffer>;
   try {
-    bytes = params.includes("base64")
-      ? Buffer.from(payload, "base64")
-      : Buffer.from(decodeURIComponent(payload));
+    bytes =
+      params.at(-1)?.trim().toLowerCase() === "base64"
+        ? Buffer.from(payload, "base64")
+        : Buffer.from(decodeURIComponent(payload));
   } catch {
     throw new Error(`${subject}: malformed data URL`);
   }

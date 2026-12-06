@@ -85,6 +85,48 @@ describe("an image's bytes for an API", () => {
     ])
       assert.throws(() => readDataUrl(bad, "fal"), /^Error: fal: /, bad);
   });
+
+  it("are base64 when the last parameter says so, in any case, and percent-encoded otherwise", () => {
+    const zero = Buffer.from([0]);
+    for (const value of [
+      "data:image/png;BASE64,AA==",
+      "data:image/png;Base64 ,AA==",
+      "data:image/png;charset=x;base64,AA==",
+    ])
+      assert.deepEqual(
+        readDataUrl(value, "fal"),
+        { bytes: zero, mimeType: "image/png" },
+        value,
+      );
+    // base64 that is not the last parameter is a parameter like any other.
+    assert.deepEqual(readDataUrl("data:text/plain;base64;x=y,AA==", "fal"), {
+      bytes: Buffer.from("AA=="),
+      mimeType: "text/plain",
+    });
+    assert.deepEqual(
+      readDataUrl("data:;base64,AA==", "fal").mimeType,
+      "application/octet-stream",
+    );
+  });
+
+  it("keep every byte of a one-byte payload and of multi-byte, combining and right-to-left text", () => {
+    assert.deepEqual(readDataUrl("data:,a", "fal").bytes, Buffer.from("a"));
+    const text = "€ שלום e\u0301";
+    assert.deepEqual(
+      readDataUrl(
+        `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`,
+        "fal",
+      ),
+      { bytes: Buffer.from(text), mimeType: "text/plain" },
+    );
+  });
+
+  it("refuse a payload that is no base64 at all as empty, never as bytes", () => {
+    assert.throws(
+      () => readDataUrl("data:image/png;base64,!!!!", "replicate"),
+      { message: "replicate: empty inline media" },
+    );
+  });
 });
 
 describe("readLocalImage", () => {
