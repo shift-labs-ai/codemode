@@ -514,39 +514,44 @@ describe("an exit node", () => {
 });
 
 describe("an exit node that goes away", () => {
-  const live = EXIT_LIVE;
-
   it("carries a call only while set, online and offering itself", () => {
-    assert.equal(exitNodeUnready(live), undefined);
+    assert.equal(exitNodeUnready(EXIT_LIVE), undefined);
     assert.match(
-      exitNodeUnready({ ...live, ExitNodeStatus: null }) ?? "",
+      exitNodeUnready({ ...EXIT_LIVE, ExitNodeStatus: null }) ?? "",
       /no exit node/,
     );
     assert.match(
       exitNodeUnready({
-        ...live,
+        ...EXIT_LIVE,
         ExitNodeStatus: { ID: "nPhone", Online: false },
       }) ?? "",
       /offline/,
     );
     assert.match(
       exitNodeUnready({
-        ...live,
+        ...EXIT_LIVE,
         Peer: {
-          ...live.Peer,
-          phone: { ...live.Peer.phone, ExitNodeOption: false, ExitNode: false },
+          ...EXIT_LIVE.Peer,
+          phone: {
+            ...EXIT_LIVE.Peer.phone,
+            ExitNodeOption: false,
+            ExitNode: false,
+          },
         },
       }) ?? "",
       /stopped running as one/,
     );
     assert.match(
-      exitNodeUnready({ ...live, Peer: STATUS.Peer }) ?? "",
+      exitNodeUnready({ ...EXIT_LIVE, Peer: STATUS.Peer }) ?? "",
       /not on the tailnet/,
     );
     assert.match(
       exitNodeUnready({
-        ...live,
-        Peer: { ...live.Peer, phone: { ...live.Peer.phone, ExitNode: false } },
+        ...EXIT_LIVE,
+        Peer: {
+          ...EXIT_LIVE.Peer,
+          phone: { ...EXIT_LIVE.Peer.phone, ExitNode: false },
+        },
       }) ?? "",
       /not routing through it/,
     );
