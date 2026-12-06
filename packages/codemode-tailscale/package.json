@@ -42,6 +42,12 @@
   "codemode": {
     "plugins": [
       "./src/plugin.ts"
-    ]
+    ],
+    "lint": {
+      "allow": {
+        "plugin/no-actions": "the tailnet plugin holds the login as a connection; the network the host starts with it carries every call, so it has no actions of its own",
+        "source/subprocess": "the network driver, run by the host and never by an action, starts tailscaled and tailscale; their lifetime is the node's, not one call's"
+      }
+    }
   }
 }
