@@ -199,6 +199,17 @@ describe("lintPackage", () => {
       "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\nasync function ping(ctx, url) { return networkFetch(ctx)(url); }\n${CLEAN}`,
     });
     assert.deepEqual(rules(throughNetwork), []);
+    // A fetch the code binds itself is its own, not the global one.
+    for (const own of [
+      "async function ping(ctx, url) { const fetch = networkFetch(ctx); return fetch(url); }",
+      "async function ping({ fetch }, url) { return fetch(url); }",
+      "function fetch(url) { return url; }\nconst pinged = fetch('x');",
+    ]) {
+      const report = await lint({
+        "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\n${own}\n${CLEAN}`,
+      });
+      assert.deepEqual(rules(report), [], own);
+    }
     const allowed = await lint({
       "index.ts": `// codemode-lint-allow network/raw-fetch: a default the plugin never uses\nconst fallback = (u) => fetch(u);\n${CLEAN}`,
     });

@@ -1,65 +1,61 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parseSource, readSource } from "../lint/source.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLUGINS = join(here, "..", "..", "..", "codemode-plugins");
 
 /**
- * Every request a bundled plugin makes goes through its call's network
- * (SHFT-3118): signed ones through its declared credential, whose transport
- * sends on the call's network, and credential-free ones (signed URLs,
- * public CDNs, public APIs) through `networkFetch(ctx)`. So no plugin file
- * calls the global `fetch`, or hands `globalThis.fetch` on, and a request
- * the host routed through a private network never leaves past it. The
- * `network/raw-fetch` lint rule says the same of any plugin's source.
+ * Every request a bundled plugin makes goes through its call's network:
+ * signed ones through its declared credential, whose transport sends on
+ * the call's network, and credential-free ones (signed URLs, public CDNs,
+ * public APIs) through `networkFetch(ctx)`. So no plugin file calls the
+ * global `fetch` or hands `globalThis.fetch` on, and a request the host
+ * routed through a private network never leaves past it. The files are
+ * read by the `network/raw-fetch` lint rule's own reader, so this test and
+ * `codemode lint` cannot disagree, and a place the rule allows with a
+ * reason (`codemode-lint-allow`) is allowed here too.
  */
 
-function pluginSources(): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(PLUGINS)) {
-    if (entry === "dist" || entry === "node_modules" || entry === "icons")
-      continue;
-    const dir = join(PLUGINS, entry);
-    if (!statSync(dir).isDirectory()) continue;
-    const roots = entry === "_shared" ? [dir] : [join(dir, "src")];
-    for (const root of roots) {
-      let names: string[];
-      try {
-        names = readdirSync(root);
-      } catch {
-        continue;
-      }
-      for (const name of names) {
-        if (!name.endsWith(".ts")) continue;
-        const full = join(root, name);
-        if (!statSync(full).isFile()) continue;
-        out.push(
-          entry === "_shared" ? `_shared/${name}` : `${entry}/src/${name}`,
-        );
-      }
-    }
-  }
-  return out.sort();
+const SKIPPED = new Set(["dist", "node_modules", "icons"]);
+
+/** Every plugin source file, at any depth, relative to the plugins folder. */
+function pluginSources(dir = PLUGINS): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory())
+      return SKIPPED.has(entry.name) ? [] : pluginSources(path);
+    return /\.(ts|tsx|js)$/.test(entry.name) && !/\.test\./.test(entry.name)
+      ? [relative(PLUGINS, path)]
+      : [];
+  });
 }
 
-/** `fetch(` as a call, not `options.fetch` or `networkFetch(`; or the global fetch handed on. */
-const RAW_FETCH = /(?<![.\w$])fetch\s*\(|\bglobalThis\.fetch\b/;
-
-function source(rel: string): string {
-  return readFileSync(join(PLUGINS, rel), "utf-8");
-}
-
-function filesWithRawFetch(): string[] {
-  return pluginSources().filter((rel) => RAW_FETCH.test(source(rel)));
+/** Each place a file sends past its call's network, less the ones it allows. */
+async function rawFetches(rel: string): Promise<string[]> {
+  const facts = readSource(
+    await parseSource(rel, readFileSync(join(PLUGINS, rel), "utf-8")),
+  );
+  return facts.rawFetch
+    .filter(
+      (line) =>
+        !facts.allows.some(
+          (allow) =>
+            allow.rule === "network/raw-fetch" &&
+            (line === allow.line || line === allow.line + 1),
+        ),
+    )
+    .map((line) => `${rel}:${line}`);
 }
 
 describe("every plugin request goes through its call's network", () => {
-  it("no plugin file calls the global fetch or hands it on", () => {
+  it("no plugin file calls the global fetch or hands it on", async () => {
+    const found = (await Promise.all(pluginSources().map(rawFetches))).flat();
     assert.deepEqual(
-      filesWithRawFetch(),
+      found,
       [],
       "send it through networkFetch(ctx), or through the plugin's declared credential",
     );

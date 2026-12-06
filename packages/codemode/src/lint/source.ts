@@ -96,10 +96,10 @@ export const CODEMODE_ACTION_BUILDERS: Readonly<
 /**
  * Codemode's own base-URL builders, by name, with the URL every call
  * makes, `*` standing for what the call is given. A test holds each entry
- * to the builder's behavior.
+ * to the builder's behavior. `httpsBase` passes an http URL from config
+ * through as it is: that is the transport's to refuse
+ * (`insecure_transport`), not the source's.
  */
-// `httpsBase` passes an http URL from config through as it is; that is
-// the transport's to refuse (`insecure_transport`), not the source's.
 export const CODEMODE_URL_BUILDERS: Readonly<Record<string, string>> = {
   httpsBase: "https://*",
 };
@@ -475,6 +475,44 @@ function loopOf(
   return undefined;
 }
 
+/**
+ * Whether a name is bound where it is used: imported, or declared by an
+ * enclosing function's parameters or by a variable or function of an
+ * enclosing block. A `fetch` bound so is the code's own, such as
+ * `const fetch = networkFetch(ctx)`, not the global one.
+ */
+function boundAt(id: B.Identifier): boolean {
+  if (moduleOf.get(id)?.imports.has(id.name)) return true;
+  for (let node = parents.get(id); node; node = parents.get(node)) {
+    if (
+      isFunction(node) &&
+      node.params.some((param) => namesIn(param).includes(id.name))
+    )
+      return true;
+    if (
+      (node.type === "BlockStatement" || node.type === "Program") &&
+      node.body.some((statement) => declares(statement, id.name))
+    )
+      return true;
+  }
+  return false;
+}
+
+/** Whether a statement declares `name`: a variable, or a function. */
+function declares(statement: B.Node, name: string): boolean {
+  const declaration =
+    statement.type === "ExportNamedDeclaration"
+      ? statement.declaration
+      : statement;
+  if (declaration?.type === "VariableDeclaration")
+    return declaration.declarations.some((declarator) =>
+      namesIn(declarator.id).includes(name),
+    );
+  return (
+    declaration?.type === "FunctionDeclaration" && declaration.id?.name === name
+  );
+}
+
 /** The names a module imports and exports. */
 function bindingsOf(module: SourceModule): void {
   for (const node of module.nodes) {
@@ -798,7 +836,7 @@ function callOf(
     return;
   }
   if (callee.type === "Identifier" && callee.name === "fetch") {
-    facts.rawFetch.push(line(node));
+    if (!boundAt(callee)) facts.rawFetch.push(line(node));
     return;
   }
   if (callee.type === "Identifier" && callee.name === "eval") {
