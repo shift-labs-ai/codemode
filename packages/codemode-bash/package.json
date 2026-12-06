@@ -32,7 +32,7 @@
   },
   "license": "MIT",
   "peerDependencies": {
-    "@shiftlabs/codemode": ">0.46.0"
+    "@shiftlabs/codemode": ">=0.48.0"
   },
   "devDependencies": {
     "@shiftlabs/codemode": "workspace:*",

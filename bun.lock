@@ -114,7 +114,7 @@
         "typescript": "^5.8.0",
       },
       "peerDependencies": {
-        "@shiftlabs/codemode": ">0.48.0",
+        "@shiftlabs/codemode": ">=0.48.0",
         "typebox": "*",
       },
     },
@@ -168,7 +168,7 @@
         "typescript": "^5.8.0",
       },
       "peerDependencies": {
-        "@shiftlabs/codemode": ">0.48.0",
+        "@shiftlabs/codemode": ">=0.48.0",
         "typebox": "*",
       },
     },
@@ -195,7 +195,7 @@
         "typescript": "^5.8.0",
       },
       "peerDependencies": {
-        "@shiftlabs/codemode": ">0.48.0",
+        "@shiftlabs/codemode": ">=0.48.0",
       },
     },
     "packages/codemode-websearch": {
