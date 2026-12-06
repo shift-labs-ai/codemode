@@ -635,6 +635,36 @@ describe("replicate image.edit", () => {
     assert.equal(fetched.length, 1);
   });
 
+  it("names inline output it cannot read as inline media, never by its URL, and keeps the outputs it can", async () => {
+    const action = getAction(makePlugin("replicate", replicate), "image.edit");
+    const answer = (output: string[]) =>
+      stubFetch(async () =>
+        Response.json({
+          status: "succeeded",
+          output,
+          urls: { get: "https://api.replicate.com/v1/predictions/p1" },
+        }),
+      );
+    const input = { prompt: "p", imagePath: sourcePath, saveDir: dir };
+    answer([`data:image/png;base64,${B64_RESULT}`, "data:image/png;base64,"]);
+    const partly = (await action.execute(
+      input,
+      ctx({ apiToken: "rep-test" }),
+    )) as { images: unknown[]; failures: unknown[] };
+    assert.equal(partly.images.length, 1);
+    assert.deepEqual(partly.failures, [
+      { url: "inline media", reason: "replicate: empty inline media" },
+    ]);
+    const secret = `data:text/plain;base64${"A".repeat(40)}`;
+    answer([secret]);
+    await assert.rejects(
+      () => action.execute(input, ctx({ apiToken: "rep-test" })),
+      (error: Error) =>
+        error.message.includes("inline media: replicate: malformed data URL") &&
+        !error.message.includes(secret),
+    );
+  });
+
   it("sends array-valued image input when the key ends in _input", async () => {
     const action = getAction(makePlugin("replicate", replicate), "image.edit");
     let predictionBody: { input?: Record<string, unknown> } = {};

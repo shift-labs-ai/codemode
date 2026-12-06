@@ -230,6 +230,14 @@ describe("fetch over dialed streams", () => {
     assert.deepEqual(dials.at(-1), { host: "100.101.3.3", port: "3000" });
   });
 
+  it("reaches a device by its IPv6 address: dialed bare, named in Host with its brackets", async () => {
+    const res = await fetch("http://[fd7a:115c:a1e0::2]:3000/v6");
+    assert.equal(res.status, 200);
+    assert.deepEqual(dials.at(-1), { host: "fd7a:115c:a1e0::2", port: "3000" });
+    assert.equal(seenHosts.at(-1), "[fd7a:115c:a1e0::2]:3000");
+    await res.text();
+  });
+
   it("answers a redirect as it is when asked, and fails it otherwise", async () => {
     const manual = await fetch("http://ops-grafana:3000/moved", {
       redirect: "manual",
@@ -296,6 +304,39 @@ describe("fetch over dialed streams", () => {
       await spying("http://ops-grafana:3000/x", { signal: controller.signal })
     ).text();
     assert.deepEqual(seen, [controller.signal]);
+  });
+
+  it("puts no address in TLS's server name, which carries names only, an IPv6 one included", async () => {
+    // A device that records the TLS ClientHello it is sent, then hangs up.
+    const hellos: Buffer[] = [];
+    const device = createTcpServer((socket) =>
+      socket.once("data", (hello: Buffer) => {
+        hellos.push(hello);
+        socket.destroy();
+      }),
+    );
+    await new Promise<void>((r) => device.listen(0, "127.0.0.1", r));
+    const { port } = device.address() as { port: number };
+    const tls = fetchOver(
+      async () => {
+        const stream = connect(port, "127.0.0.1");
+        await new Promise((r) => stream.once("connect", r));
+        return stream;
+      },
+      async (host) => host,
+    );
+    try {
+      for (const url of [
+        "https://[fd7a:115c:a1e0::2]/",
+        "https://ops-grafana.tail1234.ts.net/",
+      ])
+        await assert.rejects(tls(url), url);
+      const [v6, named] = hellos.map((hello) => hello.toString("latin1"));
+      assert.ok(!v6.includes("fd7a"), "an IPv6 address sent as a server name");
+      assert.ok(named.includes("ops-grafana.tail1234.ts.net"));
+    } finally {
+      device.close();
+    }
   });
 
   it("closes the dialed stream when the TLS handshake fails", async () => {

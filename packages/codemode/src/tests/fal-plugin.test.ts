@@ -696,6 +696,25 @@ describe("fal failure reporting", () => {
     );
   });
 
+  it("names inline output it cannot read as inline media, never by its URL, and saves the rest", async () => {
+    mockQueue({
+      images: [
+        { url: `data:image/png;base64,${PNG_1X1.toString("base64")}` },
+        { url: "data:image/png;base64," },
+        { url: "data:no-comma-here" },
+      ],
+    });
+    const output = (await action("image.create").execute(
+      { prompt: "x", saveDir: dir },
+      ctx(),
+    )) as { images: unknown[]; failures: unknown[] };
+    assert.equal(output.images.length, 1);
+    assert.deepEqual(output.failures, [
+      { url: "inline media", reason: "fal: empty inline media" },
+      { url: "inline media", reason: "fal: malformed data URL" },
+    ]);
+  });
+
   it("aborts a stalled status request and retains its request id", async () => {
     stubFetch(async (_url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "POST")

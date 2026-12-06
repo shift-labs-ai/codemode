@@ -722,6 +722,36 @@ describe("replicate", () => {
     );
   });
 
+  it("refuses inline output that cannot be read, or is no image, naming the provider and fetching nothing", async () => {
+    for (const [output, message] of [
+      [
+        "data:image/png;base64,",
+        "Error: imagegen.replicate: empty inline media",
+      ],
+      ["data:image/png", "Error: imagegen.replicate: malformed data URL"],
+      [
+        `data:image/png;base64,${Buffer.from("not an image at all").toString("base64")}`,
+        "Error: imagegen: black-forest-labs/flux-schnell answered something that is no image.",
+      ],
+    ]) {
+      const sent = serve([
+        ["/collections/", () => ({ models: [] })],
+        ["/models/", () => flux],
+        [
+          "/predictions",
+          () => ({ id: "p-1", status: "succeeded", output: [output] }),
+        ],
+      ]);
+      assert.equal(
+        await refused("create", { prompt: "a fox" }, through("replicate")),
+        message,
+      );
+      assert.ok(
+        sent.every(({ url }) => url.startsWith("https://api.replicate.com/")),
+      );
+    }
+  });
+
   it("uploads an image to edit as a file, and gives the model its address", async () => {
     const sent = serve([
       ["/collections/", () => ({ models: [] })],

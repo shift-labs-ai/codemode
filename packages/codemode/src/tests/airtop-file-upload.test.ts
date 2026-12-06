@@ -68,6 +68,16 @@ describe("airtop file.upload", () => {
     assert.ok(sent.every(({ url }) => url.startsWith("https://api.airtop.ai")));
   });
 
+  it("refuses a data: URL it cannot read, sending nothing anywhere", async () => {
+    const sent = airtopApi();
+    for (const [url, message] of [
+      ["data:text/plain", "airtop: malformed data URL"],
+      ["data:text/plain;base64,", "airtop: empty inline media"],
+    ])
+      await assert.rejects(upload().execute(input(url), ctx), { message }, url);
+    assert.deepEqual(sent, []);
+  });
+
   it("downloads any other URL and uploads what it answered", async () => {
     const sent = airtopApi();
     await upload().execute(input("https://files.example/a.txt"), ctx);
