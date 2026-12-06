@@ -73,6 +73,17 @@ export interface LintAllow {
 /** `codemode-lint-allow credential/by-hand: Wolt's step-up login`. */
 const ALLOW_COMMENT = /^\s*codemode-lint-allow\s+([\w/-]+)\s*:\s*(.*?)\s*$/;
 
+/** Whether an allowance covers a finding of `rule` on `line`: its own line or the next. */
+export function allowsAt(
+  allow: LintAllow,
+  rule: string,
+  line: number,
+): boolean {
+  return (
+    allow.rule === rule && (line === allow.line || line === allow.line + 1)
+  );
+}
+
 export interface ActionFact {
   name: string;
   line: number;

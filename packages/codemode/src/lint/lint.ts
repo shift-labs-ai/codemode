@@ -16,6 +16,7 @@ import {
 import { isLoginName } from "./names.js";
 import { secretsIn } from "./secrets.js";
 import {
+  allowsAt,
   type LintAllow,
   parseSource,
   readSource,
@@ -716,10 +717,9 @@ function report(
   ) =>
     inline.find(
       (allow) =>
-        allow.rule === finding.rule &&
         allow.file === place.file &&
         place.line !== undefined &&
-        (place.line === allow.line || place.line === allow.line + 1),
+        allowsAt(allow, finding.rule, place.line),
     );
   // An allowance is used when a finding of its rule is at its place, even
   // one it cannot turn into a warning: "unused" means nothing is there.

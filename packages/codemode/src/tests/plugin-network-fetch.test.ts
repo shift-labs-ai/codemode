@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { parseSource, readSource } from "../lint/source.js";
+import { allowsAt, parseSource, readSource } from "../lint/source.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLUGINS = join(here, "..", "..", "..", "codemode-plugins");
@@ -42,10 +42,8 @@ async function rawFetches(rel: string): Promise<string[]> {
   return facts.rawFetch
     .filter(
       (line) =>
-        !facts.allows.some(
-          (allow) =>
-            allow.rule === "network/raw-fetch" &&
-            (line === allow.line || line === allow.line + 1),
+        !facts.allows.some((allow) =>
+          allowsAt(allow, "network/raw-fetch", line),
         ),
     )
     .map((line) => `${rel}:${line}`);
