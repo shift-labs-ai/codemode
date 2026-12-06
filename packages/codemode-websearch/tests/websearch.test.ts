@@ -941,7 +941,8 @@ describe("a Firecrawl of the host's own", () => {
         { query: "q" },
         { firecrawlApiKey: "k", firecrawlUrl: "http://crawl.acme.example" },
       ),
-      /Missing or invalid authentication credentials/,
+      // Refused when sent: no network the host chose secures that hop.
+      /Plain http is sent only through a network/,
     );
     assert.equal(sent.length, 0);
   });

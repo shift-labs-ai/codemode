@@ -87,7 +87,7 @@ The command-line interface stores connections as plain text in `.codemode/config
 
 - Keep secrets in environment variables, or keep `config.json` out of version control.
 - Use narrowly scoped, short-lived credentials, and separate credentials for unattended runs.
-- Prefer plugins that declare their credential. Codemode sends a declared credential only to the HTTPS targets in the declaration, and keeps provider error text out of error messages. See [Credentials](credentials.md).
+- Prefer plugins that declare their credential. Codemode sends a declared credential only to the targets in the declaration, over HTTPS, or plain HTTP only to this machine or through a network that encrypts the hop (see [Send traffic through a network](sdk.md#send-traffic-through-a-network)), and keeps provider error text out of error messages. See [Credentials](credentials.md).
 - When embedding codemode, keep credentials in the host and sign requests through a credential broker, so the process that runs plugin code never holds them. See [Sign requests in the host](sdk.md#sign-requests-in-the-host).
 
 A connection belongs to the plugin source it was made for, which prevents another plugin from inheriting it by name. It does not stop code in the same process from reading `config.json` directly.

@@ -73,7 +73,7 @@ Find what the API requires in the first column:
 | OAuth with no person: client credentials, a username and password, a service account's JWT | an `oauth2` declaration, `renewal: "clientCredentials"`, `"password"` or `"jwtBearer"` | [OAuth without a person](#oauth-without-a-person) |
 | AWS: an access key, a role it assumes, or an AWS CLI profile | `awsCredential` and `awsTarget` | [AWS](#aws) |
 | A web app with no API, whose session is a login cookie | a `cookie` declaration | [A cookie session](#a-web-apps-cookie-session) |
-| No secret at all | nothing: call the API with `fetch` | |
+| No secret at all | nothing: call the API with `networkFetch(ctx)`, the call's network | |
 
 ## Recipes
 
@@ -245,7 +245,7 @@ staticCredential({
 
 | Helper | Accepts | Refuses with `invalid_credentials` |
 |---|---|---|
-| `httpsBase(value, path)` | an HTTPS URL; returns it with a trailing `/` and `path` appended | plain HTTP, embedded user or password, a query or fragment |
+| `httpsBase(value, path)` | an HTTPS URL, or an HTTP one that is sent only through a network that secures it ([Networks](sdk.md#send-traffic-through-a-network)); returns it with a trailing `/` and `path` appended | another scheme, embedded user or password, a query or fragment |
 | `hostLabel(value)` | one DNS label, for `https://{label}.provider.com/` | dots, slashes, anything that is not a label |
 | `configChoice(value, choices, fallback)` | one of `choices`, or `fallback` when absent | any other value: a mistyped region never falls back to the default host |
 | `configFlag(value)` | `true`, `false`, `"true"`, `"false"`; false when absent | anything else |

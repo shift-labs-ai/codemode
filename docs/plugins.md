@@ -15,7 +15,7 @@ Put the module in a `plugins` folder. Codemode loads `.codemode/plugins/` from a
 The module default-exports a function that receives the plugin API and registers actions:
 
 ```typescript
-import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import { type CodemodePluginAPI, networkFetch } from "@shiftlabs/codemode";
 import * as t from "typebox";
 
 export default function weather(rl: CodemodePluginAPI) {
@@ -32,12 +32,12 @@ export default function weather(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute({ latitude, longitude }) {
+    async execute({ latitude, longitude }, ctx) {
       const url = new URL("https://api.open-meteo.com/v1/forecast");
       url.searchParams.set("latitude", String(latitude));
       url.searchParams.set("longitude", String(longitude));
       url.searchParams.set("current", "temperature_2m");
-      const response = await fetch(url);
+      const response = await networkFetch(ctx)(url);
       if (!response.ok)
         throw new Error(`weather: request failed (HTTP ${response.status})`);
       return response.json();
@@ -46,7 +46,7 @@ export default function weather(rl: CodemodePluginAPI) {
 }
 ```
 
-Codemode loads the file directly, with no build step. The imports of `@shiftlabs/codemode` and `typebox` resolve to the copies codemode itself uses, so the plugin folder needs no `node_modules`.
+`networkFetch(ctx)` sends the request through the network the host chose for the connection, the internet unless it says otherwise. Codemode loads the file directly, with no build step. The imports of `@shiftlabs/codemode` and `typebox` resolve to the copies codemode itself uses, so the plugin folder needs no `node_modules`.
 
 Call the action:
 
@@ -84,6 +84,7 @@ Return a file's path instead of large or binary content. `writeOutputFile(prefix
 | `ctx.connection` | The resolved connection, with its `config` |
 | `ctx.context` | A value the host passed to `execute()` for this run, invisible to the calling code |
 | `ctx.credentials` | The host's request signer, when the host keeps credentials outside this process |
+| `ctx.network` | The network the connection's traffic goes through: its `fetch` (`networkFetch(ctx)`) and `dial(host, port)` for a TCP stream. Every request and connection the action makes itself goes through it. See [Send traffic through a network](sdk.md#send-traffic-through-a-network) |
 | `ctx.signal` | An `AbortSignal` that fires when the run that made the call ends. Pass it to work that should stop with the run |
 | `ctx.outputDir` | Where the host keeps output files, when it names a place. Write large or binary output there with `writeOutputFile()` and return the path |
 | `ctx.maxOutputBytes` | How much the host lets an action hold in memory and hand back, 8 MiB by default. Pass it to `runShell`, or keep what is past it in a file |
@@ -322,6 +323,7 @@ A plugin passes when each person's login comes from their connection and reaches
 | `source/secret` | error | A key, token, private key or session is written in a file of the package, data files included |
 | `source/subprocess` | error | The code starts programs through `child_process`, `Bun.spawn` or a wrapper such as `execa`, instead of [`runProgram`](#run-a-program), or [`runShell` or `shellRunAction`](#run-a-shell-command) |
 | `source/tls-disabled` | error | The code turns TLS certificate verification off |
+| `network/raw-fetch` | error | The code calls the global `fetch`, or hands `globalThis.fetch` on, instead of `networkFetch(ctx)`, the network the host chose for the connection. A `fetch` the code binds itself is its own. Every place is listed |
 | `package/executable` | error | The package ships a program or native module instead of declaring it under [`codemode.binaries`](binaries.md) |
 | `package/install-script`, `package/host-module-dependency` | error | `package.json` has an install script, or lists codemode or typebox as a dependency |
 | `name/reserved` | warning | The plugin takes a bundled plugin's name, so it replaces that plugin and receives the accounts connected for it |

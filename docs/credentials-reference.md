@@ -99,8 +99,9 @@ Anything the credential layer refuses is an `AuthError`, with a fixed message an
 
 | `code` | Means | Who fixes it |
 |---|---|---|
-| `invalid_definition` | The declaration is malformed: an unknown kind, a target that is not HTTPS, a reserved header allowed, a part never placed | the plugin author |
-| `invalid_credentials` | The connection lacks the secret, or its config cannot be signed with (a bad region, a host that is not HTTPS) | whoever configures the connection |
+| `invalid_definition` | The declaration is malformed: an unknown kind, a target that is not HTTPS or HTTP, a reserved header allowed, a part never placed | the plugin author |
+| `invalid_credentials` | The connection lacks the secret, or its config cannot be signed with (a bad region, a host that is not an HTTPS or HTTP URL) | whoever configures the connection |
+| `insecure_transport` | A plain `http` request to a host that is neither this machine nor one the connection's network secures; nothing was sent | whoever configures the connection: use `https`, or a network such as Tailscale |
 | `request_not_allowed` | The request is outside the declaration: an undeclared target or method, a header not allowed, an unsafe path, a reserved parameter | the plugin author |
 | `reconnect_required` | The login is dead: `invalid_grant`, an STS refusal of the key, a cookie login rejected | the person who connected it: reconnect |
 | `provider_rejected` | A token request or login refused for another reason, with its status | usually the OAuth client or the password |
@@ -111,6 +112,8 @@ Anything the credential layer refuses is an `AuthError`, with a fixed message an
 | `credential_store_failed` | The renewal could not be stored; the provider may already have rotated the token | the host |
 | `binding_changed` | The connection was replaced while the call ran | try again |
 | `unsupported_operation` | The signer cannot do this here (a socket without a relay, a setup step under a host) | |
+
+A network's own refusal, a host it does not reach or a node that could not start, is a `NetworkRefused` carrying the network's reason, never `transport_failed`: nothing was sent.
 
 `refuseUnderHost(ctx)` throws `unsupported_operation` when a host keeps the credential: use it in an action that writes a login into the connection itself (a setup step), which only makes sense when signing locally.
 
@@ -164,7 +167,7 @@ A target is one place a credential may be sent:
 
 | Field | Meaning |
 |---|---|
-| `baseUrl` | `https://…/` ending in `/` (`wss://` for a socket), exactly as written: no query, fragment, credentials, or anything URL parsing would rewrite |
+| `baseUrl` | `https://…/` ending in `/` (`wss://` for a socket; `http://…/` is sent only to this machine or through a network that secures the hop), exactly as written: no query, fragment, credentials, or anything URL parsing would rewrite |
 | `methods` | the HTTP methods allowed: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `MKCOL`, `COPY`, `MOVE` |
 | `allowedHeaders` | headers a caller may set beyond `Accept` and `Content-Type`; never one the credential sets, `Authorization`, `Destination`, `Cookie`, `Host` or other hop-by-hop headers |
 | `idempotency` | `{ header, methods }`: the provider deduplicates writes by this header, so they may be resent after a renewal |
