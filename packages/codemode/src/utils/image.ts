@@ -53,7 +53,7 @@ export function imageDataUrl(image: {
  * the answer or input that carried it. Empty media is refused. `subject`
  * names the caller in errors.
  */
-export function dataUrlBytes(
+export function readDataUrl(
   value: string,
   subject: string,
 ): { bytes: Buffer<ArrayBuffer>; mimeType: string } {

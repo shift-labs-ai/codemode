@@ -23,11 +23,11 @@ import {
   type ActionContext,
   type CodemodePluginAPI,
   credentialJson,
-  dataUrlBytes,
   imageDataUrl,
   networkFetch,
   pathSegments,
   pathWithin,
+  readDataUrl,
 } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
@@ -156,7 +156,7 @@ async function runPrediction(opts: {
     let media: { bytes: Buffer; mimeType: string };
     if (url.startsWith("data:")) {
       try {
-        media = dataUrlBytes(url, "replicate");
+        media = readDataUrl(url, "replicate");
       } catch (error) {
         failures.push({
           url: "inline output",

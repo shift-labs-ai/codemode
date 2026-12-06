@@ -384,13 +384,13 @@ export {
 } from "./utils/cli.js";
 export type { ActionOutput, OutputListener } from "./utils/follow.js";
 export {
-  dataUrlBytes,
   IMAGE_EXTENSIONS,
   type ImageFacts,
   imageBase64,
   imageDataUrl,
   imageFacts,
   type LocalImage,
+  readDataUrl,
   readLocalImage,
 } from "./utils/image.js";
 export { readLocalFile } from "./utils/local-file.js";

@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
-  dataUrlBytes,
   imageBase64,
   imageDataUrl,
   imageFacts,
+  readDataUrl,
   readLocalImage,
 } from "../utils/image.js";
 import { png } from "./helpers/image.js";
@@ -72,8 +72,8 @@ describe("an image's bytes for an API", () => {
 
   it("are read back from a data URL, base64 or percent-encoded, and a malformed or empty one is refused", () => {
     const image = { bytes: Buffer.from("hi"), mimeType: "image/png" };
-    assert.deepEqual(dataUrlBytes(imageDataUrl(image), "fal"), image);
-    assert.deepEqual(dataUrlBytes("data:,hello%20you", "fal"), {
+    assert.deepEqual(readDataUrl(imageDataUrl(image), "fal"), image);
+    assert.deepEqual(readDataUrl("data:,hello%20you", "fal"), {
       bytes: Buffer.from("hello you"),
       mimeType: "application/octet-stream",
     });
@@ -83,7 +83,7 @@ describe("an image's bytes for an API", () => {
       "data:text/plain,%E0%A4%A",
       "data:image/png;base64,",
     ])
-      assert.throws(() => dataUrlBytes(bad, "fal"), /^Error: fal: /, bad);
+      assert.throws(() => readDataUrl(bad, "fal"), /^Error: fal: /, bad);
   });
 });
 

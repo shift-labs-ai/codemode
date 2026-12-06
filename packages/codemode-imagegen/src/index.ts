@@ -17,7 +17,6 @@ import {
   type CodemodePluginAPI,
   type CredentialTarget,
   credentialJson,
-  dataUrlBytes,
   downloadResource,
   IMAGE_EXTENSIONS,
   imageFacts,
@@ -25,6 +24,7 @@ import {
   namedProvider,
   networkFetch,
   type PluginFunction,
+  readDataUrl,
   readLocalImage,
   routerConnectionFields,
   routerCredential,
@@ -265,7 +265,7 @@ export function imagegen(
   ): Promise<Uint8Array> {
     if ("base64" in produced) return Buffer.from(produced.base64, "base64");
     if (produced.url.startsWith("data:"))
-      return dataUrlBytes(produced.url, `${NAME}.${provider.name}`).bytes;
+      return readDataUrl(produced.url, `${NAME}.${provider.name}`).bytes;
     const url = new URL(produced.url);
     if (
       !provider.downloads?.some(

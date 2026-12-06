@@ -2,10 +2,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   type ActionContext,
   credentialJson,
-  dataUrlBytes,
   type HttpMethod,
   networkFetch,
   pathSegment,
+  readDataUrl,
 } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import { Check } from "typebox/value";
@@ -288,7 +288,7 @@ async function download(
   ctx: Ctx,
   value: string,
 ): Promise<{ bytes: Uint8Array; mimeType: string }> {
-  if (value.startsWith("data:")) return dataUrlBytes(value, "fal");
+  if (value.startsWith("data:")) return readDataUrl(value, "fal");
   const signal = AbortSignal.timeout(60_000);
   let url = value;
   let response: Response | undefined;
