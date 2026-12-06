@@ -7,9 +7,9 @@
  * connection is closed when the call ends, or when the run that made it
  * stops.
  *
- * `query` runs in a read-only transaction: the database itself refuses a
- * write, whatever the SQL says. `execute` is the one that may change
- * data, and says so.
+ * `query` runs one statement in a read-only transaction: the database
+ * itself refuses a write, whatever the SQL says. `execute` is the one
+ * that may change data, and says so.
  */
 
 import { Duplex } from "node:stream";
@@ -154,6 +154,17 @@ function answer(result: pg.QueryResult) {
   };
 }
 
+/**
+ * One statement, sent by the extended protocol, which carries exactly one:
+ * the server refuses `COMMIT; DELETE …` outright, so nothing runs past the
+ * read-only transaction it is sent in. The simple protocol, which `pg`
+ * uses for a statement without values, would run every one of them.
+ * (`pg` takes `queryMode` but its types do not declare it.)
+ */
+function oneStatement(text: string, values: unknown[]): pg.QueryConfig {
+  return { text, values, queryMode: "extended" } as pg.QueryConfig;
+}
+
 const Statement = t.Object(
   {
     sql: t.String({
@@ -235,7 +246,9 @@ export default function postgres(rl: CodemodePluginAPI) {
       withClient(ctx, async (client) => {
         await client.query("BEGIN READ ONLY");
         try {
-          return answer(await client.query(input.sql, input.params ?? []));
+          return answer(
+            await client.query(oneStatement(input.sql, input.params ?? [])),
+          );
         } finally {
           await client.query("ROLLBACK").catch(() => {});
         }

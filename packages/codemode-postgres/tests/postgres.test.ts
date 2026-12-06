@@ -5,8 +5,9 @@
  * Pinned here:
  *   - every connection is opened by the network the connection names,
  *     with the host and port it names: never by the process itself;
- *   - query answers columns and rows, and runs read-only: the database
- *     refuses a write in it;
+ *   - query answers columns and rows, and runs one statement read-only:
+ *     the database refuses a write in it, and a second statement that
+ *     would end the read-only transaction first;
  *   - execute changes data, and says how many rows;
  *   - a network that refuses the dial fails the call with its words.
  */
@@ -87,6 +88,18 @@ describe("postgres", { skip: !live && "no PG_TEST_PORT" }, () => {
         'return await postgres.query({ sql: "DELETE FROM orders" })',
       );
       assert.match(write.error ?? "", /read-only transaction/);
+      const count = async () =>
+        (
+          await rl.execute(
+            'return await postgres.query({ sql: "SELECT count(*)::int AS n FROM orders" })',
+          )
+        ).result;
+      const before = await count();
+      const escaped = await rl.execute(
+        'return await postgres.query({ sql: "COMMIT; DELETE FROM orders" })',
+      );
+      assert.match(escaped.error ?? "", /multiple commands/);
+      assert.deepEqual(await count(), before);
     } finally {
       rl.dispose();
     }
