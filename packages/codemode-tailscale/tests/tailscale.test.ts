@@ -12,7 +12,12 @@
  *     tailnet's devices, and anything else is refused before any dial;
  *   - a node starts only in a folder no other user may enter;
  *   - with an exit node, plain http is allowed to tailnet devices only:
- *     the rest crosses the internet past the exit node.
+ *     the rest crosses the internet past the exit node;
+ *   - the node itself, run by stand-in programs: it starts on the first
+ *     call and signs in with the key from a file, carries a signed plain-
+ *     http request to a device, refuses a non-device before dialing,
+ *     sends through an exit node only while it carries traffic, stops
+ *     on a failed sign-in, on close and when idle, logging the device out.
  */
 
 import assert from "node:assert/strict";
@@ -20,6 +25,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -29,6 +35,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { after, before, describe, it } from "node:test";
+import {
+  Codemode,
+  credentialJson,
+  NetworkRefused,
+  staticCredential,
+} from "@shiftlabs/codemode";
 import { fetchOver } from "../src/fetch.js";
 import {
   assertPrivateDir,
@@ -42,6 +54,7 @@ import {
   upArgs,
 } from "../src/index.js";
 import { LocalApiError, localDial, status } from "../src/localapi.js";
+import { standInConfig, writeStandIns } from "./stand-in.js";
 
 const STATUS = {
   BackendState: "Running",
@@ -538,5 +551,224 @@ describe("choosing the exit node", () => {
       !exitNodeNotSeenYet('node "phone" is not advertising an exit node'),
     );
     assert.ok(!exitNodeNotSeenYet(""));
+  });
+});
+
+describe("a node of its own, run by stand-in Tailscale programs", () => {
+  let bin: string;
+  let programs: { tailscaled: string; tailscale: string };
+  let count = 0;
+  const started: Array<{ close(): Promise<void> }> = [];
+
+  before(() => {
+    bin = join(dir, "bin");
+    mkdirSync(bin, { recursive: true });
+    programs = writeStandIns(bin);
+  });
+  after(async () => {
+    for (const network of started) await network.close();
+  });
+
+  /** A node folder answered by the stand-ins, and the network over it. */
+  function node(
+    options: { exitNode?: string; idleMs?: number } = {},
+    config: Partial<Parameters<typeof standInConfig>[1]> = {},
+  ) {
+    const folder = join(dir, `n${++count}`);
+    mkdirSync(folder, { mode: 0o700 });
+    standInConfig(folder, {
+      status: STATUS,
+      routes: { [`100.101.3.3:${targetPort}`]: targetPort },
+      ...config,
+    });
+    const network = tailscale({
+      dir: folder,
+      authKey: "tskey-client-k1-SECRET",
+      tags: ["tag:vex-orders"],
+      programs,
+      startTimeoutMs: 10_000,
+      ...options,
+    });
+    started.push(network);
+    const events = () =>
+      readFileSync(join(folder, "events.log"), "utf8").trim().split("\n");
+    return { network, folder, events };
+  }
+
+  it("starts on the first call, signs in with the key from a file, and reaches a device by name", async () => {
+    const { network, events } = node();
+    assert.equal(network.running, false);
+    const res = await network.fetch(
+      `http://ops-grafana.tail1234.ts.net:${targetPort}/api/health`,
+    );
+    assert.deepEqual(await res.json(), {
+      method: "GET",
+      url: "/api/health",
+      body: "",
+    });
+    assert.equal(network.running, true);
+    const up = events().find(
+      (e) => e.startsWith("tailscale ") && e.includes(" up "),
+    );
+    assert.ok(up, events().join("\n"));
+    assert.match(up, /--auth-key=file:\S+authkey/);
+    assert.match(up, /--shields-up/);
+    assert.match(up, /--advertise-tags=tag:vex-orders/);
+    assert.ok(!events().some((e) => e.includes("SECRET")));
+    assert.ok(events().includes(`dial 100.101.3.3:${targetPort}`));
+  });
+
+  it("carries a signed plain-http request to a device, through a host's networks", async () => {
+    const { network } = node();
+    const credential = staticCredential({
+      id: "grafana",
+      auth: { kind: "bearer" },
+      local: { secret: "token" },
+      targets: {
+        api: {
+          baseUrl: `http://ops-grafana:${targetPort}/`,
+          methods: ["GET"],
+        },
+      },
+    });
+    const rl = Codemode.create({
+      plugins: [
+        (api) => {
+          api.setName("grafana");
+          api.setCredential(credential);
+          api.registerAction("health", {
+            execute: (_input, ctx) =>
+              credentialJson(ctx, credential, "grafana", {
+                target: "api",
+                path: "api/health",
+              }),
+          });
+        },
+      ],
+      connections: [
+        {
+          name: "grafana",
+          plugin: "grafana",
+          network: "ops",
+          config: { token: "t" },
+        },
+      ],
+      networks: { ops: network },
+    });
+    try {
+      const out = await rl.execute("return await grafana.health()");
+      assert.equal(out.error, undefined);
+      assert.deepEqual(out.result, {
+        method: "GET",
+        url: "/api/health",
+        body: "",
+      });
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("refuses a host that is not a device of the tailnet, dialing nothing", async () => {
+    const { network, events } = node();
+    for (const host of ["example.com", "10.0.0.5", "metadata.google.internal"])
+      await assert.rejects(
+        network.fetch(`http://${host}/`),
+        (error) =>
+          error instanceof NetworkRefused &&
+          /is not a device this network can reach/.test(error.message),
+        host,
+      );
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
+  });
+
+  it("names the port and the rules when the node cannot reach a device", async () => {
+    const { network } = node({}, { routes: {} });
+    await assert.rejects(
+      network.dial("ops-grafana", 5432),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /ops-grafana:5432 is not reachable \(no route to it\)/.test(
+          error.message,
+        ),
+    );
+  });
+
+  it("with an exit node, sends a non-tailnet host only while the exit node carries it", async () => {
+    const phone = {
+      ID: "nPhone",
+      DNSName: "phone.tail1234.ts.net.",
+      TailscaleIPs: ["100.101.9.9"],
+      Online: true,
+      ExitNodeOption: true,
+      ExitNode: true,
+    };
+    const live = {
+      ...STATUS,
+      ExitNodeStatus: { ID: "nPhone", Online: true },
+      Peer: { ...STATUS.Peer, phone },
+    };
+    const { network, folder, events } = node(
+      { exitNode: "phone" },
+      {
+        status: { ...live, ExitNodeStatus: { ID: "nPhone", Online: false } },
+        routes: { [`example.com:${targetPort}`]: targetPort },
+      },
+    );
+    await assert.rejects(
+      network.fetch(`http://example.com:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /example\.com was not called, because the exit node is offline \(phone\)/.test(
+          error.message,
+        ),
+    );
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
+    assert.ok(
+      events().some((e) => /tailscale .* set --exit-node=phone/.test(e)),
+    );
+    standInConfig(folder, {
+      status: live,
+      routes: { [`example.com:${targetPort}`]: targetPort },
+    });
+    const res = await network.fetch(`http://example.com:${targetPort}/out`);
+    assert.equal(res.status, 200);
+    assert.ok(events().includes(`dial example.com:${targetPort}`));
+  });
+
+  it("refuses with the sign-in's own words when the node cannot sign in, and stops it", async () => {
+    const { network, events } = node(
+      {},
+      { up: { code: 1, output: "invalid key: revoked" } },
+    );
+    await assert.rejects(
+      network.fetch(`http://ops-grafana:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /could not sign in: invalid key: revoked/.test(error.message),
+    );
+    assert.equal(network.running, false);
+    assert.ok(events().includes("logout"));
+  });
+
+  it("logs the device out and stops when closed", async () => {
+    const { network, events } = node();
+    await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
+    await network.close();
+    assert.equal(network.running, false);
+    assert.ok(events().includes("logout"));
+    assert.ok(events().includes("stopped"));
+  });
+
+  it("stops after its idle time without a call, and starts again on the next", async () => {
+    const { network, events } = node({ idleMs: 1_000 });
+    await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
+    const deadline = Date.now() + 5_000;
+    while (network.running && Date.now() < deadline)
+      await new Promise((r) => setTimeout(r, 100));
+    assert.equal(network.running, false);
+    assert.ok(events().includes("logout"));
+    await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
+    assert.equal(network.running, true);
+    assert.equal(events().filter((e) => e.startsWith("tailscaled ")).length, 2);
   });
 });
