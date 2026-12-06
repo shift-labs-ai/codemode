@@ -54,6 +54,7 @@ import {
   exitNodeUnready,
   isTailnetAddress,
   isTailnetHost,
+  type TailscalePrograms,
   tailscale,
   upArgs,
 } from "../src/index.js";
@@ -579,7 +580,7 @@ describe("choosing the exit node", () => {
 
 describe("a node of its own, run by stand-in Tailscale programs", () => {
   let bin: string;
-  let programs: { tailscaled: string; tailscale: string };
+  let programs: TailscalePrograms;
   let count = 0;
   const started: Array<{ close(): Promise<void> }> = [];
 

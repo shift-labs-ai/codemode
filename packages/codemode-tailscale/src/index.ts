@@ -41,7 +41,7 @@ import {
   type Network,
   NetworkRefused,
 } from "@shiftlabs/codemode";
-import { fetchOver } from "./fetch.js";
+import { bareHost, fetchOver } from "./fetch.js";
 import {
   LocalApiError,
   localDial,
@@ -558,7 +558,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     return host;
   }
 
-  const dialChecked: Network["dial"] = async (host, port, dialOptions) => {
+  const dial: Network["dial"] = async (host, port, dialOptions) => {
     const address = await targetOf(host);
     let stream: Duplex;
     try {
@@ -582,15 +582,15 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
   };
 
   return {
-    fetch: fetchOver(dialChecked, targetOf),
-    dial: dialChecked,
+    fetch: fetchOver(dial, targetOf),
+    dial,
     // Without an exit node every host reached is a device of the tailnet,
     // which Tailscale encrypts to end to end. With one, only those are:
     // the rest travels the internet past the exit node. A name is known
     // to be a device only from the running node's list of them.
     secures: async (url: URL) => {
       if (!options.exitNode) return true;
-      const host = url.hostname.replace(/^\[|\]$/g, "");
+      const host = bareHost(url);
       return (
         isTailnetAddress(host) || isTailnetHost(await statusFor(host), host)
       );

@@ -10,6 +10,7 @@
 
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { TailscalePrograms } from "../src/index.js";
 
 export interface StandInConfig {
   /** What `status` answers. */
@@ -79,10 +80,7 @@ process.exit(answer.code);
 `;
 
 /** Both programs, written to `bin` and runnable. */
-export function writeStandIns(bin: string): {
-  tailscaled: string;
-  tailscale: string;
-} {
+export function writeStandIns(bin: string): TailscalePrograms {
   const write = (name: string, source: string) => {
     const path = join(bin, name);
     writeFileSync(path, `#!${process.execPath}\n${source}`);
