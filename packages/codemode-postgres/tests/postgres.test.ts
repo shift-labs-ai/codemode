@@ -10,7 +10,8 @@
  *   - query answers columns and rows, and runs one statement read-only:
  *     the database refuses a write in it, and a second statement that
  *     would end the read-only transaction first;
- *   - execute changes data, and says how many rows;
+ *   - execute changes data, and says how many rows, one statement a
+ *     call: it travels as one Parse too, outside any read-only transaction;
  *   - a network that refuses the dial fails the call with its words;
  *   - query's statement travels as one Parse (the extended protocol),
  *     never as a simple Query that could carry several, between
@@ -245,6 +246,19 @@ describe("postgres, on the wire", () => {
     }
   });
 
+  it("sends execute's statement as one Parse, never a simple Query, with no transaction around it", async () => {
+    for (const sql of ["DELETE FROM orders", "COMMIT; DELETE FROM orders"]) {
+      const { received: messages } = await sent(
+        `return await postgres.execute({ sql: ${JSON.stringify(sql)} })`,
+      );
+      assert.deepEqual(
+        messages.filter((m) => m.sql !== undefined),
+        [{ type: "P", sql }],
+        sql,
+      );
+    }
+  });
+
   it("answers at most 1,000 rows, and says when it cut the rest", async () => {
     // Measured inside the run, which works with the whole answer.
     const rows = async (n: number) =>
@@ -386,7 +400,7 @@ describe("postgres", { skip: !live && "no PG_TEST_PORT" }, () => {
     }
   });
 
-  it("execute changes data and counts the rows", async () => {
+  it("execute changes data and counts the rows, one statement a call", async () => {
     const rl = engine(internet());
     try {
       const out = await rl.execute(
@@ -394,6 +408,10 @@ describe("postgres", { skip: !live && "no PG_TEST_PORT" }, () => {
       );
       assert.equal(out.error, undefined);
       assert.equal((out.result as { rowCount: number }).rowCount, 1);
+      const two = await rl.execute(
+        'return await postgres.execute({ sql: "UPDATE orders SET total = total; UPDATE orders SET total = total" })',
+      );
+      assert.match(two.error ?? "", /multiple commands/);
     } finally {
       rl.dispose();
     }

@@ -156,9 +156,10 @@ function answer(result: pg.QueryResult) {
 
 /**
  * One statement, sent by the extended protocol, which carries exactly one:
- * the server refuses `COMMIT; DELETE …` outright, so nothing runs past the
- * read-only transaction it is sent in. The simple protocol, which `pg`
- * uses for a statement without values, would run every one of them.
+ * the server refuses `COMMIT; DELETE …` outright, so `query` runs nothing
+ * past its read-only transaction and `execute` runs the one statement its
+ * input promises. The simple protocol, which `pg` uses for a statement
+ * without values, would run every one of them.
  * (`pg` takes `queryMode` but its types do not declare it.)
  */
 function oneStatement(text: string, values: unknown[]): pg.QueryConfig {
@@ -259,11 +260,11 @@ export default function postgres(rl: CodemodePluginAPI) {
     access: "write",
     hints: { destructive: true },
     description:
-      "Run one statement that may change data, and answer its rows and row count.",
+      "Run one statement that may change data, and answer its rows and row count. Several statements in one call are refused.",
     inputSchema: Statement,
     execute: (input, ctx) =>
       withClient(ctx, async (client) =>
-        answer(await client.query(input.sql, input.params ?? [])),
+        answer(await client.query(oneStatement(input.sql, input.params ?? []))),
       ),
   });
 }

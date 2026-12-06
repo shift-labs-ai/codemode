@@ -15,7 +15,7 @@ Every call opens its own connection with the call's network (`ctx.network.dial`)
 |---|---|---|
 | `tables` | read | Lists the tables and views the user can see, with their schema |
 | `query` | read | Runs one statement in a read-only transaction and answers its columns and rows. The database refuses a write, and a second statement is refused before anything runs |
-| `execute` | write | Runs a statement that may change data, and answers its rows and row count |
+| `execute` | write | Runs one statement that may change data, and answers its rows and row count. Several statements in one call are refused |
 
 An answer holds at most 1,000 rows and says when it was cut. A statement may run 60 seconds.
 
