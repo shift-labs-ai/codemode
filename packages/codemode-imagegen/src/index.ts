@@ -17,6 +17,7 @@ import {
   type CodemodePluginAPI,
   type CredentialTarget,
   credentialJson,
+  dataUrlBytes,
   downloadResource,
   IMAGE_EXTENSIONS,
   imageFacts,
@@ -253,13 +254,18 @@ export function imagegen(
     return model;
   }
 
-  /** An image's bytes, fetched without the key from one of the provider's download hosts when it is a link. */
+  /**
+   * An image's bytes: read from a `data:` URL a provider answers inline,
+   * else fetched without the key from one of the provider's download hosts.
+   */
   async function bytesOf(
     ctx: ActionContext,
     provider: ImageProvider,
     produced: ProducedImage,
   ): Promise<Uint8Array> {
     if ("base64" in produced) return Buffer.from(produced.base64, "base64");
+    if (produced.url.startsWith("data:"))
+      return dataUrlBytes(produced.url, `${NAME}.${provider.name}`).bytes;
     const url = new URL(produced.url);
     if (
       !provider.downloads?.some(

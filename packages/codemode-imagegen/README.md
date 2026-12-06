@@ -13,7 +13,7 @@ codemode install npm:@shiftlabs/codemode-imagegen
 export OPENAI_API_KEY=...
 ```
 
-It needs a codemode newer than 0.46.0.
+It needs a codemode newer than 0.48.0.
 
 ## Make an image
 

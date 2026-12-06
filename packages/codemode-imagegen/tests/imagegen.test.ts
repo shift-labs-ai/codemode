@@ -691,6 +691,39 @@ describe("replicate", () => {
     }
   });
 
+  it("writes an image answered inline as a data: URL from the URL itself, fetching nothing for it", async () => {
+    const sent = serve([
+      ["/collections/", () => ({ models: [] })],
+      ["/models/", () => flux],
+      [
+        "/predictions",
+        () => ({
+          id: "p-1",
+          status: "succeeded",
+          output: [
+            `data:image/png;base64,${Buffer.from(PNG).toString("base64")}`,
+          ],
+        }),
+      ],
+    ]);
+    const result = await call<Made>(
+      "create",
+      { prompt: "a fox" },
+      through("replicate"),
+    );
+    assert.deepEqual(
+      result.images.map(({ mimeType, width, height }) => ({
+        mimeType,
+        width,
+        height,
+      })),
+      [{ mimeType: "image/png", width: 1024, height: 768 }],
+    );
+    assert.ok(
+      sent.every(({ url }) => url.startsWith("https://api.replicate.com/")),
+    );
+  });
+
   it("uploads an image to edit as a file, and gives the model its address", async () => {
     const sent = serve([
       ["/collections/", () => ({ models: [] })],

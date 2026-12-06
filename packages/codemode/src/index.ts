@@ -384,6 +384,7 @@ export {
 } from "./utils/cli.js";
 export type { ActionOutput, OutputListener } from "./utils/follow.js";
 export {
+  dataUrlBytes,
   IMAGE_EXTENSIONS,
   type ImageFacts,
   imageBase64,

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
-  dataUrlMedia,
   extForMime,
   mediaDir,
   writeImageFile,
@@ -101,23 +100,5 @@ describe("shared media writer", () => {
         }),
       /invalid media provider/,
     );
-  });
-
-  it("reads a data: URL's own bytes and type, base64 or percent-encoded", () => {
-    assert.deepEqual(dataUrlMedia("data:image/png;base64,aGk=", "fal"), {
-      bytes: Buffer.from("hi"),
-      mimeType: "image/png",
-    });
-    assert.deepEqual(dataUrlMedia("data:,hello%20you", "fal"), {
-      bytes: Buffer.from("hello you"),
-      mimeType: "application/octet-stream",
-    });
-    for (const bad of [
-      "https://example.com/a.png",
-      "data:image/png;base64",
-      "data:text/plain,%E0%A4%A",
-      "data:image/png;base64,",
-    ])
-      assert.throws(() => dataUrlMedia(bad, "fal"), /^Error: fal: /, bad);
   });
 });

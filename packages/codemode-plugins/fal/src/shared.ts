@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   type ActionContext,
   credentialJson,
+  dataUrlBytes,
   type HttpMethod,
   networkFetch,
   pathSegment,
@@ -9,7 +10,6 @@ import {
 import * as t from "typebox";
 import { Check } from "typebox/value";
 import {
-  dataUrlMedia,
   SAVE_DIR_DESCRIPTION,
   type SavedMedia,
   SEND_FILE_NOTE,
@@ -288,7 +288,7 @@ async function download(
   ctx: Ctx,
   value: string,
 ): Promise<{ bytes: Uint8Array; mimeType: string }> {
-  if (value.startsWith("data:")) return dataUrlMedia(value, "fal");
+  if (value.startsWith("data:")) return dataUrlBytes(value, "fal");
   const signal = AbortSignal.timeout(60_000);
   let url = value;
   let response: Response | undefined;

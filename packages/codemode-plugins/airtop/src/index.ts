@@ -1,6 +1,7 @@
 import {
   type ActionContext,
   credentialJson,
+  dataUrlBytes,
   type HttpMethod,
   networkFetch,
   pathSegment,
@@ -8,7 +9,6 @@ import {
 } from "@shiftlabs/codemode";
 import { airtopCredential } from "./credentials.js";
 import * as t from "typebox";
-import { dataUrlMedia } from "../../_shared/mediaFile.js";
 
 function apiRequest(
   ctx: ActionContext,
@@ -37,7 +37,7 @@ function apiRequest(
 /** A file a caller names by URL, as base64: read from a data: URL, else downloaded. */
 async function fileBase64(ctx: ActionContext, url: string): Promise<string> {
   if (url.startsWith("data:"))
-    return dataUrlMedia(url, "airtop").bytes.toString("base64");
+    return dataUrlBytes(url, "airtop").bytes.toString("base64");
   const fileRes = await networkFetch(ctx)(url);
   if (!fileRes.ok)
     throw new Error(`Failed to fetch file from ${url}: ${fileRes.status}`);

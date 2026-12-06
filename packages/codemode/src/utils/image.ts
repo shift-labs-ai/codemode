@@ -1,7 +1,8 @@
 /**
  * What an image is, read from its first bytes: its type, and its size in
- * pixels where the format states one. And an image file an action input
- * names, read as what its bytes say it is.
+ * pixels where the format states one. An image file an action input
+ * names, read as what its bytes say it is. And media as a `data:` URL,
+ * written and read.
  */
 
 import { basename } from "node:path";
@@ -42,6 +43,35 @@ export function imageDataUrl(image: {
   mimeType: string;
 }): string {
   return `data:${image.mimeType};base64,${imageBase64(image)}`;
+}
+
+/**
+ * The bytes and type a `data:` URL carries, base64 or percent-encoded.
+ * They are in the URL itself, so nothing is fetched: media a provider
+ * answers inline, or a caller passes inline, is read here, never through
+ * the call's network, which takes http and https. Its size was bounded by
+ * the answer or input that carried it. Empty media is refused. `subject`
+ * names the caller in errors.
+ */
+export function dataUrlBytes(
+  value: string,
+  subject: string,
+): { bytes: Buffer<ArrayBuffer>; mimeType: string } {
+  const comma = value.indexOf(",");
+  if (!value.startsWith("data:") || comma < 0)
+    throw new Error(`${subject}: malformed data URL`);
+  const [mimeType, ...params] = value.slice(5, comma).split(";");
+  const payload = value.slice(comma + 1);
+  let bytes: Buffer<ArrayBuffer>;
+  try {
+    bytes = params.includes("base64")
+      ? Buffer.from(payload, "base64")
+      : Buffer.from(decodeURIComponent(payload));
+  } catch {
+    throw new Error(`${subject}: malformed data URL`);
+  }
+  if (!bytes.byteLength) throw new Error(`${subject}: empty inline media`);
+  return { bytes, mimeType: mimeType.trim() || "application/octet-stream" };
 }
 
 function ascii(bytes: Uint8Array, start: number, length: number): string {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import {
+  dataUrlBytes,
   imageBase64,
   imageDataUrl,
   imageFacts,
@@ -67,6 +68,22 @@ describe("an image's bytes for an API", () => {
     const image = { bytes: new Uint8Array([0]), mimeType: "image/png" };
     assert.equal(imageBase64(image), "AA==");
     assert.equal(imageDataUrl(image), "data:image/png;base64,AA==");
+  });
+
+  it("are read back from a data URL, base64 or percent-encoded, and a malformed or empty one is refused", () => {
+    const image = { bytes: Buffer.from("hi"), mimeType: "image/png" };
+    assert.deepEqual(dataUrlBytes(imageDataUrl(image), "fal"), image);
+    assert.deepEqual(dataUrlBytes("data:,hello%20you", "fal"), {
+      bytes: Buffer.from("hello you"),
+      mimeType: "application/octet-stream",
+    });
+    for (const bad of [
+      "https://example.com/a.png",
+      "data:image/png;base64",
+      "data:text/plain,%E0%A4%A",
+      "data:image/png;base64,",
+    ])
+      assert.throws(() => dataUrlBytes(bad, "fal"), /^Error: fal: /, bad);
   });
 });
 
