@@ -1,6 +1,8 @@
 /**
- * The postgres plugin, against a real PostgreSQL (PG_TEST_PORT, a
- * database `orders` with a table `orders`; skipped without one).
+ * The postgres plugin, through the real `pg` client, against a stand-in
+ * server that speaks PostgreSQL's wire protocol and records what it is
+ * sent, and against a real PostgreSQL (PG_TEST_PORT, a database `orders`
+ * with a table `orders`; skipped without one).
  *
  * Pinned here:
  *   - every connection is opened by the network the connection names,
@@ -9,16 +11,157 @@
  *     the database refuses a write in it, and a second statement that
  *     would end the read-only transaction first;
  *   - execute changes data, and says how many rows;
- *   - a network that refuses the dial fails the call with its words.
+ *   - a network that refuses the dial fails the call with its words;
+ *   - query's statement travels as one Parse (the extended protocol),
+ *     never as a simple Query that could carry several, between
+ *     BEGIN READ ONLY and ROLLBACK;
+ *   - an answer holds at most 1,000 rows and says when it was cut;
+ *   - the connection is closed when the call ends.
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { createServer, type Server, type Socket } from "node:net";
+import { after, before, describe, it } from "node:test";
 import { Codemode, internet, type Network } from "@shiftlabs/codemode";
 import postgres from "../src/index.js";
 
 const port = Number(process.env.PG_TEST_PORT ?? 0);
 const live = port > 0;
+
+/** One message as the stand-in server received it: its type and its SQL, if any. */
+interface Received {
+  type: string;
+  sql?: string;
+}
+
+/** A backend message: its type byte, then its length and body. */
+function message(type: string, body: Buffer = Buffer.alloc(0)): Buffer {
+  const head = Buffer.alloc(5);
+  head.write(type, 0, "latin1");
+  head.writeInt32BE(body.length + 4, 1);
+  return Buffer.concat([head, body]);
+}
+
+const cstring = (text: string) => Buffer.from(`${text}\0`);
+const int16 = (n: number) => {
+  const b = Buffer.alloc(2);
+  b.writeInt16BE(n);
+  return b;
+};
+const int32 = (n: number) => {
+  const b = Buffer.alloc(4);
+  b.writeInt32BE(n);
+  return b;
+};
+
+/**
+ * `SELECT <n>` answers n rows of one text column `n`; `FAIL` is refused
+ * with an error; anything else answers none.
+ */
+function rowsFor(sql: string): Buffer[] {
+  if (sql === "FAIL")
+    return [
+      message(
+        "E",
+        Buffer.concat([
+          cstring("SERROR"),
+          cstring("C42601"),
+          cstring("Mrefused by the stand-in"),
+          Buffer.from([0]),
+        ]),
+      ),
+    ];
+  const count = Number(/^SELECT (\d+)$/.exec(sql)?.[1] ?? -1);
+  if (count < 0) return [message("C", cstring(sql.split(" ")[0]))];
+  const description = message(
+    "T",
+    Buffer.concat([
+      int16(1),
+      cstring("n"),
+      int32(0),
+      int16(0),
+      int32(25),
+      int16(-1),
+      int32(-1),
+      int16(0),
+    ]),
+  );
+  const row = message(
+    "D",
+    Buffer.concat([int16(1), int32(1), Buffer.from("x")]),
+  );
+  return [
+    description,
+    ...Array.from({ length: count }, () => row),
+    message("C", cstring(`SELECT ${count}`)),
+  ];
+}
+
+const ready = () => message("Z", Buffer.from("I"));
+
+/**
+ * A server that speaks enough of PostgreSQL's protocol for `pg`: it signs
+ * every client in, answers simple and extended queries, and records each
+ * message it is sent, in order.
+ */
+function standIn(): { server: Server; received: Received[] } {
+  const received: Received[] = [];
+  const server = createServer((socket: Socket) => {
+    let buffered = Buffer.alloc(0);
+    let started = false;
+    let pending: string | undefined;
+    socket.on("data", (chunk: Buffer) => {
+      buffered = Buffer.concat([buffered, chunk]);
+      for (;;) {
+        if (!started) {
+          if (buffered.length < 4) return;
+          const length = buffered.readInt32BE(0);
+          if (buffered.length < length) return;
+          buffered = buffered.subarray(length);
+          started = true;
+          received.push({ type: "startup" });
+          socket.write(Buffer.concat([message("R", int32(0)), ready()]));
+          continue;
+        }
+        if (buffered.length < 5) return;
+        const type = buffered.toString("latin1", 0, 1);
+        const length = buffered.readInt32BE(1);
+        if (buffered.length < length + 1) return;
+        const body = buffered.subarray(5, length + 1);
+        buffered = buffered.subarray(length + 1);
+        if (type === "Q") {
+          const sql = body.toString("utf8", 0, body.indexOf(0));
+          received.push({ type, sql });
+          socket.write(Buffer.concat([...rowsFor(sql), ready()]));
+        } else if (type === "P") {
+          const start = body.indexOf(0) + 1;
+          const sql = body.toString("utf8", start, body.indexOf(0, start));
+          received.push({ type, sql });
+          pending = sql;
+        } else if (type === "S") {
+          received.push({ type });
+          const sql = pending ?? "";
+          pending = undefined;
+          const answer = rowsFor(sql);
+          socket.write(
+            Buffer.concat([
+              message("1"),
+              message("2"),
+              ...(answer[0][0] === 0x54 ? [] : [message("n")]),
+              ...answer,
+              ready(),
+            ]),
+          );
+        } else if (type === "X") {
+          received.push({ type });
+          socket.end();
+        } else received.push({ type });
+      }
+    });
+    socket.on("error", () => {});
+  });
+  return { server, received };
+}
 
 function recording(base: Network) {
   const dials: string[] = [];
@@ -32,7 +175,7 @@ function recording(base: Network) {
   return { network, dials };
 }
 
-function engine(network: Network) {
+function engine(network: Network, at = port) {
   return Codemode.create({
     plugins: [postgres],
     connections: [
@@ -42,7 +185,7 @@ function engine(network: Network) {
         network: "db",
         config: {
           host: "127.0.0.1",
-          port,
+          port: at,
           database: "orders",
           user: "postgres",
           password: "test",
@@ -52,6 +195,144 @@ function engine(network: Network) {
     networks: { db: network },
   });
 }
+
+describe("postgres, on the wire", () => {
+  let server: Server;
+  let received: Received[];
+  let at: number;
+
+  before(async () => {
+    ({ server, received } = standIn());
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    at = (server.address() as { port: number }).port;
+  });
+  after(() => server.close());
+
+  /** What one call sent, from its sign-in to its close. */
+  async function sent(code: string, network: Network = internet()) {
+    received.length = 0;
+    const rl = engine(network, at);
+    try {
+      const out = await rl.execute(code);
+      return { out, received: [...received] };
+    } finally {
+      rl.dispose();
+    }
+  }
+
+  it("opens the connection through the connection's network, at its host and port", async () => {
+    const { network, dials } = recording(internet());
+    const { out } = await sent("return await postgres.tables()", network);
+    assert.equal(out.error, undefined);
+    assert.deepEqual(dials, [`127.0.0.1:${at}`]);
+  });
+
+  it("sends query's statement as one Parse, never a simple Query, inside a read-only transaction", async () => {
+    for (const sql of ["SELECT 1", "COMMIT; DELETE FROM orders"]) {
+      const { received: messages } = await sent(
+        `return await postgres.query({ sql: ${JSON.stringify(sql)} })`,
+      );
+      const statements = messages.filter((m) => m.sql !== undefined);
+      assert.deepEqual(
+        statements,
+        [
+          { type: "Q", sql: "BEGIN READ ONLY" },
+          { type: "P", sql },
+          { type: "Q", sql: "ROLLBACK" },
+        ],
+        sql,
+      );
+    }
+  });
+
+  it("answers at most 1,000 rows, and says when it cut the rest", async () => {
+    // Measured inside the run, which works with the whole answer.
+    const rows = async (n: number) =>
+      (
+        await sent(
+          `const r = await postgres.query({ sql: "SELECT ${n}" }); return { rows: r.rows.length, rowCount: r.rowCount, truncated: r.truncated ?? null };`,
+        )
+      ).out.result;
+    assert.deepEqual(await rows(1000), {
+      rows: 1000,
+      rowCount: 1000,
+      truncated: null,
+    });
+    assert.deepEqual(await rows(1001), {
+      rows: 1000,
+      rowCount: 1001,
+      truncated: "first 1000 of 1001 rows",
+    });
+    assert.deepEqual(await rows(0), { rows: 0, rowCount: 0, truncated: null });
+  });
+
+  it("closes the connection when the call ends, whether it succeeded or failed", async () => {
+    for (const [code, error] of [
+      ['return await postgres.query({ sql: "SELECT 1" })', undefined],
+      [
+        'return await postgres.query({ sql: "FAIL" })',
+        /refused by the stand-in/,
+      ],
+      [
+        'return await postgres.execute({ sql: "FAIL" })',
+        /refused by the stand-in/,
+      ],
+    ] as const) {
+      const { out, received: messages } = await sent(code);
+      if (error) assert.match(out.error ?? "", error, code);
+      else assert.equal(out.error, undefined, code);
+      assert.equal(messages.at(-1)?.type, "X", code);
+    }
+    // A query that failed still ends its read-only transaction.
+    const { received: failed } = await sent(
+      'return await postgres.query({ sql: "FAIL" })',
+    );
+    assert.deepEqual(failed.filter((m) => m.sql).at(-1), {
+      type: "Q",
+      sql: "ROLLBACK",
+    });
+  });
+
+  it("fails with the network's words when it refuses the dial, and opens nothing", async () => {
+    const refusing: Network = {
+      ...internet(),
+      dial: async () => {
+        throw new Error(
+          "Tailscale (tag:vex-ops): orders-db:5432 is not reachable",
+        );
+      },
+    };
+    const { out, received: messages } = await sent(
+      "return await postgres.tables()",
+      refusing,
+    );
+    assert.match(out.error ?? "", /orders-db:5432 is not reachable/);
+    assert.deepEqual(messages, []);
+  });
+
+  it("refuses a connection that names no host, before dialing", async () => {
+    const { network, dials } = recording(internet());
+    const rl = Codemode.create({
+      plugins: [postgres],
+      connections: [
+        {
+          name: "postgres",
+          plugin: "postgres",
+          network: "db",
+          config: { database: "orders", user: "u", password: "p" },
+        },
+      ],
+      networks: { db: network },
+    });
+    try {
+      const out = await rl.execute("return await postgres.tables()");
+      assert.match(out.error ?? "", /names no host/);
+      assert.deepEqual(dials, []);
+    } finally {
+      rl.dispose();
+    }
+  });
+});
 
 describe("postgres", { skip: !live && "no PG_TEST_PORT" }, () => {
   it("opens every connection through the connection's network", async () => {
@@ -113,24 +394,6 @@ describe("postgres", { skip: !live && "no PG_TEST_PORT" }, () => {
       );
       assert.equal(out.error, undefined);
       assert.equal((out.result as { rowCount: number }).rowCount, 1);
-    } finally {
-      rl.dispose();
-    }
-  });
-
-  it("fails with the network's words when it refuses the dial", async () => {
-    const refusing: Network = {
-      ...internet(),
-      dial: async () => {
-        throw new Error(
-          "Tailscale (tag:vex-ops): orders-db:5432 is not reachable",
-        );
-      },
-    };
-    const rl = engine(refusing);
-    try {
-      const out = await rl.execute("return await postgres.tables()");
-      assert.match(out.error ?? "", /orders-db:5432 is not reachable/);
     } finally {
       rl.dispose();
     }
