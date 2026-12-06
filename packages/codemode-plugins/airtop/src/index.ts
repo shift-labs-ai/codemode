@@ -2,8 +2,9 @@ import {
   type ActionContext,
   credentialJson,
   type HttpMethod,
+  networkFetch,
   pathSegment,
-  type CodemodePluginAPI, networkFetch
+  type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { airtopCredential } from "./credentials.js";
 import * as t from "typebox";

@@ -248,7 +248,7 @@ export async function googleProbe(
 
 /** Only Google-issued thumbnail hosts; never attach credentials to signed URLs. */
 export async function googleDownload(
-  ctx: ActionContext,
+  ctx: Pick<ActionContext, "network">,
   value: string,
 ): Promise<Response> {
   let url: URL;

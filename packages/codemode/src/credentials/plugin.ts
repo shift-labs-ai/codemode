@@ -197,9 +197,12 @@ export function staticCredential(
 }
 
 /**
- * An HTTPS base URL from public config, with `path` appended beneath it.
- * Anything else — plain HTTP, embedded credentials, a query or fragment —
- * is invalid_credentials: the connection cannot be signed as configured.
+ * A base URL from public config, with `path` appended beneath it. An
+ * https URL, or an http one, which the transport sends only to this
+ * machine or through a network that secures the hop to its host
+ * (`insecure_transport` otherwise). Anything else — another scheme,
+ * embedded credentials, a query or fragment — is invalid_credentials: the
+ * connection cannot be signed as configured.
  */
 export function httpsBase(value: unknown, path: string): string {
   try {

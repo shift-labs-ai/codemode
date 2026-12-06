@@ -284,7 +284,7 @@ function mediaUrl(value: string): URL {
 }
 
 async function download(
-  ctx: ActionContext,
+  ctx: Ctx,
   value: string,
 ): Promise<{ bytes: Uint8Array; mime: string }> {
   const signal = AbortSignal.timeout(60_000);
@@ -334,7 +334,7 @@ async function download(
 
 /** Shared by generation and queue.result so file handling and partial-failure reporting agree. */
 export async function savedResult(
-  ctx: ActionContext,
+  ctx: Ctx,
   output: Record<string, unknown>,
   model: string,
   requestId: string,

@@ -18,8 +18,8 @@ import { createPluginAPI, type PluginFunction } from "../plugin/api.js";
 import type { ActionContext } from "../plugin/types.js";
 import { rangeResponse, stubFetch } from "./helpers/plugin.js";
 
-/** A context outside any engine call: no network, so this process's own fetch (stubbed here). */
-const outsideCall = {} as import("../plugin/types.js").ActionContext;
+/** Outside any engine call: no network, so this process's own fetch (stubbed here). */
+const outsideCall = {};
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {

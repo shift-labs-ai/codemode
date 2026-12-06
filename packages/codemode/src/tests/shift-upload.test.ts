@@ -6,8 +6,8 @@ import { after, afterEach, describe, it } from "node:test";
 import { putThroughGrant } from "../../../codemode-plugins/_shared/shiftUpload.js";
 import { stubFetch } from "./helpers/plugin.js";
 
-/** A context outside any engine call: no network, so this process's own fetch (stubbed here). */
-const outsideCall = {} as import("../plugin/types.js").ActionContext;
+/** Outside any engine call: no network, so this process's own fetch (stubbed here). */
+const outsideCall = {};
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {

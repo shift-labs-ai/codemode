@@ -110,7 +110,7 @@ export async function graphRequest<T = unknown>(
  * ranges. The URL carries its own authority, never a bearer header.
  */
 export async function microsoftDownload(
-  ctx: ActionContext,
+  ctx: Pick<ActionContext, "network">,
   plugin: string,
   value: unknown,
   to: DownloadTo,
@@ -163,7 +163,7 @@ const OUTLOOK_UPLOAD_ORIGIN = "https://outlook.office.com";
  * URL on any other origin is refused.
  */
 export function outlookUpload(
-  ctx: ActionContext,
+  ctx: Pick<ActionContext, "network">,
   uploadUrl: unknown,
   init: {
     method: "PUT" | "DELETE";

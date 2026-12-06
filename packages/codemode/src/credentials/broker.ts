@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { AuthError } from "../auth/errors.js";
+import { networkFetch } from "../network/network.js";
 import type { ActionContext } from "../plugin/types.js";
 import { awsProfileKey } from "./aws.js";
 import { CredentialRegistry } from "./registry.js";
@@ -266,7 +267,7 @@ function localSigner(ctx: ActionContext, declaration: CredentialDeclaration) {
   const transport = new CredentialTransport(registry, {
     // The call's network: a plugin signing its own requests sends them
     // where its connection goes, never past it.
-    fetch: ctx.network?.fetch ?? globalThis.fetch,
+    fetch: networkFetch(ctx),
     ...(ctx.network?.secures
       ? { secures: ctx.network.secures.bind(ctx.network) }
       : {}),

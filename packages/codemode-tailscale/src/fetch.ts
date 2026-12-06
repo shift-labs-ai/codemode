@@ -85,9 +85,7 @@ export function fetchOver(
     const redirect = init?.redirect ?? request?.redirect ?? "follow";
     const body =
       (await bodyOf(init)) ??
-      (request && request.body
-        ? Buffer.from(await request.arrayBuffer())
-        : undefined);
+      (request?.body ? Buffer.from(await request.arrayBuffer()) : undefined);
     const headers = headersOf(init, request);
     if (body && !headers.has("content-length"))
       headers.set("content-length", String(body.length));
@@ -106,7 +104,10 @@ export function fetchOver(
           ALPNProtocols: ["http/1.1"],
         });
         tls.once("secureConnect", () => done(tls));
-        tls.once("error", fail);
+        tls.once("error", (error) => {
+          raw.destroy();
+          fail(error);
+        });
       });
     }
 

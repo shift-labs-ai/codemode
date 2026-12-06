@@ -550,11 +550,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     return host;
   }
 
-  async function dialChecked(
-    host: string,
-    port: number,
-    signal?: AbortSignal,
-  ): Promise<Duplex> {
+  const dialChecked: Dial = async (host, port, signal) => {
     const address = await targetOf(host);
     let stream: Duplex;
     try {
@@ -575,12 +571,10 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       lastUsed = Date.now();
     });
     return stream;
-  }
-
-  const dial: Dial = (host, port, signal) => dialChecked(host, port, signal);
+  };
 
   return {
-    fetch: fetchOver(dial, targetOf),
+    fetch: fetchOver(dialChecked, targetOf),
     dial: (host: string, port: number, dialOptions?: DialOptions) =>
       dialChecked(host, port, dialOptions?.signal),
     // Without an exit node every host reached is a device of the tailnet,

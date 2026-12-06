@@ -112,7 +112,11 @@ export default function postbin(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);
-      return apiRequest(ctx, "GET", `/api/bin/${id}/req/${pathSegment(p.requestId)}`);
+      return apiRequest(
+        ctx,
+        "GET",
+        `/api/bin/${id}/req/${pathSegment(p.requestId)}`,
+      );
     },
   });
 
@@ -144,7 +148,8 @@ export default function postbin(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);
-      const data = await apiRequest(ctx, 
+      const data = await apiRequest(
+        ctx,
         "POST",
         `/${id}`,
         p.content ? JSON.stringify({ content: p.content }) : undefined,

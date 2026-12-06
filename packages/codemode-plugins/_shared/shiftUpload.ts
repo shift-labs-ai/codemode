@@ -141,7 +141,7 @@ async function fileBody(path: string): Promise<Blob> {
  * content-type is filled in only when the grant leaves it unset.
  */
 export async function putThroughGrant(
-  ctx: ActionContext,
+  ctx: Pick<ActionContext, "network">,
   grant: SignedUploadGrant,
   path: string,
   contentType: string,

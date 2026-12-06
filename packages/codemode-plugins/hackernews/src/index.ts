@@ -53,7 +53,8 @@ export default function hackernews(rl: CodemodePluginAPI) {
       { additionalProperties: false },
     ),
     async execute(input, ctx) {
-      return firebaseRequest(ctx, 
+      return firebaseRequest(
+        ctx,
         `item/${pathSegment((input as { articleId: string }).articleId)}`,
       );
     },
@@ -93,7 +94,8 @@ export default function hackernews(rl: CodemodePluginAPI) {
       { additionalProperties: false },
     ),
     async execute(input, ctx) {
-      return firebaseRequest(ctx, 
+      return firebaseRequest(
+        ctx,
         `user/${pathSegment((input as { username: string }).username)}`,
       );
     },
