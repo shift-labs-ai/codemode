@@ -22,7 +22,7 @@ An answer holds at most 1,000 rows and says when it was cut. A statement may run
 | Field | Variable | |
 |---|---|---|
 | `host` | `POSTGRES_HOST` | The server's name or address |
-| `port` | `POSTGRES_PORT` | Default: 5432 |
+| `port` | `POSTGRES_PORT` | Default: 5432. Anything but a whole number from 1 to 65535 is refused before connecting |
 | `database` | `POSTGRES_DATABASE` | |
 | `user` | `POSTGRES_USER` | |
 | `password` | `POSTGRES_PASSWORD` | |

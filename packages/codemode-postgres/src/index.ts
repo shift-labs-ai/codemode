@@ -15,6 +15,7 @@
 import { Duplex } from "node:stream";
 import {
   type ActionContext,
+  AuthError,
   type CodemodePluginAPI,
   configFlag,
   type Network,
@@ -103,6 +104,24 @@ interface Config {
   ssl?: unknown;
 }
 
+/**
+ * The connection's port: 5432 when absent, else a whole number from 1 to
+ * 65535, given as a number or the string a form or variable gives. Anything
+ * else is refused before dialing, as a mistyped `ssl` flag is.
+ */
+function portOf(value: unknown): number {
+  if (value === undefined || value === null || value === "") return 5432;
+  const port = typeof value === "string" ? Number(value.trim()) : value;
+  if (
+    typeof port !== "number" ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535
+  )
+    throw new AuthError("invalid_credentials");
+  return port;
+}
+
 async function withClient<T>(
   ctx: ActionContext,
   use: (client: pg.Client) => Promise<T>,
@@ -112,7 +131,7 @@ async function withClient<T>(
     throw new Error("postgres: the connection names no host");
   const client = new pg.Client({
     host: config.host,
-    port: Number(config.port ?? 5432),
+    port: portOf(config.port),
     database: typeof config.database === "string" ? config.database : undefined,
     user: typeof config.user === "string" ? config.user : undefined,
     password: typeof config.password === "string" ? config.password : undefined,

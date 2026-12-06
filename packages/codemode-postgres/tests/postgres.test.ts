@@ -19,8 +19,8 @@
  *     never as a simple Query that could carry several, between
  *     BEGIN READ ONLY and ROLLBACK;
  *   - an answer holds at most 1,000 rows and says when it was cut;
- *   - a mistyped `ssl` flag is refused before dialing, never read as
- *     "no TLS";
+ *   - a mistyped `ssl` flag or port is refused before dialing, never
+ *     read as "no TLS" or handed to the driver;
  *   - the connection is closed when the call ends.
  */
 
@@ -406,6 +406,30 @@ describe("postgres, on the wire", () => {
       rl.dispose();
     }
   });
+
+  for (const bad of ["abc", "0", "70000", "54.32", true])
+    it(`refuses the port ${JSON.stringify(bad)} before dialing`, async () => {
+      const { network, dials } = recording(internet());
+      const rl = Codemode.create({
+        plugins: [postgres],
+        connections: [
+          {
+            name: "postgres",
+            plugin: "postgres",
+            network: "db",
+            config: { host: "127.0.0.1", port: bad },
+          },
+        ],
+        networks: { db: network },
+      });
+      try {
+        const out = await rl.execute("return await postgres.tables()");
+        assert.match(out.error ?? "", /invalid authentication credentials/);
+        assert.deepEqual(dials, []);
+      } finally {
+        rl.dispose();
+      }
+    });
 });
 
 describe("postgres, against a real server", {

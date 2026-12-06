@@ -99,8 +99,20 @@ export function fetchOver(dial: Network["dial"]): typeof globalThis.fetch {
           ...(isIP(name) ? { host: name } : { servername: name }),
           ALPNProtocols: ["http/1.1"],
         });
-        tls.once("secureConnect", () => done(tls));
+        // A call cancelled during the handshake ends it and the stream.
+        const abort = () => {
+          tls.destroy();
+          raw.destroy();
+          fail(signal?.reason ?? new Error("aborted"));
+        };
+        if (signal?.aborted) return abort();
+        signal?.addEventListener("abort", abort, { once: true });
+        tls.once("secureConnect", () => {
+          signal?.removeEventListener("abort", abort);
+          done(tls);
+        });
         tls.once("error", (error) => {
+          signal?.removeEventListener("abort", abort);
           raw.destroy();
           fail(error);
         });

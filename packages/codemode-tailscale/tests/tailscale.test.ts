@@ -241,6 +241,34 @@ describe("fetch over dialed streams", () => {
     await res.text();
   });
 
+  it("a call cancelled during the TLS handshake ends it and closes the stream", async () => {
+    // A peer that accepts the connection and never answers the handshake;
+    // the call is cancelled once it is waiting on it.
+    const controller = new AbortController();
+    let closed!: () => void;
+    const peerClosed = new Promise<void>((resolve) => (closed = resolve));
+    const silent = createTcpServer((socket) => {
+      socket.once("close", closed);
+      socket.once("data", () => controller.abort(new Error("cancelled")));
+    });
+    await new Promise<void>((resolve) =>
+      silent.listen(0, "127.0.0.1", resolve),
+    );
+    const at = (silent.address() as { port: number }).port;
+    const stalled = fetchOver(async () => connect(at, "127.0.0.1"));
+    try {
+      await assert.rejects(
+        stalled("https://orders-db.tail1234.ts.net/", {
+          signal: controller.signal,
+        }),
+        /cancelled/,
+      );
+      await peerClosed;
+    } finally {
+      silent.close();
+    }
+  });
+
   it("answers a redirect as it is when asked, and fails it otherwise", async () => {
     const manual = await fetch("http://ops-grafana:3000/moved", {
       redirect: "manual",
