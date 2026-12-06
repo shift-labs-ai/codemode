@@ -21,11 +21,13 @@
  *   - an answer holds at most 1,000 rows and says when it was cut;
  *   - a mistyped `ssl` flag or port is refused before dialing, never
  *     read as "no TLS" or handed to the driver;
- *   - the connection is closed when the call ends.
+ *   - the connection is closed when the call ends, and a stream the
+ *     network opens only after the call stopped is closed, not adopted.
  */
 
 import assert from "node:assert/strict";
 import { createServer, type Server, type Socket } from "node:net";
+import { type Duplex, PassThrough } from "node:stream";
 import { after, before, describe, it } from "node:test";
 import {
   type ActionContext,
@@ -332,6 +334,41 @@ describe("postgres, on the wire", () => {
     );
     assert.match(out.error ?? "", /orders-db:5432 is not reachable/);
     assert.deepEqual(messages, []);
+  });
+
+  it("closes a stream the network opens only after the call was stopped, adopting nothing", async () => {
+    let opened!: (stream: Duplex) => void;
+    const dialed = new Promise<Duplex>((resolve) => (opened = resolve));
+    let asked!: () => void;
+    const dialing = new Promise<void>((resolve) => (asked = resolve));
+    // A dial that finishes whatever its signal says, as a slow one can.
+    const late: Network = {
+      ...internet(),
+      dial: () => {
+        asked();
+        return dialed;
+      },
+    };
+    const stop = new AbortController();
+    const rl = engine(late, at);
+    try {
+      const run = rl.execute("return await postgres.tables()", {
+        signal: stop.signal,
+      });
+      await dialing;
+      stop.abort();
+      assert.equal((await run).error, "Execution aborted");
+      // The stopped call tears its socket down; the dial lands after.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const stream = new PassThrough();
+      opened(stream);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(stream.destroyed, true);
+      // Closed, not adopted: nothing reads from it.
+      assert.equal(stream.listenerCount("data"), 0);
+    } finally {
+      rl.dispose();
+    }
   });
 
   it("dials from this process when called outside the engine, with no network", async () => {

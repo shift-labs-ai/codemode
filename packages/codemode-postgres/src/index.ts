@@ -27,6 +27,8 @@ import * as t from "typebox";
 /** A socket `pg` opens by calling `connect(port, host)`, dialed through a network. */
 class DialedSocket extends Duplex {
   private inner: Duplex | undefined;
+  /** Aborted when this socket is destroyed, so a dial still opening gives up. */
+  private readonly dialing = new AbortController();
 
   constructor(
     private readonly network: Network,
@@ -36,9 +38,20 @@ class DialedSocket extends Duplex {
   }
 
   connect(port: number, host: string): this {
+    const signal = this.signal
+      ? AbortSignal.any([this.signal, this.dialing.signal])
+      : this.dialing.signal;
     this.network
-      .dial(host, port, { signal: this.signal })
+      .dial(host, port, { signal })
       .then((inner) => {
+        // Ended or destroyed while the dial was opening (the call stopped,
+        // pg's connect timeout): the stream is closed, not adopted, and
+        // the connect fails now rather than at its timeout.
+        if (this.destroyed || this.writableEnded) {
+          inner.destroy();
+          this.destroy();
+          return;
+        }
         this.inner = inner;
         inner.on("data", (chunk) => {
           if (!this.push(chunk)) inner.pause();
@@ -74,6 +87,7 @@ class DialedSocket extends Duplex {
     error: Error | null,
     callback: (error?: Error | null) => void,
   ): void {
+    this.dialing.abort();
     this.inner?.destroy();
     callback(error);
   }
