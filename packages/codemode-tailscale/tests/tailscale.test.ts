@@ -8,6 +8,8 @@
  *     socket it answers on carries the stream;
  *   - fetch over dialed streams sends the request, names the URL's host in
  *     `Host`, returns status, headers and body, and follows no redirect;
+ *     an IPv6 device is dialed without its brackets, and no address is
+ *     ever TLS's server name;
  *   - only tailnet devices are reached: a name is looked up among the
  *     tailnet's devices, and anything else is refused before any dial;
  *   - a node starts only in a folder no other user may enter;
