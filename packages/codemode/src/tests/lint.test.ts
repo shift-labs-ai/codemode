@@ -213,7 +213,7 @@ describe("lintPackage", () => {
     const allowed = await lint({
       "index.ts": `// codemode-lint-allow network/raw-fetch: a default the plugin never uses\nconst fallback = (u) => fetch(u);\n${CLEAN}`,
     });
-    // Allowed with a reason: a warning that says why, no longer an error.
+    // Allowed with a reason: a warning that says why, not an error.
     assert.deepEqual(rules(allowed, "error"), []);
     assert.deepEqual(rules(allowed, "warning"), ["network/raw-fetch"]);
     const named = await lint({
