@@ -29,14 +29,10 @@ function api(
   });
 }
 
-const DeviceId = t.Object(
-  {
-    deviceId: t.String({
-      description: "The device's id (nodeId or id from device.list)",
-    }),
-  },
-  { additionalProperties: false },
-);
+const deviceId = t.String({
+  description: "The device's id (nodeId or id from device.list)",
+});
+const DeviceId = t.Object({ deviceId }, { additionalProperties: false });
 const Empty = t.Object({}, { additionalProperties: false });
 
 /**
@@ -96,7 +92,7 @@ export default function tailscale(rl: CodemodePluginAPI) {
     description:
       'Replace a device\'s tags, such as ["tag:server"]. Its access follows its tags.',
     inputSchema: t.Object(
-      { deviceId: t.String(), tags: t.Array(t.String({ pattern: "^tag:" })) },
+      { deviceId, tags: t.Array(t.String({ pattern: "^tag:" })) },
       { additionalProperties: false },
     ),
     execute: (input, ctx) =>
@@ -109,7 +105,7 @@ export default function tailscale(rl: CodemodePluginAPI) {
     description:
       "Approve, or take back approval of, a device on a tailnet that requires it.",
     inputSchema: t.Object(
-      { deviceId: t.String(), authorized: t.Boolean() },
+      { deviceId, authorized: t.Boolean() },
       { additionalProperties: false },
     ),
     execute: (input, ctx) =>
