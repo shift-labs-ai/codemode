@@ -223,6 +223,34 @@ describe("lintPackage", () => {
     assert.equal(named.plugins[0]?.name, "orders");
   });
 
+  it("network/raw-fetch: a fetch bound only in another scope is still the global one", async () => {
+    const raw = async (source: string) =>
+      rules(
+        await lint({
+          "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\n${source}\n${CLEAN}`,
+        }),
+      );
+    for (const source of [
+      // A sibling block's binding does not reach the call.
+      "function a(ctx) { const fetch = networkFetch(ctx); return fetch; }\nfunction b(url) { return fetch(url); }",
+      "function a(ctx) { { const fetch = networkFetch(ctx); } return fetch('x'); }",
+      // Another function's parameter does not either.
+      "function a(fetch) { return fetch; }\nconst b = (u) => fetch(u);",
+      // The global reached through the window or self, or called optionally.
+      "const b = (u) => window.fetch(u);",
+      "const b = (u) => self.fetch(u);",
+      "const b = (u) => fetch?.(u);",
+    ])
+      assert.deepEqual(await raw(source), ["network/raw-fetch"], source);
+    // Bound in an enclosing scope, exported, or as an arrow's parameter: its own.
+    for (const source of [
+      "function a(ctx) { const fetch = networkFetch(ctx); { return fetch('x'); } }",
+      "export const fetch = (u) => u;\nconst b = fetch('x');",
+      "const b = (fetch, u) => fetch(u);",
+    ])
+      assert.deepEqual(await raw(source), [], source);
+  });
+
   it("reads every base URL a credential's targets can be, a function of the config included", async () => {
     assert.ok(httpsBase("https://x.example/", "a").startsWith("https://"));
     // An http URL only ever comes from a connection's config, never from
