@@ -3,9 +3,10 @@
  *
  * Every call opens its own connection with `ctx.network.dial`, so a host
  * that sends this plugin's traffic through a private network (a tailnet)
- * reaches a database only there, and one on the internet otherwise. The
- * connection is closed when the call ends, or when the run that made it
- * stops.
+ * reaches a database only there, and one on the internet otherwise. A
+ * call the engine did not dispatch has no network, and dials from this
+ * process, as `networkFetch` fetches from it. The connection is closed
+ * when the call ends, or when the run that made it stops.
  *
  * `query` runs one statement in a read-only transaction: the database
  * itself refuses a write, whatever the SQL says. `execute` is the one
@@ -13,10 +14,11 @@
  */
 
 import { Duplex } from "node:stream";
-import type {
-  ActionContext,
-  CodemodePluginAPI,
-  Network,
+import {
+  type ActionContext,
+  type CodemodePluginAPI,
+  internet,
+  type Network,
 } from "@shiftlabs/codemode";
 import pg from "pg";
 import * as t from "typebox";
@@ -108,9 +110,7 @@ async function withClient<T>(
   const config = ctx.connection.config as Config;
   if (typeof config.host !== "string" || !config.host)
     throw new Error("postgres: the connection names no host");
-  if (!ctx.network)
-    throw new Error("postgres: this host gives calls no network");
-  const network = ctx.network;
+  const network = ctx.network ?? internet();
   const client = new pg.Client({
     host: config.host,
     port: Number(config.port ?? 5432),

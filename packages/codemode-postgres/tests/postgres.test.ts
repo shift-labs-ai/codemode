@@ -7,6 +7,8 @@
  * Pinned here:
  *   - every connection is opened by the network the connection names,
  *     with the host and port it names: never by the process itself;
+ *   - a call the engine did not dispatch, which has no network, dials
+ *     from this process, as networkFetch fetches from it;
  *   - query answers columns and rows, and runs one statement read-only:
  *     the database refuses a write in it, and a second statement that
  *     would end the read-only transaction first;
@@ -23,7 +25,13 @@
 import assert from "node:assert/strict";
 import { createServer, type Server, type Socket } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { Codemode, internet, type Network } from "@shiftlabs/codemode";
+import {
+  type ActionContext,
+  Codemode,
+  createPluginAPI,
+  internet,
+  type Network,
+} from "@shiftlabs/codemode";
 import postgres from "../src/index.js";
 
 const port = Number(process.env.PG_TEST_PORT ?? 0);
@@ -322,6 +330,33 @@ describe("postgres, on the wire", () => {
     );
     assert.match(out.error ?? "", /orders-db:5432 is not reachable/);
     assert.deepEqual(messages, []);
+  });
+
+  it("dials from this process when called outside the engine, with no network", async () => {
+    received.length = 0;
+    const { api, resolve } = createPluginAPI("postgres");
+    postgres(api);
+    const tables = resolve().actions.find((a) => a.name === "tables");
+    assert.ok(tables);
+    const ctx: ActionContext = {
+      connection: {
+        name: "postgres",
+        plugin: "postgres",
+        config: {
+          host: "127.0.0.1",
+          port: at,
+          database: "orders",
+          user: "postgres",
+          password: "test",
+        },
+      },
+      log: { info() {}, warn() {}, error() {} },
+      async updateConnection() {},
+    };
+    const out = await tables.execute({}, ctx);
+    assert.deepEqual((out as { rows: unknown[] }).rows, []);
+    assert.equal(received[0]?.type, "startup");
+    assert.equal(received.at(-1)?.type, "X");
   });
 
   it("refuses a connection that names no host, before dialing", async () => {
