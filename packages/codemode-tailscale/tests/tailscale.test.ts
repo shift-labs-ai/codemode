@@ -309,14 +309,20 @@ describe("fetch over dialed streams", () => {
   });
 
   it("puts no address in TLS's server name, which carries names only, an IPv6 one included", async () => {
-    // A device that records the TLS ClientHello it is sent, then hangs up.
+    // A device that records the TLS ClientHello it is sent, its whole
+    // record however it arrives (5-byte header, then its length), then
+    // hangs up.
     const hellos: Buffer[] = [];
-    const device = createTcpServer((socket) =>
-      socket.once("data", (hello: Buffer) => {
+    const device = createTcpServer((socket) => {
+      let hello = Buffer.alloc(0);
+      socket.on("data", (chunk: Buffer) => {
+        hello = Buffer.concat([hello, chunk]);
+        if (hello.length < 5 || hello.length < 5 + hello.readUInt16BE(3))
+          return;
         hellos.push(hello);
         socket.destroy();
-      }),
-    );
+      });
+    });
     await new Promise<void>((r) => device.listen(0, "127.0.0.1", r));
     const { port } = device.address() as { port: number };
     const tls = fetchOver(
