@@ -14,14 +14,28 @@
  *     secures the hop to that host: refused on the internet and wherever
  *     `secures` says no, before any byte leaves;
  *   - a host that signs requests itself hears which network the call's
- *     connection names.
+ *     connection names;
+ *   - the requests a plugin makes without a credential (signed URLs,
+ *     uploads to a grant) go through the call's network too;
+ *   - this process's own network dials a TCP stream, and gives up on an
+ *     aborted one before it opens.
  */
 
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, afterEach, describe, it } from "node:test";
+import { googleDownload } from "../../../codemode-plugins/_shared/googleAuth.js";
+import {
+  microsoftDownload,
+  outlookUpload,
+} from "../../../codemode-plugins/_shared/microsoftAuth.js";
+import { putThroughGrant } from "../../../codemode-plugins/_shared/shiftUpload.js";
 import type { CredentialBrokerCall } from "../credentials/transport.js";
 import { credentialJson, staticCredential } from "../index.js";
-import { type Network, NetworkRefused } from "../network/network.js";
+import { internet, type Network, NetworkRefused } from "../network/network.js";
 import type { PluginFunction } from "../plugin/api.js";
 import type { ConnectionConfig } from "../plugin/types.js";
 import { Codemode } from "../sdk.js";
@@ -161,6 +175,50 @@ describe("the network a connection names", () => {
     }
   });
 
+  it("is the internet when it names none, even where the host configures other networks", async () => {
+    const global = refuseGlobalFetch();
+    const ops = recordingNetwork();
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("https://api.test/")],
+      networks: { ops: ops.network },
+    });
+    try {
+      const out = await rl.execute("return await probe.get()");
+      assert.deepEqual(out.result, { via: "global" });
+      assert.deepEqual(global, ["https://api.test/api/items"]);
+      assert.deepEqual(ops.urls, []);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("is never a name the networks object inherits, such as constructor", async () => {
+    const global = refuseGlobalFetch();
+    const ops = recordingNetwork();
+    for (const inherited of ["constructor", "toString", "__proto__"]) {
+      const rl = Codemode.create({
+        plugins: [probe],
+        connections: [connection("https://grafana.acme/", inherited)],
+        networks: { ops: ops.network },
+      });
+      try {
+        const out = await rl.execute("return await probe.get()");
+        assert.match(
+          out.error ?? "",
+          new RegExp(
+            `goes through network "${inherited}", which this host has not configured`,
+          ),
+          inherited,
+        );
+      } finally {
+        rl.dispose();
+      }
+    }
+    assert.deepEqual(global, []);
+    assert.deepEqual(ops.urls, []);
+  });
+
   it("refuses a name the host did not configure, reaching nothing", async () => {
     const global = refuseGlobalFetch();
     const other = recordingNetwork();
@@ -259,6 +317,63 @@ describe("plain http", () => {
   });
 });
 
+describe("a network that secures some hosts", () => {
+  it("is asked as itself, so a network whose secures is a method of its own works", async () => {
+    class Tailnet implements Network {
+      readonly urls: string[] = [];
+      readonly devices = new Set(["grafana.tailnet.ts.net"]);
+      fetch = Object.assign(
+        async (...[input]: Parameters<typeof fetch>) => {
+          this.urls.push(input.toString());
+          return Response.json({ via: "tailnet" });
+        },
+        { preconnect: () => {} },
+      );
+      async dial(): Promise<never> {
+        throw new Error("not dialed in these tests");
+      }
+      secures(url: URL): boolean {
+        return this.devices.has(url.hostname);
+      }
+    }
+    const tailnet = new Tailnet();
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("http://grafana.tailnet.ts.net:3000/", "ops")],
+      networks: { ops: tailnet },
+    });
+    try {
+      const out = await rl.execute("return await probe.get()");
+      assert.equal(out.error, undefined);
+      assert.deepEqual(tailnet.urls, [
+        "http://grafana.tailnet.ts.net:3000/api/items",
+      ]);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("sends plain http to this machine by name, whatever it says", async () => {
+    const global = refuseGlobalFetch();
+    for (const base of ["http://localhost:8931/", "http://[::1]:8931/"]) {
+      const rl = Codemode.create({
+        plugins: [probe],
+        connections: [connection(base)],
+      });
+      try {
+        const out = await rl.execute("return await probe.get()");
+        assert.equal(out.error, undefined, base);
+      } finally {
+        rl.dispose();
+      }
+    }
+    assert.deepEqual(global, [
+      "http://localhost:8931/api/items",
+      "http://[::1]:8931/api/items",
+    ]);
+  });
+});
+
 describe("a network's refusal", () => {
   it("reaches the caller in the network's own words, not as an unknown outcome", async () => {
     const refusing: Network = {
@@ -288,6 +403,146 @@ describe("a network's refusal", () => {
       rl.dispose();
     }
   });
+
+  it("is known by its name, so a driver built against another copy of codemode is heard too", async () => {
+    const refusal = Object.assign(
+      new Error("Tailscale (tag:vex-ops): the exit node is offline"),
+      { name: "NetworkRefused" },
+    );
+    const refusing: Network = {
+      fetch: Object.assign(
+        async () => {
+          throw refusal;
+        },
+        { preconnect: () => {} },
+      ),
+      async dial() {
+        throw refusal;
+      },
+      secures: () => true,
+    };
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("https://grafana.acme/", "ops")],
+      networks: { ops: refusing },
+    });
+    try {
+      const out = await rl.execute("return await probe.get()");
+      assert.match(out.error ?? "", /the exit node is offline/);
+      assert.doesNotMatch(out.error ?? "", /remote outcome may be unknown/);
+    } finally {
+      rl.dispose();
+    }
+  });
+});
+
+describe("requests without a credential", () => {
+  const dir = mkdtempSync(join(tmpdir(), "codemode-networks-"));
+  const file = join(dir, "clip.mp3");
+  writeFileSync(file, "ID3");
+  const helpers: Array<
+    [string, (ctx: { network: Network }) => Promise<unknown>]
+  > = [
+    [
+      "an upload to a signed grant",
+      (ctx) =>
+        putThroughGrant(
+          ctx,
+          {
+            method: "PUT",
+            url: "https://uploads.example/signed",
+            headers: {},
+            expiresAt: "2026-09-22T13:00:00.000Z",
+          },
+          file,
+          "audio/mpeg",
+        ),
+    ],
+    [
+      "a Google-signed download",
+      (ctx) => googleDownload(ctx, "https://lh3.googleusercontent.com/t"),
+    ],
+    [
+      "a Graph-signed download",
+      (ctx) =>
+        microsoftDownload(
+          ctx,
+          "microsoftFiles",
+          "https://tenant.sharepoint.com/download",
+          { maxBytes: 1024, oversize: "too large" },
+        ),
+    ],
+    [
+      "an Outlook upload session",
+      (ctx) =>
+        outlookUpload(ctx, "https://outlook.office.com/upload", {
+          method: "DELETE",
+        }),
+    ],
+  ];
+
+  for (const [what, send] of helpers)
+    it(`${what} goes through the call's network, never this process's fetch`, async () => {
+      const global = refuseGlobalFetch();
+      const ops = recordingNetwork();
+      await send({ network: ops.network });
+      assert.equal(ops.urls.length, 1, what);
+      assert.deepEqual(global, []);
+    });
+
+  after(() => rmSync(dir, { recursive: true, force: true }));
+});
+
+describe("this process's own network", () => {
+  it("dials a TCP stream to the host and port", async () => {
+    const server = createServer((socket) => socket.end("hello"));
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    try {
+      const stream = await internet().dial("127.0.0.1", port);
+      const text = await new Promise<string>((r) => {
+        let all = "";
+        stream.on("data", (d) => (all += d));
+        stream.on("end", () => r(all));
+      });
+      assert.equal(text, "hello");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("gives up on a dial whose signal is already aborted, with its reason, before connecting", async () => {
+    let connected = 0;
+    const server = createServer((socket) => {
+      connected++;
+      socket.end();
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    try {
+      const reason = new Error("the run ended");
+      await assert.rejects(
+        internet().dial("127.0.0.1", port, {
+          signal: AbortSignal.abort(reason),
+        }),
+        (error) => error === reason,
+      );
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(connected, 0);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("rejects a dial the host refuses, with the system's error", async () => {
+    const server = createServer();
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    await new Promise<void>((r) => server.close(() => r()));
+    await assert.rejects(internet().dial("127.0.0.1", port), {
+      code: "ECONNREFUSED",
+    });
+  });
 });
 
 describe("a host that signs requests itself", () => {
@@ -310,6 +565,50 @@ describe("a host that signs requests itself", () => {
       await rl.execute("return await probe.get()");
       assert.equal(calls.length, 1);
       assert.equal(calls[0].network, "acme");
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("hears no network for a connection that names none", async () => {
+    const calls: CredentialBrokerCall[] = [];
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("https://grafana.acme/")],
+      credentialBroker: (call) => {
+        calls.push(call);
+        return {
+          request: async () => Response.json({ via: "broker" }),
+          probe: async () => ({ outcome: "accepted", status: 200 }),
+        };
+      },
+    });
+    try {
+      await rl.execute("return await probe.get()");
+      assert.equal(calls.length, 1);
+      assert.equal(Object.hasOwn(calls[0], "network"), false);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("is never asked to sign for a connection whose network the host has not configured", async () => {
+    const calls: CredentialBrokerCall[] = [];
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("https://grafana.acme/", "acme")],
+      credentialBroker: (call) => {
+        calls.push(call);
+        return {
+          request: async () => Response.json({ via: "broker" }),
+          probe: async () => ({ outcome: "accepted", status: 200 }),
+        };
+      },
+    });
+    try {
+      const out = await rl.execute("return await probe.get()");
+      assert.match(out.error ?? "", /has not configured/);
+      assert.equal(calls.length, 0);
     } finally {
       rl.dispose();
     }
