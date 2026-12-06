@@ -14,6 +14,8 @@
  *     secures the hop to that host: refused on the internet and wherever
  *     `secures` says no, before any byte leaves, its answer waited on
  *     when the network has to look;
+ *   - a network's refusal reaches the caller in its own words, from a
+ *     request or from the token or role session the request needed;
  *   - a host that signs requests itself hears which network the call's
  *     connection names;
  *   - the requests a plugin makes without a credential (signed URLs,
@@ -36,8 +38,15 @@ import {
   outlookUpload,
 } from "../../../codemode-plugins/_shared/microsoftAuth.js";
 import { putThroughGrant } from "../../../codemode-plugins/_shared/shiftUpload.js";
+import tailscale from "../../../codemode-plugins/tailscale/src/index.js";
 import type { CredentialBrokerCall } from "../credentials/transport.js";
-import { credentialJson, staticCredential } from "../index.js";
+import {
+  awsCredential,
+  awsJson,
+  awsTarget,
+  credentialJson,
+  staticCredential,
+} from "../index.js";
 import {
   internet,
   type Network,
@@ -442,6 +451,84 @@ describe("a network's refusal", () => {
       const out = await rl.execute("return await probe.get()");
       assert.match(out.error ?? "", /grafana is not a device on this tailnet/);
       assert.doesNotMatch(out.error ?? "", /remote outcome may be unknown/);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("reaches the caller from the request for a token or a role session, which nothing was sent for either", async () => {
+    const asked: string[] = [];
+    const refusing: Network = {
+      fetch: Object.assign(
+        async (...[input]: Parameters<typeof fetch>) => {
+          asked.push(new URL(input.toString()).host);
+          throw new NetworkRefused(
+            "Tailscale (tag:vex-ops): the exit node is offline",
+          );
+        },
+        { preconnect: () => {} },
+      ),
+      async dial() {
+        throw new NetworkRefused("not dialed");
+      },
+    };
+    const aws = awsCredential({
+      id: "fleet",
+      targets: () => ({ ssm: awsTarget("ssm", "eu-west-1") }),
+    });
+    const fleet: PluginFunction = (rl) => {
+      rl.setName("fleet");
+      rl.setCredential(aws);
+      rl.registerAction("describe", {
+        execute: (_input, ctx) =>
+          awsJson(ctx, aws, "fleet", {
+            target: "ssm",
+            operation: "AmazonSSM.DescribeInstanceInformation",
+            version: "1.1",
+          }),
+      });
+    };
+    const rl = Codemode.create({
+      plugins: [tailscale, fleet],
+      connections: [
+        {
+          name: "tailscale",
+          plugin: "tailscale",
+          network: "ops",
+          config: { clientId: "k", clientSecret: "tskey-client-s" },
+        },
+        {
+          name: "fleet",
+          plugin: "fleet",
+          network: "ops",
+          config: {
+            accessKeyId: "AKIAEXAMPLE",
+            secretAccessKey: "s",
+            roleArn: "arn:aws:iam::123456789012:role/fleet-readonly",
+            region: "eu-west-1",
+          },
+        },
+      ],
+      networks: { ops: refusing },
+    });
+    try {
+      for (const code of [
+        "return await tailscale.device.list()",
+        "return await fleet.describe()",
+      ]) {
+        const out = await rl.execute(code);
+        assert.match(out.error ?? "", /the exit node is offline/, code);
+        assert.doesNotMatch(
+          out.error ?? "",
+          /outcome may be unknown|Credential storage failed|Invalid authentication definition/,
+          code,
+        );
+      }
+      // The token's and the role session's requests, and nothing past them.
+      assert.deepEqual(asked, [
+        "api.tailscale.com",
+        "sts.eu-west-1.amazonaws.com",
+      ]);
     } finally {
       rl.dispose();
     }

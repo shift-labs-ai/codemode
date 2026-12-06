@@ -18,7 +18,11 @@ import {
   cookieHeader,
   liveCookies,
 } from "./cookies.js";
-import { type ResourceOptions, sendResource } from "./http.js";
+import {
+  type ResourceOptions,
+  refusedBeforeSending,
+  sendResource,
+} from "./http.js";
 import {
   bodyFields,
   bodyFormat,
@@ -587,7 +591,11 @@ export class CredentialTransport {
         }
       });
     } catch (error) {
-      if (error === callbackError && error instanceof AuthError) throw error;
+      if (
+        error === callbackError &&
+        (error instanceof AuthError || refusedBeforeSending(error))
+      )
+        throw error;
       throw new AuthError("credential_store_failed");
     }
     const issued = renewal.read(boundSnapshot(binding, method, committed));

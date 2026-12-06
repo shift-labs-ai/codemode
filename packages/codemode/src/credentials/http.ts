@@ -19,6 +19,20 @@ export interface ResourceOptions {
   setCookie?: (values: string[]) => void;
 }
 
+/**
+ * Whether a request failed before anything was sent: the transport
+ * refused plain http (`insecure_transport`), or the call's network refused
+ * the host (`NetworkRefused`, known by its name, so a driver built against
+ * another copy of codemode is recognized too). Every path that turns a
+ * failed send into an unknown outcome lets these through as they are.
+ */
+export function refusedBeforeSending(error: unknown): boolean {
+  return (
+    (error instanceof AuthError && error.code === "insecure_transport") ||
+    (error instanceof Error && error.name === "NetworkRefused")
+  );
+}
+
 /** Internal send primitive. Callers validate destination policy before reaching it. */
 export async function sendResource(
   url: string,
@@ -107,12 +121,8 @@ export async function sendResource(
     // Refusals the transport made before anything was sent say so; only
     // a request that may have reached the provider is transport_failed.
     if (
-      (error instanceof AuthError &&
-        (error.code === "response_too_large" ||
-          error.code === "insecure_transport")) ||
-      // A network's own refusal: nothing was sent. By name, so a driver
-      // built against another copy of codemode is recognized too.
-      (error instanceof Error && error.name === "NetworkRefused")
+      (error instanceof AuthError && error.code === "response_too_large") ||
+      refusedBeforeSending(error)
     )
       throw error;
     throw new AuthError("transport_failed");

@@ -15,11 +15,7 @@ function api(
   ctx: ActionContext,
   method: HttpMethod,
   path: string,
-  extra: {
-    json?: unknown;
-    query?: Record<string, unknown>;
-    headers?: Record<string, string>;
-  } = {},
+  extra: { json?: unknown; query?: Record<string, unknown> } = {},
 ): Promise<unknown> {
   return credentialJson(ctx, tailscaleCredential, "tailscale", {
     target: "api",
@@ -176,10 +172,8 @@ export default function tailscale(rl: CodemodePluginAPI) {
     access: "read",
     description: "The tailnet's access policy (tags, grants, tests), as JSON.",
     inputSchema: Empty,
-    execute: (_input, ctx) =>
-      api(ctx, "GET", `${TAILNET}/acl`, {
-        headers: { accept: "application/json" },
-      }),
+    // JSON, not HuJSON: every request sends Accept: application/json.
+    execute: (_input, ctx) => api(ctx, "GET", `${TAILNET}/acl`),
   });
   rl.registerAction("policy.validate", {
     access: "read",

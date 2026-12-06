@@ -1,3 +1,4 @@
+import { refusedBeforeSending } from "../credentials/http.js";
 import { headerName } from "../credentials/policy.js";
 import { AuthError } from "./errors.js";
 import type {
@@ -273,7 +274,9 @@ export async function requestOAuth2Token(
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+  } catch (error) {
+    // Nothing was sent, so the outcome is known and the reason stands.
+    if (refusedBeforeSending(error)) throw error;
     throw new AuthError("request_failed");
   }
   let data: unknown;

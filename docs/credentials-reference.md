@@ -113,7 +113,7 @@ Anything the credential layer refuses is an `AuthError`, with a fixed message an
 | `binding_changed` | The connection was replaced while the call ran | try again |
 | `unsupported_operation` | The signer cannot do this here (a socket without a relay, a setup step under a host) | |
 
-A network's own refusal, a host it does not reach or a node that could not start, is a `NetworkRefused` carrying the network's reason, never `transport_failed`: nothing was sent.
+A network's own refusal, a host it does not reach or a node that could not start, is a `NetworkRefused` carrying the network's reason, never `transport_failed` or `request_failed`, whether it refused the request or the token or role session the request needed: nothing was sent.
 
 `refuseUnderHost(ctx)` throws `unsupported_operation` when a host keeps the credential: use it in an action that writes a login into the connection itself (a setup step), which only makes sense when signing locally.
 
