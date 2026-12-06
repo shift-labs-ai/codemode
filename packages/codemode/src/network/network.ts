@@ -53,14 +53,19 @@ export class NetworkRefused extends Error {
 }
 
 /**
- * The `fetch` an action makes a request with: its call's network, or
- * this process's own outside a call the engine dispatched (a plugin's
- * own test calling `execute` directly).
+ * The network an action goes out through: its call's, or this process's
+ * own outside a call the engine dispatched (a plugin's own test calling
+ * `execute` directly). An action that opens a connection dials with it.
  */
+export function networkOf(ctx: { network?: Network }): Network {
+  return ctx.network ?? defaultInternet;
+}
+
+/** The `fetch` an action makes a request with: `networkOf(ctx).fetch`. */
 export function networkFetch(ctx: {
   network?: Network;
 }): typeof globalThis.fetch {
-  return ctx.network?.fetch ?? globalThis.fetch;
+  return networkOf(ctx).fetch;
 }
 
 /** The network a connection that names none goes through. */

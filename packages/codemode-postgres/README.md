@@ -3,13 +3,13 @@
 Query PostgreSQL from codemode, through the [network](../../docs/sdk.md#send-traffic-through-a-network) the connection names.
 
 ```bash
-codemode install @shiftlabs/codemode-postgres
+codemode install npm:@shiftlabs/codemode-postgres
 codemode connection add db --plugin postgres \
   --set host=orders-db --set database=orders --set user=agent --set password=$POSTGRES_PASSWORD
 codemode exec 'return await postgres.query({ sql: "SELECT * FROM orders WHERE total > $1", params: [50] })'
 ```
 
-Every call opens its own connection with the call's network (`ctx.network.dial`), so a connection whose host routes it through a tailnet reaches the database only there. The connection closes when the call ends, or when the run that made it stops.
+Every call opens its own connection with the call's network (`networkOf(ctx).dial`), so a connection whose host routes it through a tailnet reaches the database only there. The connection closes when the call ends, or when the run that made it stops.
 
 | Action | Access | Does |
 |---|---|---|
@@ -26,6 +26,6 @@ An answer holds at most 1,000 rows and says when it was cut. A statement may run
 | `database` | `POSTGRES_DATABASE` | |
 | `user` | `POSTGRES_USER` | |
 | `password` | `POSTGRES_PASSWORD` | |
-| `ssl` | `POSTGRES_SSL` | Require TLS, with the server's certificate checked. A tailnet already encrypts the connection |
+| `ssl` | `POSTGRES_SSL` | `true` requires TLS, with the server's certificate checked; any value other than `true` or `false` is refused. A tailnet already encrypts the connection |
 
 The tests run against a real server when `PG_TEST_PORT` names one, with a database `orders` holding a table `orders`.

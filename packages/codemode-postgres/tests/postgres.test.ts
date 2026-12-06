@@ -19,6 +19,8 @@
  *     never as a simple Query that could carry several, between
  *     BEGIN READ ONLY and ROLLBACK;
  *   - an answer holds at most 1,000 rows and says when it was cut;
+ *   - a mistyped `ssl` flag is refused before dialing, never read as
+ *     "no TLS";
  *   - the connection is closed when the call ends.
  */
 
@@ -376,6 +378,29 @@ describe("postgres, on the wire", () => {
     try {
       const out = await rl.execute("return await postgres.tables()");
       assert.match(out.error ?? "", /names no host/);
+      assert.deepEqual(dials, []);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("refuses an ssl flag that is neither true nor false, before dialing", async () => {
+    const { network, dials } = recording(internet());
+    const rl = Codemode.create({
+      plugins: [postgres],
+      connections: [
+        {
+          name: "postgres",
+          plugin: "postgres",
+          network: "db",
+          config: { host: "127.0.0.1", port: at, ssl: "yes" },
+        },
+      ],
+      networks: { db: network },
+    });
+    try {
+      const out = await rl.execute("return await postgres.tables()");
+      assert.match(out.error ?? "", /invalid authentication credentials/);
       assert.deepEqual(dials, []);
     } finally {
       rl.dispose();

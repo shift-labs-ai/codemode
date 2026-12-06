@@ -3,7 +3,8 @@
  *   packages/business-world-model-service/src/client.ts
  *
  * Verbatim copy; only the import paths and the route-prefix constant are
- * rewritten. Do not edit here.
+ * rewritten, and the default fetch carries a codemode-lint-allow comment.
+ * Do not edit here.
  */
 /**
  * Browser-safe HTTP client for the Business World Model API. Talks the

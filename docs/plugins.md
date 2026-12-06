@@ -84,7 +84,7 @@ Return a file's path instead of large or binary content. `writeOutputFile(prefix
 | `ctx.connection` | The resolved connection, with its `config` |
 | `ctx.context` | A value the host passed to `execute()` for this run, invisible to the calling code |
 | `ctx.credentials` | The host's request signer, when the host keeps credentials outside this process |
-| `ctx.network` | The network the connection's traffic goes through: its `fetch` (`networkFetch(ctx)`) and `dial(host, port)` for a TCP stream. Every request and connection the action makes itself goes through it. See [Send traffic through a network](sdk.md#send-traffic-through-a-network) |
+| `ctx.network` | The network the connection's traffic goes through: its `fetch` (`networkFetch(ctx)`) and `dial(host, port)` for a TCP stream (`networkOf(ctx).dial`). Every request and connection the action makes itself goes through it. See [Send traffic through a network](sdk.md#send-traffic-through-a-network) |
 | `ctx.signal` | An `AbortSignal` that fires when the run that made the call ends. Pass it to work that should stop with the run |
 | `ctx.outputDir` | Where the host keeps output files, when it names a place. Write large or binary output there with `writeOutputFile()` and return the path |
 | `ctx.maxOutputBytes` | How much the host lets an action hold in memory and hand back, 8 MiB by default. Pass it to `runShell`, or keep what is past it in a file |

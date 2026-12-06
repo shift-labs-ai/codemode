@@ -257,6 +257,7 @@ export {
   NetworkRefused,
   networkFetch,
   networkFor,
+  networkOf,
 } from "./network/network.js";
 export {
   isPackageError,

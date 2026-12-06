@@ -167,7 +167,12 @@ async function readBody(socket: Socket, head: Head): Promise<string> {
     await new Promise<void>((resolve, reject) => {
       socket.on("data", (chunk: Buffer) => {
         buffered = Buffer.concat([buffered, chunk]);
-        if (done()) resolve();
+        // A malformed chunk fails this read, not the process.
+        try {
+          if (done()) resolve();
+        } catch (error) {
+          reject(error);
+        }
       });
       socket.once("end", () => resolve());
       socket.once("error", reject);

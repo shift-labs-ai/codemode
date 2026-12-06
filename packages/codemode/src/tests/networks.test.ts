@@ -19,7 +19,9 @@
  *   - the requests a plugin makes without a credential (signed URLs,
  *     uploads to a grant) go through the call's network too;
  *   - this process's own network dials a TCP stream, and gives up on an
- *     aborted one before it opens.
+ *     aborted one before it opens;
+ *   - `networkOf(ctx)` is the call's network, or this process's own
+ *     outside a dispatched call, and `networkFetch(ctx)` is its fetch.
  */
 
 import assert from "node:assert/strict";
@@ -36,7 +38,13 @@ import {
 import { putThroughGrant } from "../../../codemode-plugins/_shared/shiftUpload.js";
 import type { CredentialBrokerCall } from "../credentials/transport.js";
 import { credentialJson, staticCredential } from "../index.js";
-import { internet, type Network, NetworkRefused } from "../network/network.js";
+import {
+  internet,
+  type Network,
+  NetworkRefused,
+  networkFetch,
+  networkOf,
+} from "../network/network.js";
 import type { PluginFunction } from "../plugin/api.js";
 import type { ConnectionConfig } from "../plugin/types.js";
 import { Codemode } from "../sdk.js";
@@ -564,6 +572,30 @@ describe("this process's own network", () => {
       );
       await new Promise((r) => setTimeout(r, 20));
       assert.equal(connected, 0);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("is what networkOf answers outside a dispatched call, and the call's own network inside one", async () => {
+    const ops = recordingNetwork();
+    assert.equal(networkOf({ network: ops.network }), ops.network);
+    assert.equal(networkFetch({ network: ops.network }), ops.network.fetch);
+    const global = refuseGlobalFetch();
+    const res = await networkFetch({})("https://api.test/own");
+    assert.deepEqual(await res.json(), { via: "global" });
+    assert.deepEqual(global, ["https://api.test/own"]);
+    const server = createServer((socket) => socket.end("own"));
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    try {
+      const stream = await networkOf({}).dial("127.0.0.1", port);
+      const text = await new Promise<string>((r) => {
+        let all = "";
+        stream.on("data", (d) => (all += d));
+        stream.on("end", () => r(all));
+      });
+      assert.equal(text, "own");
     } finally {
       server.close();
     }
