@@ -23,10 +23,7 @@ import googleTasks from "../../../codemode-plugins/googleTasks/src/index.js";
 import { MemoryConnectionProvider } from "../connections/memory.js";
 import { createPluginAPI, type PluginFunction } from "../plugin/api.js";
 import type { ActionContext } from "../plugin/types.js";
-import { rangeResponse, stubFetch } from "./helpers/plugin.js";
-
-/** Outside any engine call: no network, so this process's own fetch (stubbed here). */
-const outsideCall = {};
+import { outsideCall, rangeResponse, stubFetch } from "./helpers/plugin.js";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {

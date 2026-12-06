@@ -1,7 +1,7 @@
 /**
  * The public plugin side of the credential broker (`credentials/plugin.ts`,
  * exported from `codemode`): one declaration factory for static keys, one
- * way to turn public config into an HTTPS target, one request path. Every
+ * way to turn public config into a target's base URL, one request path. Every
  * plugin, bundled or custom, uses these, so a plugin cannot sign
  * differently from its siblings.
  */

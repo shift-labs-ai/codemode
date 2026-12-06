@@ -383,7 +383,9 @@ describe("postgres, on the wire", () => {
   });
 });
 
-describe("postgres", { skip: !live && "no PG_TEST_PORT" }, () => {
+describe("postgres, against a real server", {
+  skip: !live && "no PG_TEST_PORT",
+}, () => {
   it("opens every connection through the connection's network", async () => {
     const { network, dials } = recording(internet());
     const rl = engine(network);

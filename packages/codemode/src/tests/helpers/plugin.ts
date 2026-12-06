@@ -42,6 +42,9 @@ export function typedSchema(plugin: PluginDef, name: string): SchemaKeywords {
   return inputSchema as SchemaKeywords;
 }
 
+/** Outside any engine call: no network, so this process's own fetch (stubbed here). */
+export const outsideCall = {};
+
 /**
  * Replace the global fetch for a test. Bun types `fetch` with a
  * `preconnect` member no stub has, so the call signature is what a stub

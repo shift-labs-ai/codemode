@@ -159,7 +159,7 @@ async function runPrediction(opts: {
         media = readDataUrl(url, "replicate");
       } catch (error) {
         failures.push({
-          url: "inline output",
+          url: "inline media",
           reason: (error as Error).message,
         });
         continue;

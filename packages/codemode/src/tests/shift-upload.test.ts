@@ -4,10 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, it } from "node:test";
 import { putThroughGrant } from "../../../codemode-plugins/_shared/shiftUpload.js";
-import { stubFetch } from "./helpers/plugin.js";
-
-/** Outside any engine call: no network, so this process's own fetch (stubbed here). */
-const outsideCall = {};
+import { outsideCall, stubFetch } from "./helpers/plugin.js";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
