@@ -16,11 +16,18 @@
  */
 
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
-import { connect } from "node:net";
+import { connect, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Duplex } from "node:stream";
 import { after, before, describe, it } from "node:test";
 import { fetchOver } from "../src/fetch.js";
 import {
@@ -64,6 +71,7 @@ let target: Server;
 let targetPort: number;
 const dials: Array<{ host: string; port: string }> = [];
 const seenHosts: string[] = [];
+const seenHeaders: Array<Record<string, unknown>> = [];
 
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "ts-"));
@@ -72,6 +80,7 @@ before(async () => {
   // The "device": an HTTP server that reports what it was asked.
   target = createHttpServer((req, res) => {
     seenHosts.push(String(req.headers.host));
+    seenHeaders.push(req.headers);
     if (req.url === "/moved") {
       res.writeHead(302, { location: "https://evil.example/" });
       res.end();
@@ -202,15 +211,100 @@ describe("fetch over dialed streams", () => {
     await assert.rejects(fetch("http://example.com/"), /not a device/);
     assert.equal(dials.length, before);
   });
+
+  it("takes http and https only, refusing any other scheme before dialing", async () => {
+    const before = dials.length;
+    for (const url of [
+      "ftp://ops-grafana/",
+      "file:///etc/passwd",
+      "ws://ops-grafana/",
+    ])
+      await assert.rejects(fetch(url), /takes http and https, not/, url);
+    assert.equal(dials.length, before);
+  });
+
+  it("sends a Request's method, body and headers, the call's own headers winning", async () => {
+    const res = await fetch(
+      new Request("http://ops-grafana:3000/from-request", {
+        method: "PUT",
+        body: "payload",
+        headers: { "x-from": "request", "x-kept": "yes" },
+      }),
+      { headers: { "x-from": "call" } },
+    );
+    assert.deepEqual(await res.json(), {
+      method: "PUT",
+      url: "/from-request",
+      body: "payload",
+    });
+    assert.equal(seenHeaders.at(-1)?.["x-from"], "call");
+    assert.equal(seenHeaders.at(-1)?.["x-kept"], "yes");
+  });
+
+  it("answers a HEAD with no body", async () => {
+    const res = await fetch("http://ops-grafana:3000/head", { method: "HEAD" });
+    assert.equal(res.status, 200);
+    assert.equal(res.body, null);
+  });
+
+  it("hands the call's signal to the dial", async () => {
+    const seen: Array<AbortSignal | undefined> = [];
+    const spying = fetchOver(
+      (host, port, options) => {
+        seen.push(options?.signal);
+        return localDial(socketPath, host, port, options?.signal);
+      },
+      async (host) => deviceAddress(STATUS, host) ?? host,
+    );
+    const controller = new AbortController();
+    await (
+      await spying("http://ops-grafana:3000/x", { signal: controller.signal })
+    ).text();
+    assert.deepEqual(seen, [controller.signal]);
+  });
+
+  it("closes the dialed stream when the TLS handshake fails", async () => {
+    // A device that answers plain text where TLS is expected.
+    const plain = createTcpServer((socket) => socket.end("not tls\r\n"));
+    await new Promise<void>((r) => plain.listen(0, "127.0.0.1", r));
+    const { port } = plain.address() as { port: number };
+    const opened: Duplex[] = [];
+    const tls = fetchOver(
+      async () => {
+        const stream = connect(port, "127.0.0.1");
+        await new Promise((r) => stream.once("connect", r));
+        opened.push(stream);
+        return stream;
+      },
+      async (host) => host,
+    );
+    try {
+      await assert.rejects(tls("https://100.101.3.3/"));
+      assert.equal(opened.length, 1);
+      assert.equal(opened[0].destroyed, true);
+    } finally {
+      plain.close();
+    }
+  });
 });
 
 describe("which hosts are the tailnet's", () => {
   it("knows Tailscale's address ranges", () => {
-    for (const yes of ["100.64.0.1", "100.127.255.254", "fd7a:115c:a1e0::5"])
+    for (const yes of [
+      "100.64.0.0",
+      "100.64.0.1",
+      "100.127.255.254",
+      "100.127.255.255",
+      "fd7a:115c:a1e0::5",
+      "fd7a:115c:a1e0:ffff:ffff:ffff:ffff:ffff",
+    ])
       assert.ok(isTailnetAddress(yes), yes);
     for (const no of [
       "100.63.255.255",
+      "100.128.0.0",
       "100.128.0.1",
+      "fd7a:115c:a1e1::",
+      "fd7a:115c:a1df:ffff::1",
       "10.0.0.1",
       "127.0.0.1",
       "169.254.169.254",
@@ -235,6 +329,33 @@ describe("which hosts are the tailnet's", () => {
     assert.equal(deviceAddress(STATUS, "orders-db.evil.example"), undefined);
     assert.equal(deviceAddress(STATUS, "metadata.google.internal"), undefined);
   });
+
+  it("answers a device's IPv4 address first, and its IPv6 one when it has no other", () => {
+    const status = {
+      ...STATUS,
+      Peer: {
+        v6: {
+          DNSName: "v6-only.tail1234.ts.net.",
+          TailscaleIPs: ["fd7a:115c:a1e0::9"],
+        },
+        both: {
+          DNSName: "both.tail1234.ts.net.",
+          TailscaleIPs: ["fd7a:115c:a1e0::8", "100.101.8.8"],
+        },
+      },
+    };
+    assert.equal(deviceAddress(status, "v6-only"), "fd7a:115c:a1e0::9");
+    assert.equal(deviceAddress(status, "both"), "100.101.8.8");
+  });
+
+  it("reads the MagicDNS suffix from the node itself on a tailscaled that reports no current tailnet", () => {
+    const older = {
+      Peer: STATUS.Peer,
+      MagicDNSSuffix: "tail1234.ts.net",
+    };
+    assert.equal(deviceAddress(older, "orders-db"), "100.101.2.2");
+    assert.ok(isTailnetHost(older, "new-device.tail1234.ts.net"));
+  });
 });
 
 describe("the node's folder", () => {
@@ -246,10 +367,39 @@ describe("the node's folder", () => {
   it("refuses a folder other users may enter", () => {
     const shared = join(dir, "shared");
     assertPrivateDir(shared);
-    chmodSync(shared, 0o755);
+    for (const mode of [0o755, 0o750, 0o710, 0o701]) {
+      chmodSync(shared, mode);
+      assert.throws(
+        () => assertPrivateDir(shared),
+        /other users on this machine could enter it/,
+        mode.toString(8),
+      );
+    }
+    chmodSync(shared, 0o700);
+    assertPrivateDir(shared);
+  });
+
+  it("refuses a path that is a file", () => {
+    const file = join(dir, "a-file");
+    writeFileSync(file, "");
+    assert.throws(() => assertPrivateDir(file));
+  });
+
+  it("holds its control socket at a path short enough to bind: 100 characters, not 101", () => {
+    const programs = { tailscaled: "/nonexistent", tailscale: "/nonexistent" };
+    const base = { authKey: "tskey-auth-x", tags: ["tag:a"], programs };
+    const at = (length: number) => {
+      // `<folder>/tailscaled.sock`, the folder padded to make the length.
+      const folder = join(dir, "p".repeat(length - dir.length - 17));
+      mkdirSync(folder, { recursive: true });
+      return join(folder, "tailscaled.sock").length === length
+        ? folder
+        : assert.fail("padding");
+    };
+    tailscale({ ...base, dir: at(100) });
     assert.throws(
-      () => assertPrivateDir(shared),
-      /other users on this machine could enter it/,
+      () => tailscale({ ...base, dir: at(101) }),
+      /too long for a Unix socket/,
     );
   });
 });
@@ -361,6 +511,13 @@ describe("an exit node that goes away", () => {
     assert.match(
       exitNodeUnready({ ...live, Peer: STATUS.Peer }) ?? "",
       /not on the tailnet/,
+    );
+    assert.match(
+      exitNodeUnready({
+        ...live,
+        Peer: { ...live.Peer, phone: { ...live.Peer.phone, ExitNode: false } },
+      }) ?? "",
+      /not routing through it/,
     );
   });
 });
