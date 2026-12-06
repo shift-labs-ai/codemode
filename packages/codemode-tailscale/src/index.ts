@@ -182,14 +182,26 @@ const MAX_SOCKET_PATH = 100;
 
 /** Refuse a folder that another user could enter, creating it private if missing. */
 export function assertPrivateDir(dir: string): void {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const info = statSync(dir);
+  let info = statSync(dir, { throwIfNoEntry: false });
+  if (!info) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    info = statSync(dir);
+  }
   const uid = process.getuid?.();
   if (!info.isDirectory()) throw new Error(`Tailscale: ${dir} is not a folder`);
   if ((info.mode & 0o077) !== 0 || (uid !== undefined && info.uid !== uid))
     throw new Error(
       `Tailscale refuses to start a node in ${dir}: other users on this machine could enter it and use the node. It must be mode 0700 and owned by this user.`,
     );
+}
+
+/** The tailnet's MagicDNS suffix, lowercase; empty when the node reports none. */
+function magicDnsSuffix(nodeStatus: NodeStatus): string {
+  return (
+    nodeStatus.CurrentTailnet?.MagicDNSSuffix ??
+    nodeStatus.MagicDNSSuffix ??
+    ""
+  ).toLowerCase();
 }
 
 /** The device a host names, by MagicDNS name, short name or address. */
@@ -199,11 +211,7 @@ export function deviceAddress(
 ): string | undefined {
   const wanted = host.toLowerCase().replace(/\.$/, "");
   if (isIP(wanted)) return isTailnetAddress(wanted) ? wanted : undefined;
-  const suffix = (
-    nodeStatus.CurrentTailnet?.MagicDNSSuffix ??
-    nodeStatus.MagicDNSSuffix ??
-    ""
-  ).toLowerCase();
+  const suffix = magicDnsSuffix(nodeStatus);
   const devices = [nodeStatus.Self, ...Object.values(nodeStatus.Peer ?? {})];
   for (const device of devices) {
     if (!device) continue;
@@ -238,11 +246,7 @@ export function isTailnetHost(
   if (isTailnetAddress(wanted)) return true;
   if (!nodeStatus) return false;
   if (deviceAddress(nodeStatus, wanted) !== undefined) return true;
-  const suffix = (
-    nodeStatus.CurrentTailnet?.MagicDNSSuffix ??
-    nodeStatus.MagicDNSSuffix ??
-    ""
-  ).toLowerCase();
+  const suffix = magicDnsSuffix(nodeStatus);
   return suffix !== "" && wanted.endsWith(`.${suffix}`);
 }
 
@@ -509,14 +513,19 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     await rm(socketPath, { force: true });
   }
 
-  async function requireDevice(host: string): Promise<string> {
+  /**
+   * The running node's view of the tailnet, looked at again when `host`
+   * is not a device in it: a device may have joined since the last look.
+   */
+  async function statusFor(host: string): Promise<NodeStatus> {
     await ensure();
-    let address = lastStatus ? deviceAddress(lastStatus, host) : undefined;
-    if (!address) {
-      // A device that joined since the last look.
-      lastStatus = await status(socketPath);
-      address = deviceAddress(lastStatus, host);
-    }
+    if (lastStatus && deviceAddress(lastStatus, host)) return lastStatus;
+    lastStatus = await status(socketPath);
+    return lastStatus;
+  }
+
+  async function requireDevice(host: string): Promise<string> {
+    const address = deviceAddress(await statusFor(host), host);
     if (!address)
       throw new NetworkRefused(
         `Tailscale (${name}): ${host} is not a device this network can reach: it is not on the tailnet, or the tailnet's access rules give ${options.tags.join(", ")} no way to it. Name a device by its MagicDNS name or Tailscale address.`,
@@ -577,9 +586,15 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     dial: dialChecked,
     // Without an exit node every host reached is a device of the tailnet,
     // which Tailscale encrypts to end to end. With one, only those are:
-    // the rest travels the internet past the exit node.
-    secures: (url: URL) =>
-      !options.exitNode || isTailnetHost(lastStatus, url.hostname),
+    // the rest travels the internet past the exit node. A name is known
+    // to be a device only from the running node's list of them.
+    secures: async (url: URL) => {
+      if (!options.exitNode) return true;
+      const host = url.hostname.replace(/^\[|\]$/g, "");
+      return (
+        isTailnetAddress(host) || isTailnetHost(await statusFor(host), host)
+      );
+    },
     close: stop,
     get running() {
       return daemon !== undefined && daemon.exitCode === null;

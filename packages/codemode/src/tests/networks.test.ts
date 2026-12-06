@@ -353,6 +353,40 @@ describe("a network that secures some hosts", () => {
     }
   });
 
+  it("is waited on when it answers once it has looked", async () => {
+    const looked: string[] = [];
+    const tailnet = recordingNetwork();
+    tailnet.network.secures = async (url) => {
+      await new Promise((r) => setTimeout(r, 5));
+      looked.push(url.hostname);
+      return url.hostname === "grafana";
+    };
+    for (const [base, sent] of [
+      ["http://grafana:3000/", true],
+      ["http://example.com/", false],
+    ] as const) {
+      const rl = Codemode.create({
+        plugins: [probe],
+        connections: [connection(base, "ops")],
+        networks: { ops: tailnet.network },
+      });
+      try {
+        const out = await rl.execute("return await probe.get()");
+        if (sent) assert.equal(out.error, undefined, base);
+        else
+          assert.match(
+            out.error ?? "",
+            /Plain http is sent only through a network/,
+            base,
+          );
+      } finally {
+        rl.dispose();
+      }
+    }
+    assert.deepEqual(looked, ["grafana", "example.com"]);
+    assert.deepEqual(tailnet.urls, ["http://grafana:3000/api/items"]);
+  });
+
   it("sends plain http to this machine by name, whatever it says", async () => {
     const global = refuseGlobalFetch();
     for (const base of ["http://localhost:8931/", "http://[::1]:8931/"]) {

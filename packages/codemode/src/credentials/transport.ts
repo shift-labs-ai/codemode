@@ -9,6 +9,7 @@ import {
 } from "../auth/oauth2.js";
 import { isLoopbackHost } from "../auth/token.js";
 import type { OAuthRuntimeOptions, OAuthTokens } from "../auth/types.js";
+import type { Network } from "../network/network.js";
 import type { ConnectionConfig } from "../plugin/types.js";
 import { assumeAwsRole, awsAccessKey } from "./aws.js";
 import {
@@ -124,7 +125,7 @@ export interface CredentialTransportOptions {
    * safe. Absent, or false for a URL: an http request is refused as
    * `insecure_transport` before it is sent.
    */
-  secures?: (url: URL) => boolean;
+  secures?: Network["secures"];
   /** Deadline for token requests and for targets that declare none. */
   timeoutMs?: number;
   /** Response ceiling for targets that declare none. */
@@ -1172,19 +1173,21 @@ export class CredentialTransport {
  */
 function plainHttpOnlyWhereSecured(
   fetch: typeof globalThis.fetch,
-  secures: ((url: URL) => boolean) | undefined,
+  secures: Network["secures"],
 ): typeof globalThis.fetch {
   if (typeof fetch !== "function") return fetch;
-  const guarded = (...[input, init]: Parameters<typeof globalThis.fetch>) => {
+  const guarded = async (
+    ...[input, init]: Parameters<typeof globalThis.fetch>
+  ) => {
     const url = new URL(
       input instanceof Request ? input.url : input.toString(),
     );
     if (
       url.protocol === "http:" &&
       !isLoopbackHost(url.hostname) &&
-      secures?.(url) !== true
+      (await secures?.(url)) !== true
     )
-      return Promise.reject(new AuthError("insecure_transport"));
+      throw new AuthError("insecure_transport");
     return fetch(input, init);
   };
   return Object.assign(guarded, { preconnect: fetch.preconnect });

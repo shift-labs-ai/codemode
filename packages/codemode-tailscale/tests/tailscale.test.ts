@@ -23,6 +23,7 @@
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -38,6 +39,7 @@ import { after, before, describe, it } from "node:test";
 import {
   Codemode,
   credentialJson,
+  type Network,
   NetworkRefused,
   staticCredential,
 } from "@shiftlabs/codemode";
@@ -395,7 +397,7 @@ describe("the node's folder", () => {
   it("refuses a path that is a file", () => {
     const file = join(dir, "a-file");
     writeFileSync(file, "");
-    assert.throws(() => assertPrivateDir(file));
+    assert.throws(() => assertPrivateDir(file), /is not a folder/);
   });
 
   it("holds its control socket at a path short enough to bind: 100 characters, not 101", () => {
@@ -465,19 +467,30 @@ describe("an exit node", () => {
     assert.ok(!isTailnetHost(undefined, "orders-db"));
   });
 
-  it("leaves plain http allowed to tailnet devices only", () => {
+  it("secures a Tailscale address without starting a node", async () => {
     const network = tailscale({
       ...base,
       dir: join(dir, "exit-a"),
       exitNode: "gils-phone",
     });
-    assert.equal(network.secures?.(new URL("http://example.com/")), false);
-    assert.equal(network.secures?.(new URL("http://100.101.2.2:3000/")), true);
+    assert.equal(
+      await network.secures?.(new URL("http://[fd7a:115c:a1e0::2]:3000/")),
+      true,
+    );
+    assert.equal(
+      await network.secures?.(new URL("http://100.101.2.2:3000/")),
+      true,
+    );
+    assert.equal(network.running, false);
   });
 
-  it("without one, every host the network reaches is a device", () => {
+  it("without one, every host the network reaches is a device", async () => {
     const network = tailscale({ ...base, dir: join(dir, "exit-b") });
-    assert.equal(network.secures?.(new URL("http://orders-db:3000/")), true);
+    assert.equal(
+      await network.secures?.(new URL("http://orders-db:3000/")),
+      true,
+    );
+    assert.equal(network.running, false);
   });
 });
 
@@ -554,6 +567,23 @@ describe("choosing the exit node", () => {
   });
 });
 
+/** A tailnet whose node routes through the device `phone`, online and offering itself. */
+const EXIT_LIVE = {
+  ...STATUS,
+  ExitNodeStatus: { ID: "nPhone", Online: true },
+  Peer: {
+    ...STATUS.Peer,
+    phone: {
+      ID: "nPhone",
+      DNSName: "phone.tail1234.ts.net.",
+      TailscaleIPs: ["100.101.9.9"],
+      Online: true,
+      ExitNodeOption: true,
+      ExitNode: true,
+    },
+  },
+};
+
 describe("a node of its own, run by stand-in Tailscale programs", () => {
   let bin: string;
   let programs: { tailscaled: string; tailscale: string };
@@ -590,8 +620,13 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
       ...options,
     });
     started.push(network);
-    const events = () =>
-      readFileSync(join(folder, "events.log"), "utf8").trim().split("\n");
+    // Nothing logged yet when no program has started.
+    const events = () => {
+      const log = join(folder, "events.log");
+      return existsSync(log)
+        ? readFileSync(log, "utf8").trim().split("\n")
+        : [];
+    };
     return { network, folder, events };
   }
 
@@ -618,18 +653,13 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(events().includes(`dial 100.101.3.3:${targetPort}`));
   });
 
-  it("carries a signed plain-http request to a device, through a host's networks", async () => {
-    const { network } = node();
+  /** One signed GET of `api/health` beneath `base`, through `network`, as a host runs it. */
+  async function signedGet(network: Network, base: string) {
     const credential = staticCredential({
       id: "grafana",
       auth: { kind: "bearer" },
       local: { secret: "token" },
-      targets: {
-        api: {
-          baseUrl: `http://ops-grafana:${targetPort}/`,
-          methods: ["GET"],
-        },
-      },
+      targets: { api: { baseUrl: base, methods: ["GET"] } },
     });
     const rl = Codemode.create({
       plugins: [
@@ -656,16 +686,40 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
       networks: { ops: network },
     });
     try {
-      const out = await rl.execute("return await grafana.health()");
-      assert.equal(out.error, undefined);
-      assert.deepEqual(out.result, {
-        method: "GET",
-        url: "/api/health",
-        body: "",
-      });
+      return await rl.execute("return await grafana.health()");
     } finally {
       rl.dispose();
     }
+  }
+
+  const health = { method: "GET", url: "/api/health", body: "" };
+
+  it("carries a signed plain-http request to a device, through a host's networks", async () => {
+    const { network } = node();
+    const out = await signedGet(network, `http://ops-grafana:${targetPort}/`);
+    assert.equal(out.error, undefined);
+    assert.deepEqual(out.result, health);
+  });
+
+  it("with an exit node, carries a signed plain-http request to a device by name on its first call", async () => {
+    const { network } = node({ exitNode: "phone" }, { status: EXIT_LIVE });
+    assert.equal(network.running, false);
+    const out = await signedGet(network, `http://ops-grafana:${targetPort}/`);
+    assert.equal(out.error, undefined);
+    assert.deepEqual(out.result, health);
+  });
+
+  it("with an exit node, refuses a signed plain-http request to an internet host, sending nothing", async () => {
+    const { network, events } = node(
+      { exitNode: "phone" },
+      {
+        status: EXIT_LIVE,
+        routes: { [`example.com:${targetPort}`]: targetPort },
+      },
+    );
+    const out = await signedGet(network, `http://example.com:${targetPort}/`);
+    assert.match(out.error ?? "", /Plain http is sent only through a network/);
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
   });
 
   it("refuses a host that is not a device of the tailnet, dialing nothing", async () => {
@@ -694,19 +748,7 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
   });
 
   it("with an exit node, sends a non-tailnet host only while the exit node carries it", async () => {
-    const phone = {
-      ID: "nPhone",
-      DNSName: "phone.tail1234.ts.net.",
-      TailscaleIPs: ["100.101.9.9"],
-      Online: true,
-      ExitNodeOption: true,
-      ExitNode: true,
-    };
-    const live = {
-      ...STATUS,
-      ExitNodeStatus: { ID: "nPhone", Online: true },
-      Peer: { ...STATUS.Peer, phone },
-    };
+    const live = EXIT_LIVE;
     const { network, folder, events } = node(
       { exitNode: "phone" },
       {

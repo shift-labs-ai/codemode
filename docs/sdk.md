@@ -312,7 +312,7 @@ const codemode = Codemode.create({
 });
 ```
 
-A `Network` has `fetch`, `dial(host, port, { signal })` for a TCP stream (a database's protocol), and optionally `secures(url)`. An action reaches it as `ctx.network`; `networkFetch(ctx)` is its `fetch`, or this process's own outside a call the engine dispatched. Signed requests go through it too. Plain `http` is sent only to this machine or to a host the network says it `secures`, such as a tailnet device, which Tailscale encrypts end to end; anywhere else it is refused as `insecure_transport` before anything is sent. A network that refuses a host throws `NetworkRefused`, whose message reaches the caller as it is. The host owns its networks and closes them.
+A `Network` has `fetch`, `dial(host, port, { signal })` for a TCP stream (a database's protocol), and optionally `secures(url)`, which may answer a promise once the network has looked. An action reaches it as `ctx.network`; `networkFetch(ctx)` is its `fetch`, or this process's own outside a call the engine dispatched. Signed requests go through it too. Plain `http` is sent only to this machine or to a host the network says it `secures`, such as a tailnet device, which Tailscale encrypts end to end; anywhere else it is refused as `insecure_transport` before anything is sent. A network that refuses a host throws `NetworkRefused`, whose message reaches the caller as it is. The host owns its networks and closes them.
 
 ## Observe action calls
 
