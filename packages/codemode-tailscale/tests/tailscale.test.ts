@@ -206,12 +206,13 @@ describe("the LocalAPI", () => {
 });
 
 describe("fetch over dialed streams", () => {
-  const fetch = fetchOver(
-    (host, port, options) => localDial(socketPath, host, port, options?.signal),
-    async (host) =>
-      deviceAddress(STATUS, host) ??
-      Promise.reject(new Error(`${host} is not a device`)),
-  );
+  /** Dials a device of STATUS by name or address, as the network does. */
+  const toDevice: Network["dial"] = async (host, port, options) => {
+    const address = deviceAddress(STATUS, host);
+    if (!address) throw new Error(`${host} is not a device`);
+    return localDial(socketPath, address, port, options?.signal);
+  };
+  const fetch = fetchOver(toDevice);
 
   it("sends method, path, body and the URL's own host", async () => {
     const res = await fetch(
@@ -294,13 +295,10 @@ describe("fetch over dialed streams", () => {
 
   it("hands the call's signal to the dial", async () => {
     const seen: Array<AbortSignal | undefined> = [];
-    const spying = fetchOver(
-      (host, port, options) => {
-        seen.push(options?.signal);
-        return localDial(socketPath, host, port, options?.signal);
-      },
-      async (host) => deviceAddress(STATUS, host) ?? host,
-    );
+    const spying = fetchOver((host, port, options) => {
+      seen.push(options?.signal);
+      return toDevice(host, port, options);
+    });
     const controller = new AbortController();
     await (
       await spying("http://ops-grafana:3000/x", { signal: controller.signal })
@@ -325,14 +323,11 @@ describe("fetch over dialed streams", () => {
     });
     await new Promise<void>((r) => device.listen(0, "127.0.0.1", r));
     const { port } = device.address() as { port: number };
-    const tls = fetchOver(
-      async () => {
-        const stream = connect(port, "127.0.0.1");
-        await new Promise((r) => stream.once("connect", r));
-        return stream;
-      },
-      async (host) => host,
-    );
+    const tls = fetchOver(async () => {
+      const stream = connect(port, "127.0.0.1");
+      await new Promise((r) => stream.once("connect", r));
+      return stream;
+    });
     try {
       for (const url of [
         "https://[fd7a:115c:a1e0::2]/",
@@ -353,15 +348,12 @@ describe("fetch over dialed streams", () => {
     await new Promise<void>((r) => plain.listen(0, "127.0.0.1", r));
     const { port } = plain.address() as { port: number };
     const opened: Duplex[] = [];
-    const tls = fetchOver(
-      async () => {
-        const stream = connect(port, "127.0.0.1");
-        await new Promise((r) => stream.once("connect", r));
-        opened.push(stream);
-        return stream;
-      },
-      async (host) => host,
-    );
+    const tls = fetchOver(async () => {
+      const stream = connect(port, "127.0.0.1");
+      await new Promise((r) => stream.once("connect", r));
+      opened.push(stream);
+      return stream;
+    });
     try {
       await assert.rejects(tls("https://100.101.3.3/"));
       assert.equal(opened.length, 1);
@@ -778,7 +770,7 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(!events().some((e) => e.startsWith("dial ")));
   });
 
-  it("names the port and the rules when the node cannot reach a device", async () => {
+  it("names the host as called, its port and the rules when the node cannot reach a device", async () => {
     const { network } = node({}, { routes: {} });
     await assert.rejects(
       network.dial("ops-grafana", 5432),
@@ -787,6 +779,12 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
         /ops-grafana:5432 is not reachable \(no route to it\)/.test(
           error.message,
         ),
+    );
+    await assert.rejects(
+      network.fetch(`http://ops-grafana:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        error.message.includes(`ops-grafana:${targetPort} is not reachable`),
     );
   });
 

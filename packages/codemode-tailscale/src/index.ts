@@ -582,7 +582,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
   };
 
   return {
-    fetch: fetchOver(dial, targetOf),
+    fetch: fetchOver(dial),
     dial,
     // Without an exit node every host reached is a device of the tailnet,
     // which Tailscale encrypts to end to end. With one, only those are:

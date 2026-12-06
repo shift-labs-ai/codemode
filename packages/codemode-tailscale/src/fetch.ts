@@ -61,14 +61,11 @@ function headersOf(init: RequestInit | undefined, request?: Request): Headers {
 }
 
 /**
- * A `fetch` whose every request goes through `dial`. `targetOf` turns the
- * URL's host into what is dialed (an address the network checked);
- * the URL's own name stays the TLS server name and the `Host` header.
+ * A `fetch` whose every request goes through `dial`, which decides what
+ * the URL's host reaches; the URL's own name stays the TLS server name
+ * and the `Host` header.
  */
-export function fetchOver(
-  dial: Network["dial"],
-  targetOf: (hostname: string) => Promise<string>,
-): typeof globalThis.fetch {
+export function fetchOver(dial: Network["dial"]): typeof globalThis.fetch {
   const fetch = async (
     ...[input, init]: Parameters<typeof globalThis.fetch>
   ): Promise<Response> => {
@@ -90,12 +87,11 @@ export function fetchOver(
     if (body && !headers.has("content-length"))
       headers.set("content-length", String(body.length));
 
-    const address = await targetOf(bareHost(url));
-    let stream = await dial(address, port, { signal });
+    const name = bareHost(url);
+    let stream = await dial(name, port, { signal });
     if (secure) {
       const raw = stream;
       stream = await new Promise<Duplex>((done, fail) => {
-        const name = bareHost(url);
         // SNI carries names only; a certificate for an address is still
         // checked against it.
         const tls = tlsConnect({
