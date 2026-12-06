@@ -267,6 +267,16 @@ export function exitNodeUnready(nodeStatus: NodeStatus): string | undefined {
   return undefined;
 }
 
+/** How long a new node waits for its exit node to appear among the tailnet's devices. */
+const EXIT_NODE_LOOKUP_MS = 10_000;
+
+/** Whether `tailscale set --exit-node` refused only because the node does not know the device yet. */
+export function exitNodeNotSeenYet(answer: string): boolean {
+  return /must be IP or (unique node name|peer hostname)|no node found/i.test(
+    answer,
+  );
+}
+
 /** Sends every non-tailnet host through `exitNode`. */
 export function exitNodeArgs(socketPath: string, exitNode: string): string[] {
   return [`--socket=${socketPath}`, "set", `--exit-node=${exitNode}`];
@@ -323,7 +333,6 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
   let daemon: ChildProcess | undefined;
   let starting: Promise<void> | undefined;
   let lastStatus: NodeStatus | undefined;
-  let lastExitError = "";
   let open = 0;
   let lastUsed = 0;
   let idleTimer: ReturnType<typeof setInterval> | undefined;
@@ -430,19 +439,22 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       return s.BackendState === "Running" ? s : undefined;
     });
     // Set once the node has joined: a name resolves only against the
-    // tailnet's device list, which a node signing in does not have yet.
+    // tailnet's device list, which reaches a new node a moment later.
+    // Only that is waited out; any other answer, such as a device that
+    // is not running as an exit node, refuses at once.
     if (options.exitNode) {
       const exit = options.exitNode;
-      const set = await waitFor("choosing the exit node", async () => {
+      const deadline = Date.now() + EXIT_NODE_LOOKUP_MS;
+      for (;;) {
         const result = await run(cli, exitNodeArgs(socketPath, exit));
-        if (result.code === 0) return result;
-        lastExitError = result.output.trim();
-        return undefined;
-      }).catch(() => undefined);
-      if (!set)
-        throw new NetworkRefused(
-          `Tailscale (${name}) could not use ${exit} as its exit node: ${lastExitError || "no answer"}. The device must be online, approved as an exit node, and the tailnet's access rules must let ${options.tags.join(", ")} use it (autogroup:internet).`,
-        );
+        if (result.code === 0) break;
+        const answer = result.output.trim();
+        if (!exitNodeNotSeenYet(answer) || Date.now() >= deadline)
+          throw new NetworkRefused(
+            `Tailscale (${name}) could not use ${exit} as its exit node: ${answer || "no answer"}. The device must be online and running as an exit node, approved as one, and the tailnet's access rules must let ${options.tags.join(", ")} use it (autogroup:internet).`,
+          );
+        await new Promise((r) => setTimeout(r, 500));
+      }
     }
     watchIdle();
   }

@@ -173,27 +173,37 @@ export default function postgres(rl: CodemodePluginAPI) {
     host: {
       type: "string",
       required: true,
+      env: "POSTGRES_HOST",
       description: "The database server's name or address",
     },
-    port: { type: "number", required: false, description: "Default: 5432" },
+    port: {
+      type: "number",
+      required: false,
+      env: "POSTGRES_PORT",
+      description: "Default: 5432",
+    },
     database: {
       type: "string",
       required: true,
+      env: "POSTGRES_DATABASE",
       description: "The database to connect to",
     },
     user: {
       type: "string",
       required: true,
+      env: "POSTGRES_USER",
       description: "The user to connect as",
     },
     password: {
       type: "string",
       required: true,
+      env: "POSTGRES_PASSWORD",
       description: "The user's password",
     },
     ssl: {
       type: "boolean",
       required: false,
+      env: "POSTGRES_SSL",
       description: "Require TLS. A tailnet already encrypts the connection.",
     },
   });

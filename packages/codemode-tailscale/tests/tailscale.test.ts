@@ -27,6 +27,7 @@ import {
   assertPrivateDir,
   deviceAddress,
   exitNodeArgs,
+  exitNodeNotSeenYet,
   exitNodeUnready,
   isTailnetAddress,
   isTailnetHost,
@@ -361,5 +362,24 @@ describe("an exit node that goes away", () => {
       exitNodeUnready({ ...live, Peer: STATUS.Peer }) ?? "",
       /not on the tailnet/,
     );
+  });
+});
+
+describe("choosing the exit node", () => {
+  it("waits only while the node does not know the device yet", () => {
+    assert.ok(
+      exitNodeNotSeenYet(
+        'invalid value "phone" for --exit-node; must be IP or peer hostname',
+      ),
+    );
+    assert.ok(
+      exitNodeNotSeenYet(
+        "invalid value for --exit-node; must be IP or unique node name",
+      ),
+    );
+    assert.ok(
+      !exitNodeNotSeenYet('node "phone" is not advertising an exit node'),
+    );
+    assert.ok(!exitNodeNotSeenYet(""));
   });
 });
