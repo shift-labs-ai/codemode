@@ -107,6 +107,34 @@ export function writeImageFile(opts: {
   });
 }
 
+/**
+ * The bytes and type a `data:` URL carries, base64 or percent-encoded.
+ * They are in the URL itself, so nothing is fetched: media a provider
+ * answers inline, or a caller passes inline, is read here, never through
+ * the call's network, which takes http and https. Its size was bounded
+ * by the answer or input that carried it. Empty media is refused.
+ */
+export function dataUrlMedia(
+  value: string,
+  pluginName: string,
+): { bytes: Buffer; mimeType: string } {
+  const comma = value.indexOf(",");
+  if (!value.startsWith("data:") || comma < 0)
+    throw new Error(`${pluginName}: malformed data URL`);
+  const [mimeType, ...params] = value.slice(5, comma).split(";");
+  const payload = value.slice(comma + 1);
+  let bytes: Buffer;
+  try {
+    bytes = params.includes("base64")
+      ? Buffer.from(payload, "base64")
+      : Buffer.from(decodeURIComponent(payload));
+  } catch {
+    throw new Error(`${pluginName}: malformed data URL`);
+  }
+  if (!bytes.byteLength) throw new Error(`${pluginName}: empty inline media`);
+  return { bytes, mimeType: mimeType.trim() || "application/octet-stream" };
+}
+
 export const SEND_FILE_NOTE =
   "File(s) written to disk. Deliver each to the user with send_file using its `path`.";
 

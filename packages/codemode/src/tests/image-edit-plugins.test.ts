@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
@@ -611,6 +611,28 @@ describe("replicate image.edit", () => {
       ),
     );
     assert.equal(result.images.length, 1);
+  });
+
+  it("writes an output answered inline as a data: URL from the URL itself, fetching nothing for it", async () => {
+    const action = getAction(makePlugin("replicate", replicate), "image.edit");
+    const fetched: string[] = [];
+    stubFetch(async (input: RequestInfo | URL) => {
+      fetched.push(String(input));
+      return Response.json({
+        status: "succeeded",
+        output: `data:image/png;base64,${B64_RESULT}`,
+        urls: { get: "https://api.replicate.com/v1/predictions/p1" },
+      });
+    });
+
+    const result = (await action.execute(
+      { prompt: "remove the cat", imagePath: sourcePath, saveDir: dir },
+      ctx({ apiToken: "rep-test" }),
+    )) as { images: Array<{ path: string; mimeType: string }> };
+
+    assert.deepEqual(readFileSync(result.images[0].path), PNG_1X1);
+    assert.equal(result.images[0].mimeType, "image/png");
+    assert.equal(fetched.length, 1);
   });
 
   it("sends array-valued image input when the key ends in _input", async () => {
