@@ -675,21 +675,25 @@ describe("fal failure reporting", () => {
     assert.equal(calls, 1);
   });
 
-  it("saves inline data URI output", async () => {
-    mockQueue({
-      images: [{ url: `data:image/png;base64,${PNG_1X1.toString("base64")}` }],
+  it("saves inline data URI output from the URI itself, fetching nothing for it", async () => {
+    // A network such as a tailnet fetches http and https only, so inline
+    // media is decoded here, base64 or percent-encoded.
+    const calls = mockQueue({
+      images: [
+        { url: `data:image/png;base64,${PNG_1X1.toString("base64")}` },
+        { url: "data:text/plain,hello%20fal" },
+      ],
     });
-    const queueFetch = globalThis.fetch;
-    stubFetch(async (url: RequestInfo | URL, init?: RequestInit) =>
-      String(url).startsWith("data:")
-        ? originalFetch(url, init)
-        : queueFetch(url, init),
-    );
     const output = (await action("image.create").execute(
       { prompt: "x", saveDir: dir },
       ctx(),
     )) as { images: { path: string }[] };
     assert.deepEqual(readFileSync(output.images[0].path), PNG_1X1);
+    assert.equal(readFileSync(output.images[1].path, "utf8"), "hello fal");
+    assert.deepEqual(
+      calls.filter((call) => call.url.startsWith("data:")),
+      [],
+    );
   });
 
   it("aborts a stalled status request and retains its request id", async () => {

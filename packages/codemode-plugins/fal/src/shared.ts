@@ -283,17 +283,38 @@ function mediaUrl(value: string): URL {
   return url;
 }
 
+/**
+ * The bytes an inline `data:` URL carries. They are in the URL itself, so
+ * nothing is fetched: no network, the call's included, is asked for them.
+ */
+function inlineMedia(value: string): { bytes: Uint8Array; mime: string } {
+  const comma = value.indexOf(",");
+  if (comma < 0) throw new Error("fal: malformed data URI");
+  const [mime, ...params] = value.slice(5, comma).split(";");
+  const payload = value.slice(comma + 1);
+  const bytes = params.includes("base64")
+    ? Buffer.from(payload, "base64")
+    : Buffer.from(decodeURIComponent(payload));
+  if (bytes.byteLength > MAX_DOWNLOAD_BYTES)
+    throw new Error("fal: artifact exceeds 512 MiB");
+  if (!bytes.byteLength) throw new Error("fal: empty artifact body");
+  return {
+    bytes,
+    mime: mime.trim() || "application/octet-stream",
+  };
+}
+
 async function download(
   ctx: Ctx,
   value: string,
 ): Promise<{ bytes: Uint8Array; mime: string }> {
+  if (value.startsWith("data:")) return inlineMedia(value);
   const signal = AbortSignal.timeout(60_000);
   let url = value;
   let response: Response | undefined;
   for (let hops = 0; hops <= 5; hops++) {
-    const inline = url.startsWith("data:");
-    if (!inline) url = mediaUrl(url).href;
-    // No API credential is attached to either CDN or inline media reads.
+    url = mediaUrl(url).href;
+    // No API credential is attached to CDN media reads.
     response = await networkFetch(ctx)(url, {
       signal,
       redirect: "manual",
