@@ -9,6 +9,8 @@ codemode connection add db --plugin postgres \
 codemode exec 'return await postgres.query({ sql: "SELECT * FROM orders WHERE total > $1", params: [50] })'
 ```
 
+It needs a codemode newer than 0.48.0.
+
 Every call opens its own connection with the call's network (`networkOf(ctx).dial`), so a connection whose host routes it through a tailnet reaches the database only there. The connection closes when the call ends, or when the run that made it stops.
 
 | Action | Access | Does |

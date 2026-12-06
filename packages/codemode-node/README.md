@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-node
 ```
 
-It needs a codemode newer than 0.46.0, and Node.js 20.19 or newer. Through 0.46.0, `node` was a bundled plugin with an action for each function; see [Migrate from runline](../../docs/migrating-from-runline.md#install-the-node-plugin).
+It needs a codemode newer than 0.48.0, and Node.js 20.19 or newer. Through 0.46.0, `node` was a bundled plugin with an action for each function; see [Migrate from runline](../../docs/migrating-from-runline.md#install-the-node-plugin).
 
 ## Run a script
 

@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-powershell
 ```
 
-It needs a codemode newer than 0.46.0, and a PowerShell: `pwsh` on any system, or Windows PowerShell 5.1.
+It needs a codemode newer than 0.48.0, and a PowerShell: `pwsh` on any system, or Windows PowerShell 5.1.
 
 ## Run a command
 

@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-bash
 ```
 
-It needs a codemode newer than 0.46.0.
+It needs a codemode newer than 0.48.0.
 
 ## Run a command
 

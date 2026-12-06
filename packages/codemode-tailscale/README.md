@@ -17,6 +17,8 @@ const codemode = Codemode.create({ plugins, connections, networks: { ops } });
 // A connection with `network: "ops"` now reaches the tailnet's devices.
 ```
 
+It needs a codemode newer than 0.48.0.
+
 ## The node
 
 The node starts the first time a call needs it and stops after `idleMs` (5 minutes) without a call or an open connection. It keeps its state in memory and joins as an ephemeral device, so every start is a fresh device with the same tags, which is what the tailnet's access rules are written against. `close()` stops it now and removes the device.

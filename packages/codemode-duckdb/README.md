@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-duckdb
 ```
 
-It needs a codemode newer than 0.46.0. DuckDB comes with the package, about 65 MB for one platform.
+It needs a codemode newer than 0.48.0. DuckDB comes with the package, about 65 MB for one platform.
 
 ## Query rows
 
