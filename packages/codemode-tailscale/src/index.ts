@@ -16,9 +16,9 @@
  *
  * Without an exit node the network reaches tailnet devices only: a host
  * is dialed once it is found to be a device of the tailnet, by its
- * MagicDNS name or one of its Tailscale addresses. Everything it carries is
- * then encrypted end to end by Tailscale, which is why plain http to a
- * device is allowed (`secures`).
+ * MagicDNS name, its short name or one of its Tailscale addresses.
+ * Everything it carries is then encrypted end to end by Tailscale, which
+ * is why plain http to a device is allowed (`secures`).
  *
  * With an exit node (`exitNode`), every other host is reached through that
  * device, so the internet sees the exit node's address, a phone's mobile
