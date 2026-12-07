@@ -19,8 +19,10 @@
  *     never as a simple Query that could carry several, between
  *     BEGIN READ ONLY and ROLLBACK;
  *   - an answer holds at most 1,000 rows and says when it was cut;
- *   - a mistyped `ssl` flag or port is refused before dialing, never
- *     read as "no TLS" or handed to the driver;
+ *   - a port is a whole number from 1 to 65535, as a number or text, and
+ *     5432 when absent, null or empty; a mistyped `ssl` flag or port
+ *     (0, 65536) is refused before dialing, never read as "no TLS" or
+ *     handed to the driver;
  *   - the connection is closed when the call ends, and a stream the
  *     network opens only after the call stopped is closed, not adopted.
  */
@@ -444,7 +446,40 @@ describe("postgres, on the wire", () => {
     }
   });
 
-  for (const bad of ["abc", "0", "70000", "54.32", true])
+  it("takes every port from 1 to 65535, as a number or the text a variable gives, and 5432 when it names none", async () => {
+    const dials: number[] = [];
+    // Dials what the connection names, and reaches the stand-in whatever it is.
+    const network: Network = {
+      ...internet(),
+      dial: (host, p, options) => {
+        dials.push(p);
+        return internet().dial(host, at, options);
+      },
+    };
+    for (const given of [1, 65535, "65535", "1", undefined, null, ""]) {
+      const rl = Codemode.create({
+        plugins: [postgres],
+        connections: [
+          {
+            name: "postgres",
+            plugin: "postgres",
+            network: "db",
+            config: { host: "127.0.0.1", port: given },
+          },
+        ],
+        networks: { db: network },
+      });
+      try {
+        const out = await rl.execute("return await postgres.tables()");
+        assert.equal(out.error, undefined, JSON.stringify(given));
+      } finally {
+        rl.dispose();
+      }
+    }
+    assert.deepEqual(dials, [1, 65535, 65535, 1, 5432, 5432, 5432]);
+  });
+
+  for (const bad of ["abc", "0", 0, -1, 65536, "65536", "70000", "54.32", true])
     it(`refuses the port ${JSON.stringify(bad)} before dialing`, async () => {
       const { network, dials } = recording(internet());
       const rl = Codemode.create({

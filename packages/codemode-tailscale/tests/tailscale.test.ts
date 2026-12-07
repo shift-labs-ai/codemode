@@ -5,7 +5,10 @@
  *
  * Pinned here:
  *   - a dial is an upgrade to `ts-dial` naming the host and port, and the
- *     socket it answers on carries the stream;
+ *     socket it answers on carries the stream; a malformed chunk, a head
+ *     past 64 KiB and a node that hangs up unanswered each fail the read;
+ *   - every kind of body goes out as the bytes fetch itself would send,
+ *     its Content-Length their count;
  *   - fetch over dialed streams sends the request, names the URL's host in
  *     `Host`, returns status, headers and body, and follows no redirect;
  *     an IPv6 device is dialed without its brackets, and no address is
@@ -26,7 +29,9 @@
  *     cannot be read, refuse the call with the reason (`NetworkRefused`);
  *   - a start has one deadline: a `tailscale` run still going then is
  *     killed and the call refused, and a call whose signal stops it
- *     stops waiting on the start at once.
+ *     stops waiting on the start at once;
+ *   - calls that arrive together share one start; a call already stopped
+ *     is refused at once; closing a node that is not running does nothing.
  */
 
 import assert from "node:assert/strict";
@@ -209,6 +214,49 @@ describe("the LocalAPI", () => {
         /no route/.test(e.message),
     );
   });
+
+  /** A LocalAPI socket that answers every request with `answer`. */
+  async function answering(
+    name: string,
+    answer: (socket: import("node:net").Socket) => void,
+  ): Promise<{ path: string; close(): void }> {
+    const path = join(dir, name);
+    const server = createTcpServer((socket) =>
+      socket.once("data", () => answer(socket)),
+    );
+    await new Promise<void>((r) => server.listen(path, r));
+    return { path, close: () => server.close() };
+  }
+
+  it("fails a read, not the process, on a chunk that arrives malformed", async () => {
+    const api = await answering("bad-chunk.sock", (socket) => {
+      socket.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+      // After the head, so the chunk is read as it arrives.
+      setTimeout(() => socket.write("zz\r\nnot a size\r\n"), 20);
+    });
+    try {
+      await assert.rejects(status(api.path), /malformed chunk/);
+    } finally {
+      api.close();
+    }
+  });
+
+  it("refuses a head past 64 KiB, and an answer the node never gives", async () => {
+    const oversized = await answering("oversized.sock", (socket) =>
+      socket.end(`HTTP/1.1 200 OK\r\nX-Fill: ${"a".repeat(65 * 1024)}`),
+    );
+    const silent = await answering("hung-up.sock", (socket) => socket.end());
+    try {
+      await assert.rejects(status(oversized.path), /oversized header/);
+      await assert.rejects(
+        status(silent.path),
+        /closed the connection before answering/,
+      );
+    } finally {
+      oversized.close();
+      silent.close();
+    }
+  });
 });
 
 describe("fetch over dialed streams", () => {
@@ -237,6 +285,40 @@ describe("fetch over dialed streams", () => {
     });
     assert.equal(seenHosts.at(-1), "ops-grafana.tail1234.ts.net:3000");
     assert.deepEqual(dials.at(-1), { host: "100.101.3.3", port: "3000" });
+  });
+
+  it("sends every kind of body as the same bytes, text by its UTF-8 length", async () => {
+    const text = "שלום 😀 e\u0301";
+    // A view whose bytes start past the start of their buffer.
+    const view = Buffer.from("xxabcxx").subarray(2, 5);
+    const cases: Array<[BodyInit, string]> = [
+      [text, text],
+      [new URLSearchParams({ a: "1 2", b: "ü" }), "a=1+2&b=%C3%BC"],
+      [new TextEncoder().encode("buffer").buffer, "buffer"],
+      [view, "abc"],
+      [new Blob(["blob"]), "blob"],
+      [
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("stream"));
+            controller.close();
+          },
+        }),
+        "stream",
+      ],
+    ];
+    for (const [body, sent] of cases) {
+      const res = await fetch("http://ops-grafana:3000/echo", {
+        method: "POST",
+        body,
+      });
+      assert.equal((await res.json()).body, sent, sent);
+      assert.equal(
+        seenHeaders.at(-1)?.["content-length"],
+        String(Buffer.byteLength(sent)),
+        sent,
+      );
+    }
   });
 
   it("reaches a device by its IPv6 address: dialed bare, named in Host with its brackets", async () => {
@@ -1093,6 +1175,53 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(await gone(pid, 5_000), "tailscale set still runs");
     assert.equal(network.running, false);
     assert.ok(!events().some((e) => e.startsWith("dial ")));
+  });
+
+  it("starts one node for calls that arrive together, and carries each of them", async () => {
+    const { network, events } = node();
+    const answers = await Promise.all(
+      [1, 2, 3].map(async (n) =>
+        (
+          await network.fetch(`http://ops-grafana:${targetPort}/together/${n}`)
+        ).json(),
+      ),
+    );
+    assert.deepEqual(
+      answers.map((a) => a.url),
+      ["/together/1", "/together/2", "/together/3"],
+    );
+    assert.equal(events().filter((e) => e.startsWith("tailscaled ")).length, 1);
+    assert.equal(events().filter((e) => / up /.test(e)).length, 1);
+  });
+
+  it("refuses a call whose signal stopped before it began, with its reason, at once", async () => {
+    const { network, events } = node();
+    const reason = new Error("the run had already ended");
+    const begun = Date.now();
+    await assert.rejects(
+      network.dial("ops-grafana", targetPort, {
+        signal: AbortSignal.abort(reason),
+      }),
+      (error) => error === reason,
+    );
+    // Not after the start it would otherwise wait on.
+    assert.ok(Date.now() - begun < 200, `${Date.now() - begun} ms`);
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
+  });
+
+  it("closes a node that never started, and one already closed, doing nothing more", async () => {
+    const never = node();
+    await never.network.close();
+    await never.network.close();
+    assert.equal(never.network.running, false);
+    assert.deepEqual(never.events(), []);
+    const once = node();
+    await (
+      await once.network.fetch(`http://ops-grafana:${targetPort}/`)
+    ).text();
+    await once.network.close();
+    await once.network.close();
+    assert.equal(once.events().filter((e) => e === "logout").length, 1);
   });
 
   it("logs the device out and stops when closed", async () => {
