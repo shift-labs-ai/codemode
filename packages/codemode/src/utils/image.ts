@@ -50,10 +50,11 @@ export function imageDataUrl(image: {
  * They are in the URL itself, so nothing is fetched: media a provider
  * answers inline, or a caller passes inline, is read here, never through
  * the call's network, which takes http and https. Its size was bounded by
- * the answer or input that carried it. The payload is base64 when the last
- * parameter is `base64`, in any case, as the Fetch standard reads it, and
- * percent-encoded otherwise. Empty media is refused. `subject` names the
- * caller in errors.
+ * the answer or input that carried it. The payload is read as the Fetch
+ * standard reads it: base64 when the last parameter is `base64`, in any
+ * case, and otherwise percent-decoded byte by byte, so any byte can be
+ * written as `%XX` and a `%` that starts no escape is itself. Empty media
+ * is refused. `subject` names the caller in errors.
  */
 export function readDataUrl(
   value: string,
@@ -64,17 +65,28 @@ export function readDataUrl(
     throw new Error(`${subject}: malformed data URL`);
   const [mimeType, ...params] = value.slice(5, comma).split(";");
   const payload = value.slice(comma + 1);
-  let bytes: Buffer<ArrayBuffer>;
-  try {
-    bytes =
-      params.at(-1)?.trim().toLowerCase() === "base64"
-        ? Buffer.from(payload, "base64")
-        : Buffer.from(decodeURIComponent(payload));
-  } catch {
-    throw new Error(`${subject}: malformed data URL`);
-  }
+  const bytes =
+    params.at(-1)?.trim().toLowerCase() === "base64"
+      ? Buffer.from(payload, "base64")
+      : percentDecoded(payload);
   if (!bytes.byteLength) throw new Error(`${subject}: empty inline media`);
   return { bytes, mimeType: mimeType.trim() || "application/octet-stream" };
+}
+
+/** Text's UTF-8 bytes with each `%XX` turned into the byte it names. */
+function percentDecoded(text: string): Buffer<ArrayBuffer> {
+  const input = Buffer.from(text);
+  const output = Buffer.alloc(input.length);
+  let length = 0;
+  for (let at = 0; at < input.length; at++) {
+    const hex =
+      input[at] === 0x25 ? input.toString("latin1", at + 1, at + 3) : "";
+    if (/^[0-9a-f]{2}$/i.test(hex)) {
+      output[length++] = Number.parseInt(hex, 16);
+      at += 2;
+    } else output[length++] = input[at];
+  }
+  return output.subarray(0, length);
 }
 
 function ascii(bytes: Uint8Array, start: number, length: number): string {

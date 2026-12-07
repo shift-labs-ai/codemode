@@ -80,10 +80,24 @@ describe("an image's bytes for an API", () => {
     for (const bad of [
       "https://example.com/a.png",
       "data:image/png;base64",
-      "data:text/plain,%E0%A4%A",
       "data:image/png;base64,",
+      "data:,",
     ])
       assert.throws(() => readDataUrl(bad, "fal"), /^Error: fal: /, bad);
+  });
+
+  it("percent-decode byte by byte: any byte as %XX, and a % that starts no escape as itself", () => {
+    for (const [value, bytes] of [
+      ["data:application/octet-stream,%FF%00%e0", [0xff, 0x00, 0xe0]],
+      ["data:,%E0%A4%A", [0xe0, 0xa4, 0x25, 0x41]],
+      ["data:,100%", [...Buffer.from("100%")]],
+      ["data:,%zz%4", [...Buffer.from("%zz%4")]],
+    ] as const)
+      assert.deepEqual(
+        readDataUrl(value, "fal").bytes,
+        Buffer.from(bytes),
+        value,
+      );
   });
 
   it("are base64 when the last parameter says so, in any case, and percent-encoded otherwise", () => {
