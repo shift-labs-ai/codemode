@@ -250,13 +250,13 @@ export {
   usesOAuth,
 } from "./mcp/index.js";
 export {
+  connectionNetwork,
   DEFAULT_NETWORK,
   type DialOptions,
   internet,
   type Network,
   NetworkRefused,
   networkFetch,
-  networkFor,
   networkOf,
 } from "./network/network.js";
 export {

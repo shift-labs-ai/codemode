@@ -13,7 +13,7 @@ import type {
   CredentialBroker,
   CredentialBrokerCall,
 } from "../credentials/transport.js";
-import { type Network, networkFor } from "../network/network.js";
+import { connectionNetwork, type Network } from "../network/network.js";
 import { RUNTIME_GLOBALS } from "../plugin/api.js";
 import type { PluginRegistry } from "../plugin/registry.js";
 import {
@@ -679,7 +679,7 @@ export class ExecutionEngine {
     }
     assertConnectionOwner(connection, plugin);
     const connectionName = connection.name;
-    const network = networkFor(this.hooks.networks, connection);
+    const network = connectionNetwork(this.hooks.networks, connection);
     const ctx: DispatchedContext = {
       connection,
       context,

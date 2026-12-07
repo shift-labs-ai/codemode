@@ -121,7 +121,7 @@ function dialDirect(
  * the host's `internet` network, or this process's own when the host
  * configured none. Refuses a name the host has not configured.
  */
-export function networkFor(
+export function connectionNetwork(
   networks: Readonly<Record<string, Network>> | undefined,
   connection: { name: string; network?: string },
 ): Network {
