@@ -535,7 +535,8 @@ function refersToValue(id: B.Identifier): boolean {
     case "ClassPrivateMethod":
     case "ClassProperty":
     case "ClassAccessorProperty":
-      return parent.key !== id || parent.computed;
+      // A private method's key is never computed.
+      return parent.key !== id || parent.computed === true;
     case "ExportSpecifier":
       return parent.local === id;
     case "ImportSpecifier":
