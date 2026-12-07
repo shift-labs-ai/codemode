@@ -32,20 +32,18 @@ function agentOver(stream: Duplex, secure: boolean): HttpAgent {
   return agent;
 }
 
+/**
+ * A request body's bytes, read as fetch itself reads one: text as UTF-8,
+ * a form encoded, a view from its own offset, a stream or a file whole.
+ * Requests through a dialed network are made by actions, which send
+ * bounded bodies.
+ */
 async function requestBytes(
   init: RequestInit | undefined,
 ): Promise<Buffer | undefined> {
   const body = init?.body;
   if (body === undefined || body === null) return undefined;
-  if (typeof body === "string") return Buffer.from(body);
-  if (body instanceof URLSearchParams) return Buffer.from(body.toString());
-  if (body instanceof ArrayBuffer) return Buffer.from(body);
-  if (ArrayBuffer.isView(body))
-    return Buffer.from(body.buffer, body.byteOffset, body.byteLength);
-  if (body instanceof Blob) return Buffer.from(await body.arrayBuffer());
-  // A stream or form body is read whole: requests through a dialed
-  // network are made by actions, which send bounded bodies.
-  return Buffer.from(await new Response(body as BodyInit).arrayBuffer());
+  return Buffer.from(await new Response(body).arrayBuffer());
 }
 
 /** A URL's host as it is dialed: an IPv6 address without its brackets. */
