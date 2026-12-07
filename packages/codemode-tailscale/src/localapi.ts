@@ -49,6 +49,30 @@ export class LocalApiError extends Error {
   }
 }
 
+/** `promise`, or the signal's reason as soon as it stops the caller. */
+export function untilAborted<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error("aborted"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error("aborted"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 function open(socketPath: string, signal?: AbortSignal): Promise<Socket> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -207,27 +231,47 @@ function dechunk(data: Buffer): Buffer | undefined {
   }
 }
 
+/**
+ * `exchange` on a new connection to the node, which is closed when the
+ * exchange fails. A call whose signal stops it stops at once, with the
+ * signal's reason, whatever the node has yet to answer.
+ */
+async function over<T>(
+  socketPath: string,
+  signal: AbortSignal | undefined,
+  exchange: (socket: Socket) => Promise<T>,
+): Promise<T> {
+  const socket = await open(socketPath, signal);
+  try {
+    return await untilAborted(exchange(socket), signal);
+  } catch (error) {
+    socket.destroy();
+    throw error;
+  }
+}
+
 /** One LocalAPI call that answers JSON. */
-async function call<T>(
+function call<T>(
   socketPath: string,
   method: string,
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const socket = await open(socketPath, signal);
-  try {
-    request(socket, method, path, {
-      Connection: "close",
-      "Content-Length": "0",
-    });
-    const head = await readHead(socket);
-    const body = await readBody(socket, head);
-    if (head.status < 200 || head.status >= 300)
-      throw new LocalApiError(head.status, body.trim());
-    return (body ? JSON.parse(body) : undefined) as T;
-  } finally {
-    socket.destroy();
-  }
+  return over(socketPath, signal, async (socket) => {
+    try {
+      request(socket, method, path, {
+        Connection: "close",
+        "Content-Length": "0",
+      });
+      const head = await readHead(socket);
+      const body = await readBody(socket, head);
+      if (head.status < 200 || head.status >= 300)
+        throw new LocalApiError(head.status, body.trim());
+      return (body ? JSON.parse(body) : undefined) as T;
+    } finally {
+      socket.destroy();
+    }
+  });
 }
 
 /** The node's status: an answer that is not a JSON object rejects. */
@@ -246,22 +290,24 @@ export async function status(
   return answer as NodeStatus;
 }
 
-export async function logout(socketPath: string): Promise<void> {
-  await call(socketPath, "POST", "/localapi/v0/logout");
+export async function logout(
+  socketPath: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await call(socketPath, "POST", "/localapi/v0/logout", signal);
 }
 
 /**
  * A TCP stream to `host:port` through the node. Answers the socket to
  * tailscaled itself, which carries the stream once the node has dialed.
  */
-export async function localDial(
+export function localDial(
   socketPath: string,
   host: string,
   port: number,
   signal?: AbortSignal,
 ): Promise<Socket> {
-  const socket = await open(socketPath, signal);
-  try {
+  return over(socketPath, signal, async (socket) => {
     request(socket, "POST", "/localapi/v0/dial", {
       Upgrade: "ts-dial",
       Connection: "upgrade",
@@ -277,8 +323,5 @@ export async function localDial(
     if (head.rest.length > 0) socket.unshift(head.rest);
     socket.resume();
     return socket;
-  } catch (error) {
-    socket.destroy();
-    throw error;
-  }
+  });
 }

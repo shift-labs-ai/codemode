@@ -43,6 +43,7 @@ import {
   logout,
   type NodeStatus,
   status,
+  untilAborted,
 } from "./localapi.js";
 import type { TailscalePrograms } from "./programs.js";
 
@@ -210,6 +211,9 @@ export function exitNodeUnready(nodeStatus: NodeStatus): string | undefined {
   return undefined;
 }
 
+/** How long a stop waits on the node to log out, and then to exit. */
+const STOP_GRACE_MS = 5_000;
+
 /** How long a new node waits for its exit node to appear among the tailnet's devices. */
 const EXIT_NODE_LOOKUP_MS = 10_000;
 
@@ -274,6 +278,10 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     );
 
   let daemon: ChildProcess | undefined;
+  /** The `tailscale` runs a start is waiting on, which a stop ends. */
+  const runs = new Set<ChildProcess>();
+  /** Counts stops: a start that sees it change was stopped, and starts nothing more. */
+  let stops = 0;
   let starting: Promise<void> | undefined;
   let lastStatus: NodeStatus | undefined;
   let open = 0;
@@ -300,10 +308,12 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
    * The running node's status. One that cannot be read refuses the call:
    * it is looked up before anything is sent.
    */
-  async function currentStatus(): Promise<NodeStatus> {
+  async function currentStatus(signal?: AbortSignal): Promise<NodeStatus> {
     try {
-      return await status(socketPath);
+      return await status(socketPath, signal);
     } catch (error) {
+      // A call its signal stopped ends with the signal's reason.
+      if (signal?.aborted) throw error;
       throw new NetworkRefused(
         `Tailscale (${name}): the node's status could not be read (${error instanceof Error ? error.message : String(error)})`,
       );
@@ -369,6 +379,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
         stdio: ["ignore", "pipe", "pipe"],
         env: cleanEnv(),
       });
+      runs.add(child);
       const timer = setTimeout(
         () => {
           child.kill("SIGKILL");
@@ -381,22 +392,37 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       child.stderr?.on("data", (d) => (output += d));
       child.once("error", (error) => {
         clearTimeout(timer);
+        runs.delete(child);
         reject(unrunnable("tailscale", error));
       });
       child.once("exit", (code) => {
         clearTimeout(timer);
-        resolve({ code: code ?? 1, output });
+        runs.delete(child);
+        // No code: a signal ended it, the node's stop or the deadline's.
+        if (code === null)
+          reject(
+            new NetworkRefused(
+              `Tailscale (${name}): the node was stopped while ${what}`,
+            ),
+          );
+        else resolve({ code, output });
       });
     });
   }
 
   async function start(): Promise<void> {
+    const stopsBefore = stops;
     assertPrivateDir(options.dir);
     const { tailscaled, tailscale: cli } = await programs();
     // One deadline for the whole start, from when the programs are in
     // place: every wait and every `tailscale` run below shares it.
     const deadline = Date.now() + startTimeoutMs;
     await rm(socketPath, { force: true });
+    // Stopped while the programs were found: no node outlives its close.
+    if (stops !== stopsBefore)
+      throw new NetworkRefused(
+        `Tailscale (${name}): the node was stopped while starting`,
+      );
     daemon = spawn(
       tailscaled,
       [
@@ -508,7 +534,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
         .finally(() => {
           starting = undefined;
         });
-    await (signal ? untilAborted(starting, signal) : starting);
+    await untilAborted(starting, signal);
   }
 
   function watchIdle(): void {
@@ -523,6 +549,8 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
   }
 
   async function stop(): Promise<void> {
+    stops++;
+    for (const run of runs) run.kill("SIGKILL");
     if (idleTimer) clearInterval(idleTimer);
     idleTimer = undefined;
     const running = daemon;
@@ -530,8 +558,11 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     lastStatus = undefined;
     if (!running) return;
     // Logging out removes the ephemeral device now, not when Tailscale
-    // notices it went quiet.
-    await logout(socketPath).catch(() => {});
+    // notices it went quiet; a node that never answers holds a stop no
+    // longer than its grace.
+    await logout(socketPath, AbortSignal.timeout(STOP_GRACE_MS)).catch(
+      () => {},
+    );
     running.kill("SIGTERM");
     await new Promise<void>((resolve) => {
       // Gone already, or never started: nothing to wait for.
@@ -540,7 +571,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       const timer = setTimeout(() => {
         running.kill("SIGKILL");
         resolve();
-      }, 5_000);
+      }, STOP_GRACE_MS);
       running.once("exit", () => {
         clearTimeout(timer);
         resolve();
@@ -559,7 +590,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
   ): Promise<NodeStatus> {
     await ensure(signal);
     if (lastStatus && deviceAddress(lastStatus, host)) return lastStatus;
-    lastStatus = await currentStatus();
+    lastStatus = await currentStatus(signal);
     return lastStatus;
   }
 
@@ -591,7 +622,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     if (device) return device;
     // Checked right before each dial: the node would otherwise fall back
     // to this machine's own connection the moment the exit node goes.
-    lastStatus = await currentStatus();
+    lastStatus = await currentStatus(signal);
     const unready = exitNodeUnready(lastStatus);
     if (unready)
       throw new NetworkRefused(
@@ -642,26 +673,6 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       return daemon !== undefined && daemon.exitCode === null;
     },
   };
-}
-
-/** `promise`, or the signal's reason as soon as it stops the caller. */
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted)
-    return Promise.reject(signal.reason ?? new Error("aborted"));
-  return new Promise((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new Error("aborted"));
-    signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", onAbort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(error);
-      },
-    );
-  });
 }
 
 /**

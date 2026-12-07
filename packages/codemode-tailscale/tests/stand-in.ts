@@ -15,6 +15,10 @@ import type { TailscalePrograms } from "../src/index.js";
 export interface StandInConfig {
   /** What `status` answers. */
   status: Record<string, unknown>;
+  /** With it, `status` never answers. */
+  statusHangs?: boolean;
+  /** With it, `logout` is logged and never answered. */
+  logoutHangs?: boolean;
   /** `host:port` dialed through the node → the local port that answers it. */
   routes: Record<string, number>;
   /** `tailscale up`'s exit code and output, `delayMs` late. Default: 0, nothing, at once. */
@@ -38,12 +42,14 @@ const log = (line) => appendFileSync(join(dir, "events.log"), line + "\\n");
 log("tailscaled " + process.argv.slice(2).join(" "));
 const server = createServer((req, res) => {
   if (req.url === "/localapi/v0/status") {
+    if (config().statusHangs) return;
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(config().status));
     return;
   }
   if (req.url === "/localapi/v0/logout") {
     log("logout");
+    if (config().logoutHangs) return;
     res.end();
     return;
   }

@@ -6,7 +6,8 @@
  * Pinned here:
  *   - a dial is an upgrade to `ts-dial` naming the host and port, and the
  *     socket it answers on carries the stream; a malformed chunk, a head
- *     past 64 KiB and a node that hangs up unanswered each fail the read;
+ *     past 64 KiB and a node that hangs up unanswered each fail the read,
+ *     and a call's signal ends a dial or status read the node never answers;
  *   - every kind of body goes out as the bytes fetch itself would send,
  *     its Content-Length their count;
  *   - fetch over dialed streams sends the request, names the URL's host in
@@ -31,7 +32,10 @@
  *     killed and the call refused, and a call whose signal stops it
  *     stops waiting on the start at once;
  *   - calls that arrive together share one start; a call already stopped
- *     is refused at once; closing a node that is not running does nothing.
+ *     is refused at once; closing a node that is not running does nothing;
+ *     closing one that is starting ends what the start runs, refuses its
+ *     calls, and starts nothing after; a logout the node never answers
+ *     holds a close five seconds at most.
  */
 
 import assert from "node:assert/strict";
@@ -255,6 +259,27 @@ describe("the LocalAPI", () => {
     } finally {
       oversized.close();
       silent.close();
+    }
+  });
+
+  it("stops waiting on a node that never answers once the call's signal stops it, a dial and a status read alike", async () => {
+    const mute = await answering("mute.sock", () => {});
+    try {
+      for (const [what, ask] of [
+        ["dial", (s: AbortSignal) => localDial(mute.path, "100.101.2.2", 1, s)],
+        ["status", (s: AbortSignal) => status(mute.path, s)],
+      ] as const) {
+        const reason = new Error("the run stopped");
+        const stop = new AbortController();
+        const asked = ask(stop.signal);
+        await new Promise((r) => setTimeout(r, 50));
+        const stopped = Date.now();
+        stop.abort(reason);
+        await assert.rejects(asked, (error) => error === reason, what);
+        assert.ok(Date.now() - stopped < 200, what);
+      }
+    } finally {
+      mute.close();
     }
   });
 });
@@ -1209,6 +1234,84 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(!events().some((e) => e.startsWith("dial ")));
   });
 
+  it("with an exit node, stops waiting on a status the node never answers once the call's signal stops it", async () => {
+    const routes = { [`example.com:${targetPort}`]: targetPort };
+    const { network, folder, events } = node(
+      { exitNode: "phone" },
+      { status: EXIT_LIVE, routes },
+    );
+    await (await network.fetch(`http://example.com:${targetPort}/`)).text();
+    const dialed = events().filter((e) => e.startsWith("dial ")).length;
+    standInConfig(folder, { status: EXIT_LIVE, routes, statusHangs: true });
+    const reason = new Error("the run stopped");
+    const stop = new AbortController();
+    const call = network.dial("example.com", targetPort, {
+      signal: stop.signal,
+    });
+    await new Promise((r) => setTimeout(r, 100));
+    const stopped = Date.now();
+    stop.abort(reason);
+    await assert.rejects(call, (error) => error === reason);
+    assert.ok(Date.now() - stopped < 200, `${Date.now() - stopped} ms`);
+    assert.equal(events().filter((e) => e.startsWith("dial ")).length, dialed);
+  });
+
+  it("closed during a start, ends the tailscale run it waits on and refuses the call", async () => {
+    const { network, events } = node(
+      { exitNode: "phone", startTimeoutMs: 10_000 },
+      {
+        status: EXIT_LIVE,
+        routes: {},
+        set: { code: 0, output: "", hang: true },
+      },
+    );
+    const refused = assert.rejects(
+      network.dial("ops-grafana", targetPort),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /stopped while choosing the exit node/.test(error.message),
+    );
+    const pid = await hangingPid(events);
+    await network.close();
+    // At once, not at the start's deadline ten seconds on.
+    assert.ok(await gone(pid, 1_000), "tailscale set still runs");
+    await refused;
+    assert.equal(network.running, false);
+  });
+
+  it("closed while its programs are found, starts no node after", async () => {
+    const folder = join(dir, `n${++count}`);
+    mkdirSync(folder, { mode: 0o700 });
+    standInConfig(folder, { status: STATUS, routes: {} });
+    let found!: () => void;
+    const finding = new Promise<void>((r) => (found = r));
+    let asked!: () => void;
+    const looking = new Promise<void>((r) => (asked = r));
+    const network = tailscale({
+      dir: folder,
+      authKey: "tskey-auth-x",
+      tags: ["tag:vex-orders"],
+      programs: async () => {
+        asked();
+        await finding;
+        return programs;
+      },
+    });
+    started.push(network);
+    const refused = assert.rejects(
+      network.dial("ops-grafana", targetPort),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /stopped while starting/.test(error.message),
+    );
+    await looking;
+    await network.close();
+    found();
+    await refused;
+    assert.equal(network.running, false);
+    assert.ok(!existsSync(join(folder, "events.log")), "a program started");
+  });
+
   it("closes a node that never started, and one already closed, doing nothing more", async () => {
     const never = node();
     await never.network.close();
@@ -1228,6 +1331,19 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     const { network, events } = node();
     await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
     await network.close();
+    assert.equal(network.running, false);
+    assert.ok(events().includes("logout"));
+    assert.ok(events().includes("stopped"));
+  });
+
+  it("stops within its grace when the node never answers the logout", async () => {
+    const { network, folder, events } = node();
+    await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
+    standInConfig(folder, { status: STATUS, routes: {}, logoutHangs: true });
+    const begun = Date.now();
+    await network.close();
+    // Five seconds' grace for the logout, then the node is ended.
+    assert.ok(Date.now() - begun < 7_000, `${Date.now() - begun} ms`);
     assert.equal(network.running, false);
     assert.ok(events().includes("logout"));
     assert.ok(events().includes("stopped"));
