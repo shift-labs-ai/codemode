@@ -297,17 +297,18 @@ export function readSource(module: SourceModule): SourceFacts {
           facts.rawFetch.push(line(node));
         break;
       case "MemberExpression":
-      case "OptionalMemberExpression":
+      case "OptionalMemberExpression": {
+        // globalThis.fetch, (globalThis as any).fetch
+        const owner = unwrap(node.object);
         if (
-          node.object.type === "Identifier" &&
-          ["globalThis", "window", "self", "global"].includes(
-            node.object.name,
-          ) &&
+          owner.type === "Identifier" &&
+          ["globalThis", "window", "self", "global"].includes(owner.name) &&
           propertyName(node) === "fetch"
         )
           facts.rawFetch.push(line(node));
         memberOf(facts, node, configAliases);
         break;
+      }
       case "VariableDeclarator":
         declaratorOf(facts, node, configAliases);
         break;
@@ -518,12 +519,14 @@ function boundAt(id: B.Identifier): boolean {
 /**
  * Whether an identifier reads the value a name is bound to, as opposed to
  * naming a property, a member, a method, a label, or a type: `o.fetch`,
- * `{ fetch() {} }` and `typeof fetch` in a type read no global.
+ * `{ fetch() {} }` and `typeof fetch` in a type read no global. A value
+ * under a cast or an assertion (`fetch as F`, `fetch!`) is still read.
  */
 function refersToValue(id: B.Identifier): boolean {
   const parent = parents.get(id);
   if (!parent) return true;
-  if (parent.type.startsWith("TS")) return false;
+  if (parent.type.startsWith("TS"))
+    return "expression" in parent && parent.expression === id;
   switch (parent.type) {
     case "MemberExpression":
     case "OptionalMemberExpression":

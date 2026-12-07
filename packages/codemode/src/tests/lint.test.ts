@@ -271,6 +271,10 @@ describe("lintPackage", () => {
       "const b = (u) => Reflect.apply(fetch, null, [u]);",
       // Passed as an argument.
       "const client = makeClient(fetch);",
+      // Under a cast or an assertion, or reached through a cast global.
+      "const b = (u) => (fetch as typeof globalThis.fetch)(u);",
+      "const b = (u) => fetch!(u);",
+      "const b = (u) => (globalThis as any).fetch(u);",
     ]) {
       const report = await raw(source);
       assert.deepEqual(rules(report), ["network/raw-fetch"], source);
