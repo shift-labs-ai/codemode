@@ -487,16 +487,16 @@ function loopOf(
 }
 
 /**
- * Whether a name is bound where it is used: imported, or declared by an
- * enclosing function's parameters or by a variable or function of an
- * enclosing block. A `fetch` bound so is the code's own, such as
- * `const fetch = networkFetch(ctx)`, not the global one.
+ * Whether a name is bound where it is used: imported, or declared by the
+ * parameters of an enclosing function or method or by a variable or
+ * function of an enclosing block. A `fetch` bound so is the code's own,
+ * such as `const fetch = networkFetch(ctx)`, not the global one.
  */
 function boundAt(id: B.Identifier): boolean {
   if (moduleOf.get(id)?.imports.has(id.name)) return true;
   for (let node = parents.get(id); node; node = parents.get(node)) {
     if (
-      isFunction(node) &&
+      "params" in node &&
       node.params.some((param) => namesIn(param).includes(id.name))
     )
       return true;

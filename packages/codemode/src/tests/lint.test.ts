@@ -242,11 +242,14 @@ describe("lintPackage", () => {
       "const b = (u) => fetch?.(u);",
     ])
       assert.deepEqual(await raw(source), ["network/raw-fetch"], source);
-    // Bound in an enclosing scope, exported, or as an arrow's parameter: its own.
+    // Bound in an enclosing scope, exported, or as the parameter of an
+    // arrow, an object's method or a class's: its own.
     for (const source of [
       "function a(ctx) { const fetch = networkFetch(ctx); { return fetch('x'); } }",
       "export const fetch = (u) => u;\nconst b = fetch('x');",
       "const b = (fetch, u) => fetch(u);",
+      "const b = { async ping({ fetch }, u) { return fetch(u); } };",
+      "class B { get(fetch, u) { return fetch(u); } }",
     ])
       assert.deepEqual(await raw(source), [], source);
   });
