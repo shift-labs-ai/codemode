@@ -42,7 +42,7 @@ Without an exit node, only tailnet devices: a host is dialed once it is found am
 
 With `exitNode`, every other host goes through that device, so the internet sees its address. A call is refused, never sent from this machine, unless the exit node is set, online and offering itself. Past the exit node the traffic is ordinary internet, so plain `http` to such a host stays refused.
 
-A refusal is a `NetworkRefused` that says why: the host is not a device, the access rules give the tags no way to it, the sign-in failed.
+A refusal is a `NetworkRefused` that says why: the host is not a device, the access rules give the tags no way to it, the sign-in failed, the node could not start (a folder others may enter, programs that will not install).
 
 ## The login as a connection
 

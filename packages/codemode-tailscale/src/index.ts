@@ -436,7 +436,14 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       starting = start()
         .catch(async (error) => {
           await stop();
-          throw error;
+          // Nothing was sent: whatever kept the node from starting (a
+          // folder others may enter, programs that will not install)
+          // refuses the call with its reason.
+          throw error instanceof NetworkRefused
+            ? error
+            : new NetworkRefused(
+                `Tailscale (${name}): the node could not start (${error instanceof Error ? error.message : String(error)})`,
+              );
         })
         .finally(() => {
           starting = undefined;

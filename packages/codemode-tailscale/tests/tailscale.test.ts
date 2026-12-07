@@ -58,6 +58,7 @@ import {
   exitNodeUnready,
   isTailnetAddress,
   isTailnetHost,
+  type TailscaleNetwork,
   type TailscalePrograms,
   tailscale,
   upArgs,
@@ -830,6 +831,58 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
 
   const health = { method: "GET", url: "/api/health", body: "" };
 
+  it("refuses a signed call with the reason its node could not start, never as an outcome that may be unknown", async () => {
+    // A folder others may enter, and programs whose installer fails:
+    // neither starts a node, and nothing is sent.
+    const shared = join(dir, `n${++count}`);
+    mkdirSync(shared, { mode: 0o700 });
+    chmodSync(shared, 0o755);
+    const installer = join(dir, `n${++count}`);
+    mkdirSync(installer, { mode: 0o700 });
+    const cases: Array<[TailscaleNetwork, RegExp]> = [
+      [
+        tailscale({
+          dir: shared,
+          authKey: "tskey-auth-x",
+          tags: ["tag:vex-orders"],
+          programs,
+        }),
+        /other users on this machine could enter it/,
+      ],
+      [
+        tailscale({
+          dir: installer,
+          authKey: "tskey-auth-x",
+          tags: ["tag:vex-orders"],
+          programs: async () => {
+            throw new Error(
+              "tailscaled is not installed: run codemode binaries install",
+            );
+          },
+          // With an exit node, plain http asks the node which hosts it
+          // secures, so the refusal comes from that question.
+          exitNode: "phone",
+        }),
+        /tailscaled is not installed: run codemode binaries install/,
+      ],
+    ];
+    for (const [network, reason] of cases) {
+      started.push(network);
+      const out = await signedGet(network, `http://ops-grafana:${targetPort}/`);
+      assert.match(out.error ?? "", reason);
+      assert.match(out.error ?? "", /the node could not start/);
+      assert.doesNotMatch(out.error ?? "", /outcome may be unknown/);
+      assert.equal(network.running, false);
+    }
+    // A network's own fetch rejects with the network's refusal, by type.
+    await assert.rejects(
+      cases[0][0].fetch(`http://ops-grafana:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused && /could enter it/.test(error.message),
+    );
+    chmodSync(shared, 0o700);
+  });
+
   it("carries a signed plain-http request to a device, through a host's networks", async () => {
     const { network } = node();
     const out = await signedGet(network, `http://ops-grafana:${targetPort}/`);
@@ -930,7 +983,10 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
       network.fetch(`http://ops-grafana:${targetPort}/`),
       (error) =>
         error instanceof NetworkRefused &&
-        /could not sign in: invalid key: revoked/.test(error.message),
+        // In its own words, not wrapped in another refusal.
+        /^Tailscale \(tag:vex-orders\) could not sign in: invalid key: revoked/.test(
+          error.message,
+        ),
     );
     assert.equal(network.running, false);
     assert.ok(events().includes("logout"));
