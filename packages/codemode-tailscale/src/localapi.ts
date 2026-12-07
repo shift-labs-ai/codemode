@@ -4,10 +4,11 @@
  * may enter, so no other user on the machine can drive the node or use
  * its connections.
  *
- * Two calls are used: `status`, to know the node is up and which devices
- * the tailnet has, and `localDial`, which asks the node for a TCP stream to a
- * device. The dial is the one `tailscale nc` makes: an HTTP upgrade to
- * `ts-dial` that hands the socket over as the stream once it answers 101.
+ * Three calls are used: `status`, to know the node is up and which
+ * devices the tailnet has; `logout`, when the node stops; and
+ * `localDial`, which asks the node for a TCP stream to a device. The dial
+ * is the one `tailscale nc` makes: an HTTP upgrade to `ts-dial` that
+ * hands the socket over as the stream once it answers 101.
  */
 
 import { connect, type Socket } from "node:net";

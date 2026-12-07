@@ -628,6 +628,8 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     try {
       stream = await localDial(socketPath, address, port, dialOptions?.signal);
     } catch (error) {
+      // A call its signal stopped ends with the signal's reason.
+      if (dialOptions?.signal?.aborted) throw error;
       const detail =
         error instanceof LocalApiError ? error.message : String(error);
       throw new NetworkRefused(

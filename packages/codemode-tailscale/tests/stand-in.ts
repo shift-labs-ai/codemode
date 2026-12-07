@@ -19,6 +19,8 @@ export interface StandInConfig {
   statusHangs?: boolean;
   /** With it, `logout` is logged and never answered. */
   logoutHangs?: boolean;
+  /** With it, a dial is logged and never answered. */
+  dialHangs?: boolean;
   /** `host:port` dialed through the node → the local port that answers it. */
   routes: Record<string, number>;
   /** `tailscale up`'s exit code and output, `delayMs` late. Default: 0, nothing, at once. */
@@ -59,6 +61,7 @@ const server = createServer((req, res) => {
 server.on("upgrade", (req, sock) => {
   const target = req.headers["dial-host"] + ":" + req.headers["dial-port"];
   log("dial " + target);
+  if (config().dialHangs) return;
   const port = config().routes[target];
   if (!port) {
     sock.end("HTTP/1.1 502 Bad Gateway\\r\\nContent-Length: 15\\r\\n\\r\\nno route to it\\n");

@@ -32,11 +32,12 @@
  *     killed, a status the node never answers ends, and the call is
  *     refused; a call whose signal stops it stops waiting on the start
  *     at once;
- *   - calls that arrive together share one start; a call already stopped
- *     is refused at once; closing a node that is not running does nothing;
- *     closing one that is starting ends what the start runs, refuses its
- *     calls, and starts nothing after; a logout the node never answers
- *     holds a close five seconds at most.
+ *   - calls that arrive together share one start; a call already stopped,
+ *     or stopped while it waits on the node's status or a dial, ends at
+ *     once with its signal's reason; closing a node that is not running
+ *     does nothing; closing one that is starting ends what the start
+ *     runs, refuses its calls, and starts nothing after; a logout the
+ *     node never answers holds a close five seconds at most.
  */
 
 import assert from "node:assert/strict";
@@ -1272,6 +1273,23 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     await assert.rejects(call, (error) => error === reason);
     assert.ok(Date.now() - stopped < 200, `${Date.now() - stopped} ms`);
     assert.equal(events().filter((e) => e.startsWith("dial ")).length, dialed);
+  });
+
+  it("stops waiting on a dial the node never answers once the call's signal stops it, with its reason", async () => {
+    const { network, folder, events } = node();
+    await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
+    standInConfig(folder, { status: STATUS, routes: {}, dialHangs: true });
+    const reason = new Error("the run stopped");
+    const stop = new AbortController();
+    const call = network.dial("ops-grafana", targetPort, {
+      signal: stop.signal,
+    });
+    while (events().filter((e) => e.startsWith("dial ")).length < 2)
+      await new Promise((r) => setTimeout(r, 20));
+    const stopped = Date.now();
+    stop.abort(reason);
+    await assert.rejects(call, (error) => error === reason);
+    assert.ok(Date.now() - stopped < 200, `${Date.now() - stopped} ms`);
   });
 
   it("closed during a start, ends the tailscale run it waits on and refuses the call", async () => {
