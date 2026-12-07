@@ -211,6 +211,24 @@ describe("the network a connection names", () => {
     }
   });
 
+  it("is this process's own when it names internet and the host configured only others", async () => {
+    const global = refuseGlobalFetch();
+    const ops = recordingNetwork();
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("https://api.test/", "internet")],
+      networks: { ops: ops.network },
+    });
+    try {
+      const out = await rl.execute("return await probe.get()");
+      assert.deepEqual(out.result, { via: "global" });
+      assert.deepEqual(global, ["https://api.test/api/items"]);
+      assert.deepEqual(ops.urls, []);
+    } finally {
+      rl.dispose();
+    }
+  });
+
   it("is never a name the networks object inherits, such as constructor", async () => {
     const global = refuseGlobalFetch();
     const ops = recordingNetwork();
@@ -403,6 +421,29 @@ describe("a network that secures some hosts", () => {
     }
     assert.deepEqual(looked, ["grafana", "example.com"]);
     assert.deepEqual(tailnet.urls, ["http://grafana:3000/api/items"]);
+  });
+
+  it("is held to its word: only true secures a host, not a value that merely reads as yes", async () => {
+    for (const answer of [1, "true", {}, "yes"]) {
+      const tailnet = recordingNetwork();
+      tailnet.network.secures = (() => answer) as unknown as Network["secures"];
+      const rl = Codemode.create({
+        plugins: [probe],
+        connections: [connection("http://grafana:3000/", "ops")],
+        networks: { ops: tailnet.network },
+      });
+      try {
+        const out = await rl.execute("return await probe.get()");
+        assert.match(
+          out.error ?? "",
+          /Plain http is sent only through a network/,
+          JSON.stringify(answer),
+        );
+        assert.deepEqual(tailnet.urls, [], JSON.stringify(answer));
+      } finally {
+        rl.dispose();
+      }
+    }
   });
 
   it("sends plain http to this machine by name, whatever it says", async () => {
