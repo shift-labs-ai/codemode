@@ -56,8 +56,10 @@ export interface SearchResult {
 /** A search API: where it is, where its key goes, and how a search reads to and from it. */
 export interface SearchProvider extends RoutedProvider {
   /**
-   * The HTTPS address the key may be sent beneath, ending in `/`: fixed, or
-   * from the connection's config.
+   * The address the key may be sent beneath, ending in `/`: a fixed https
+   * one, or one from the connection's config, whose plain http the
+   * transport sends only to this machine or through a network that
+   * secures it.
    */
   baseUrl: string | ((config: Readonly<Record<string, unknown>>) => string);
   /** Connection fields of the provider's own, beside its key. */
