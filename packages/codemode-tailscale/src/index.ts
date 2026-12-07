@@ -360,6 +360,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
         const value = await probe();
         if (value !== undefined) return value;
       } catch (error) {
+        if (error instanceof NetworkRefused) throw error;
         last = error;
       }
       await new Promise((r) => setTimeout(r, 250));
@@ -409,6 +410,13 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     daemon.stderr?.on("data", (d) => {
       stderr = (stderr + d).slice(-4000);
     });
+    // A program that cannot be run (missing, not executable, or outside
+    // what this process may execute) fails to spawn: that is the node's
+    // refusal to start, never an error left to crash the process.
+    let failedToStart: Error | undefined;
+    daemon.once("error", (error) => {
+      failedToStart = error;
+    });
     const exited = daemon;
     exited.once("exit", () => {
       if (daemon === exited) {
@@ -417,6 +425,10 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       }
     });
     await waitFor("starting tailscaled", async () => {
+      if (failedToStart)
+        throw new NetworkRefused(
+          `Tailscale (${name}): tailscaled could not be started (${failedToStart.message}). The server's Tailscale programs are missing or this agent may not run them.`,
+        );
       await status(socketPath);
       return true;
     });
@@ -500,7 +512,9 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     await logout(socketPath).catch(() => {});
     running.kill("SIGTERM");
     await new Promise<void>((resolve) => {
-      if (running.exitCode !== null) return resolve();
+      // Gone already, or never started: nothing to wait for.
+      if (running.exitCode !== null || running.pid === undefined)
+        return resolve();
       const timer = setTimeout(() => {
         running.kill("SIGKILL");
         resolve();

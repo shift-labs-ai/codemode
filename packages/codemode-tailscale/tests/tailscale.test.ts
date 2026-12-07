@@ -716,6 +716,32 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(events().includes(`dial 100.101.3.3:${targetPort}`));
   });
 
+  it("refuses, naming why, when tailscaled cannot be run, and the process lives on", async () => {
+    const folder = join(dir, `n${++count}`);
+    mkdirSync(folder, { mode: 0o700 });
+    // A program this process may not execute, as a jail refuses one.
+    const locked = join(dir, "locked-tailscaled");
+    writeFileSync(locked, "#!/bin/sh\nexit 0\n", { mode: 0o600 });
+    const network = tailscale({
+      dir: folder,
+      authKey: "tskey-auth-x",
+      tags: ["tag:vex-orders"],
+      programs: { tailscaled: locked, tailscale: programs.tailscale },
+      startTimeoutMs: 5_000,
+    });
+    started.push(network);
+    const begun = Date.now();
+    await assert.rejects(
+      network.fetch(`http://ops-grafana.tail1234.ts.net:${targetPort}/`),
+      (error: Error) =>
+        error.name === "NetworkRefused" &&
+        /tailscaled could not be started \(.*EACCES/.test(error.message),
+    );
+    // Refused at once, not after the start timeout.
+    assert.ok(Date.now() - begun < 2_000);
+    assert.equal(network.running, false);
+  });
+
   /** One signed GET of `api/health` beneath `base`, through `network`, as a host runs it. */
   async function signedGet(network: Network, base: string) {
     const credential = staticCredential({
