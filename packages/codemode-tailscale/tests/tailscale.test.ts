@@ -23,7 +23,10 @@
  *     sends through an exit node only while it carries traffic, stops
  *     on a failed sign-in, on close and when idle, logging the device out;
  *   - a Tailscale program that cannot be run, and a node whose status
- *     cannot be read, refuse the call with the reason (`NetworkRefused`).
+ *     cannot be read, refuse the call with the reason (`NetworkRefused`);
+ *   - a start has one deadline: a `tailscale` run still going then is
+ *     killed and the call refused, and a call whose signal stops it
+ *     stops waiting on the start at once.
  */
 
 import assert from "node:assert/strict";
@@ -667,7 +670,11 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
 
   /** A node folder answered by the stand-ins, and the network over it. */
   function node(
-    options: { exitNode?: string; idleMs?: number } = {},
+    options: {
+      exitNode?: string;
+      idleMs?: number;
+      startTimeoutMs?: number;
+    } = {},
     config: Partial<Parameters<typeof standInConfig>[1]> = {},
   ) {
     const folder = join(dir, `n${++count}`);
@@ -993,6 +1000,99 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     );
     assert.equal(network.running, false);
     assert.ok(events().includes("logout"));
+  });
+
+  /** The pid a hanging stand-in `tailscale` logged, once it has. */
+  async function hangingPid(events: () => string[]): Promise<number> {
+    for (;;) {
+      const line = events().find((e) => e.startsWith("hanging "));
+      if (line) return Number(line.slice("hanging ".length));
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+
+  /** Whether a process is gone, waited for up to `waitMs`. */
+  async function gone(pid: number, waitMs = 2_000): Promise<boolean> {
+    const until = Date.now() + waitMs;
+    while (Date.now() < until) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  }
+
+  it("refuses at the start's one deadline when tailscale set hangs, killing it and stopping the node", async () => {
+    const hangs = {
+      status: EXIT_LIVE,
+      routes: {},
+      set: { code: 0, output: "", hang: true },
+    };
+    // The node takes two of its three seconds to join, so a deadline
+    // counted again for `tailscale set` would run past the start's.
+    const { network, folder, events } = node(
+      { exitNode: "phone", startTimeoutMs: 3_000 },
+      { ...hangs, status: { ...EXIT_LIVE, BackendState: "Starting" } },
+    );
+    const joined = setTimeout(() => standInConfig(folder, hangs), 2_000);
+    const begun = Date.now();
+    await assert.rejects(
+      network.fetch(`http://ops-grafana:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /timed out choosing the exit node/.test(error.message),
+    );
+    clearTimeout(joined);
+    // One deadline for the whole start, not a fresh one for its last step.
+    assert.ok(Date.now() - begun < 4_000, `${Date.now() - begun} ms`);
+    assert.ok(await gone(await hangingPid(events)), "tailscale set still runs");
+    assert.equal(network.running, false);
+    assert.ok(events().includes("logout"));
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
+  });
+
+  it("counts a wait against the same deadline as the runs before it", async () => {
+    // Signing in takes two of the three seconds, and the node never joins.
+    const { network, events } = node(
+      { startTimeoutMs: 3_000 },
+      {
+        status: { ...STATUS, BackendState: "Starting" },
+        up: { code: 0, output: "", delayMs: 2_000 },
+      },
+    );
+    const begun = Date.now();
+    await assert.rejects(
+      network.fetch(`http://ops-grafana:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /timed out joining the tailnet/.test(error.message),
+    );
+    assert.ok(Date.now() - begun < 4_000, `${Date.now() - begun} ms`);
+    assert.equal(network.running, false);
+    assert.ok(events().includes("logout"));
+  });
+
+  it("stops waiting on a start when the call's signal stops it", async () => {
+    const { network, events } = node(
+      { exitNode: "phone", startTimeoutMs: 3_000 },
+      { status: EXIT_LIVE, set: { code: 0, output: "", hang: true } },
+    );
+    const stop = new AbortController();
+    const call = network.dial("ops-grafana", targetPort, {
+      signal: stop.signal,
+    });
+    const pid = await hangingPid(events);
+    const stopped = Date.now();
+    stop.abort(new Error("the run stopped"));
+    await assert.rejects(call, /the run stopped/);
+    assert.ok(Date.now() - stopped < 500, `${Date.now() - stopped} ms`);
+    // The start itself still ends at its deadline, killing what it ran.
+    assert.ok(await gone(pid, 5_000), "tailscale set still runs");
+    assert.equal(network.running, false);
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
   });
 
   it("logs the device out and stops when closed", async () => {

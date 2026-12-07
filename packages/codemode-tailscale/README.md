@@ -34,7 +34,7 @@ Its control socket is a file in `dir`, which must be a folder only this process'
 | `controlUrl` | A control server other than Tailscale's, such as a self-hosted Headscale |
 | `exitNode` | A device to send every non-tailnet host through |
 | `programs` | Where `tailscaled` and `tailscale` are, or what installs them. `TAILSCALE_BINARIES` pins Tailscale's Linux builds by size and SHA-256 for a host's `BinaryManager` |
-| `idleMs`, `startTimeoutMs` | When an idle node stops (5 minutes), and how long a start may take (60 seconds) |
+| `idleMs`, `startTimeoutMs` | When an idle node stops (5 minutes), and how long a start may take once its programs are in place (60 seconds): a start still going then is stopped and the call refused |
 
 ## What it reaches
 
@@ -42,7 +42,7 @@ Without an exit node, only tailnet devices: a host is dialed once it is found am
 
 With `exitNode`, every other host goes through that device, so the internet sees its address. A call is refused, never sent from this machine, unless the exit node is set, online and offering itself. Past the exit node the traffic is ordinary internet, so plain `http` to such a host stays refused.
 
-A refusal is a `NetworkRefused` that says why: the host is not a device, the access rules give the tags no way to it, the sign-in failed, the node could not start (a folder others may enter, programs that will not install).
+A refusal is a `NetworkRefused` that says why: the host is not a device, the access rules give the tags no way to it, the sign-in failed, the node could not start (a folder others may enter, programs that will not install) or did not start within `startTimeoutMs`.
 
 ## The login as a connection
 

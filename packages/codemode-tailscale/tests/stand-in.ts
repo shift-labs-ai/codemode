@@ -17,10 +17,13 @@ export interface StandInConfig {
   status: Record<string, unknown>;
   /** `host:port` dialed through the node → the local port that answers it. */
   routes: Record<string, number>;
-  /** `tailscale up`'s exit code and output. Default: 0, nothing. */
-  up?: { code: number; output: string };
-  /** `tailscale set`'s exit code and output. Default: 0, nothing. */
-  set?: { code: number; output: string };
+  /** `tailscale up`'s exit code and output, `delayMs` late. Default: 0, nothing, at once. */
+  up?: { code: number; output: string; delayMs?: number };
+  /**
+   * `tailscale set`'s exit code and output. Default: 0, nothing. With
+   * `hang`, it never answers, and logs `hanging <pid>` instead.
+   */
+  set?: { code: number; output: string; hang?: boolean };
 }
 
 const DAEMON = `
@@ -75,8 +78,15 @@ const config = JSON.parse(readFileSync(join(dir, "stand-in.json"), "utf8"));
 const args = process.argv.slice(2);
 appendFileSync(join(dir, "events.log"), "tailscale " + args.join(" ") + "\\n");
 const answer = config[args[1]] ?? { code: 0, output: "" };
-process.stdout.write(answer.output);
-process.exit(answer.code);
+if (answer.hang) {
+  appendFileSync(join(dir, "events.log"), "hanging " + process.pid + "\\n");
+  setInterval(() => {}, 1000);
+} else {
+  setTimeout(() => {
+    process.stdout.write(answer.output);
+    process.exit(answer.code);
+  }, answer.delayMs ?? 0);
+}
 `;
 
 /** Both programs, written to `bin` and runnable. */
