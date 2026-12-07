@@ -32,7 +32,7 @@ function agentOver(stream: Duplex, secure: boolean): HttpAgent {
   return agent;
 }
 
-async function bodyOf(
+async function requestBytes(
   init: RequestInit | undefined,
 ): Promise<Buffer | undefined> {
   const body = init?.body;
@@ -81,7 +81,7 @@ export function fetchOver(dial: Network["dial"]): typeof globalThis.fetch {
     const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
     const redirect = init?.redirect ?? request?.redirect ?? "follow";
     const body =
-      (await bodyOf(init)) ??
+      (await requestBytes(init)) ??
       (request?.body ? Buffer.from(await request.arrayBuffer()) : undefined);
     const headers = headersOf(init, request);
     if (body && !headers.has("content-length"))

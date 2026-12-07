@@ -94,7 +94,7 @@ async function request(
 }
 
 /** The queue deadline stops the wait; the transport bounds the request itself. */
-function raceSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   // The transport settles the abandoned request on its own; its rejection is handled here.
   promise.catch(() => {});
   return new Promise<T>((resolve, reject) => {
@@ -187,11 +187,11 @@ export async function runModel(
   const signal = AbortSignal.timeout(timeoutMs);
   let requestId: string | undefined;
   try {
-    requestId = (await raceSignal(submit(ctx, model, input), signal))
+    requestId = (await untilAborted(submit(ctx, model, input), signal))
       .request_id;
     for (;;) {
       signal.throwIfAborted();
-      const current = await raceSignal(
+      const current = await untilAborted(
         status(ctx, model, requestId, false),
         signal,
       );
@@ -201,7 +201,7 @@ export async function runModel(
             `fal: ${current.error ?? "generation failed"}${current.error_type ? ` [${current.error_type}]` : ""}`,
           );
         return {
-          output: await raceSignal(result(ctx, model, requestId), signal),
+          output: await untilAborted(result(ctx, model, requestId), signal),
           requestId,
         };
       }
