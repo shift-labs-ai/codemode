@@ -21,7 +21,9 @@
  *     call and signs in with the key from a file, carries a signed plain-
  *     http request to a device, refuses a non-device before dialing,
  *     sends through an exit node only while it carries traffic, stops
- *     on a failed sign-in, on close and when idle, logging the device out.
+ *     on a failed sign-in, on close and when idle, logging the device out;
+ *   - a Tailscale program that cannot be run, and a node whose status
+ *     cannot be read, refuse the call with the reason (`NetworkRefused`).
  */
 
 import assert from "node:assert/strict";
@@ -740,6 +742,51 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     // Refused at once, not after the start timeout.
     assert.ok(Date.now() - begun < 2_000);
     assert.equal(network.running, false);
+  });
+
+  it("refuses, naming why, when the tailscale program cannot be run, and stops the node it started", async () => {
+    const folder = join(dir, `n${++count}`);
+    mkdirSync(folder, { mode: 0o700 });
+    standInConfig(folder, { status: STATUS, routes: {} });
+    const locked = join(dir, "locked-tailscale");
+    writeFileSync(locked, "#!/bin/sh\nexit 0\n", { mode: 0o600 });
+    const network = tailscale({
+      dir: folder,
+      authKey: "tskey-auth-x",
+      tags: ["tag:vex-orders"],
+      programs: { tailscaled: programs.tailscaled, tailscale: locked },
+      startTimeoutMs: 5_000,
+    });
+    started.push(network);
+    await assert.rejects(
+      network.fetch(`http://ops-grafana.tail1234.ts.net:${targetPort}/`),
+      (error: Error) =>
+        error instanceof NetworkRefused &&
+        /tailscale could not be started \(.*EACCES/.test(error.message),
+    );
+    assert.equal(network.running, false);
+  });
+
+  it("with an exit node, refuses a call whose node status cannot be read, dialing nothing", async () => {
+    const { network, folder, events } = node(
+      { exitNode: "phone" },
+      {
+        status: EXIT_LIVE,
+        routes: { [`example.com:${targetPort}`]: targetPort },
+      },
+    );
+    await (await network.fetch(`http://example.com:${targetPort}/`)).text();
+    const dialed = events().filter((e) => e.startsWith("dial ")).length;
+    // The stand-in daemon cannot answer the status from a config it
+    // cannot read.
+    writeFileSync(join(folder, "stand-in.json"), "{");
+    await assert.rejects(
+      network.fetch(`http://example.com:${targetPort}/again`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /the node's status could not be read/.test(error.message),
+    );
+    assert.equal(events().filter((e) => e.startsWith("dial ")).length, dialed);
   });
 
   /** One signed GET of `api/health` beneath `base`, through `network`, as a host runs it. */

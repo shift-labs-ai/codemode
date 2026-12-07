@@ -345,6 +345,31 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       ? options.programs()
       : options.programs;
 
+  /**
+   * A program that fails to spawn (missing, not executable, or outside
+   * what this process may execute): the node's refusal, never an error
+   * left to crash the process or to read as a request that may have gone
+   * out.
+   */
+  const unrunnable = (program: "tailscaled" | "tailscale", error: Error) =>
+    new NetworkRefused(
+      `Tailscale (${name}): ${program} could not be started (${error.message}). The server's Tailscale programs are missing or this agent may not run them.`,
+    );
+
+  /**
+   * The running node's status. One that cannot be read refuses the call:
+   * it is looked up before anything is sent.
+   */
+  async function currentStatus(): Promise<NodeStatus> {
+    try {
+      return await status(socketPath);
+    } catch (error) {
+      throw new NetworkRefused(
+        `Tailscale (${name}): the node's status could not be read (${error instanceof Error ? error.message : String(error)})`,
+      );
+    }
+  }
+
   async function waitFor<T>(
     what: string,
     probe: () => Promise<T | undefined>,
@@ -382,7 +407,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       let output = "";
       child.stdout?.on("data", (d) => (output += d));
       child.stderr?.on("data", (d) => (output += d));
-      child.once("error", reject);
+      child.once("error", (error) => reject(unrunnable("tailscale", error)));
       child.once("exit", (code) => resolve({ code: code ?? 1, output }));
     });
   }
@@ -410,9 +435,6 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     daemon.stderr?.on("data", (d) => {
       stderr = (stderr + d).slice(-4000);
     });
-    // A program that cannot be run (missing, not executable, or outside
-    // what this process may execute) fails to spawn: that is the node's
-    // refusal to start, never an error left to crash the process.
     let failedToStart: Error | undefined;
     daemon.once("error", (error) => {
       failedToStart = error;
@@ -425,10 +447,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       }
     });
     await waitFor("starting tailscaled", async () => {
-      if (failedToStart)
-        throw new NetworkRefused(
-          `Tailscale (${name}): tailscaled could not be started (${failedToStart.message}). The server's Tailscale programs are missing or this agent may not run them.`,
-        );
+      if (failedToStart) throw unrunnable("tailscaled", failedToStart);
       await status(socketPath);
       return true;
     });
@@ -534,7 +553,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
   async function statusFor(host: string): Promise<NodeStatus> {
     await ensure();
     if (lastStatus && deviceAddress(lastStatus, host)) return lastStatus;
-    lastStatus = await status(socketPath);
+    lastStatus = await currentStatus();
     return lastStatus;
   }
 
@@ -563,7 +582,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     if (device) return device;
     // Checked right before each dial: the node would otherwise fall back
     // to this machine's own connection the moment the exit node goes.
-    lastStatus = await status(socketPath);
+    lastStatus = await currentStatus();
     const unready = exitNodeUnready(lastStatus);
     if (unready)
       throw new NetworkRefused(

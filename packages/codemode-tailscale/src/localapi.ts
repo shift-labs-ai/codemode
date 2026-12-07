@@ -230,11 +230,20 @@ async function call<T>(
   }
 }
 
-export function status(
+/** The node's status: an answer that is not a JSON object rejects. */
+export async function status(
   socketPath: string,
   signal?: AbortSignal,
 ): Promise<NodeStatus> {
-  return call<NodeStatus>(socketPath, "GET", "/localapi/v0/status", signal);
+  const answer = await call<unknown>(
+    socketPath,
+    "GET",
+    "/localapi/v0/status",
+    signal,
+  );
+  if (!answer || typeof answer !== "object" || Array.isArray(answer))
+    throw new Error("tailscaled answered no status");
+  return answer as NodeStatus;
 }
 
 export async function logout(socketPath: string): Promise<void> {
