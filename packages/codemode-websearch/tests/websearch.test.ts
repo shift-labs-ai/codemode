@@ -942,7 +942,7 @@ describe("a Firecrawl of the host's own", () => {
         { firecrawlApiKey: "k", firecrawlUrl: "http://crawl.acme.example" },
       ),
       // Refused when sent: no network the host chose secures that hop.
-      /Plain http is sent only through a network/,
+      /Plain http is sent only to this machine or through a network/,
     );
     assert.equal(sent.length, 0);
   });

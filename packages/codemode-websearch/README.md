@@ -123,7 +123,7 @@ codemode connection add websearch --plugin websearch --set exaApiKey=$EXA_API_KE
 |---|---|
 | `provider` | The provider every search goes to. The default is the first with a key that can apply the search's filters |
 | `<provider>ApiKey` | The provider's key, such as `braveApiKey`. The default is its environment variable |
-| `firecrawlUrl` | A Firecrawl of your own, by its HTTPS address. The default is `FIRECRAWL_URL`, then `https://api.firecrawl.dev` |
+| `firecrawlUrl` | A Firecrawl of your own, by its address: https, or http on this machine or through a [network](../../docs/sdk.md#send-traffic-through-a-network) that secures it. The default is `FIRECRAWL_URL`, then `https://api.firecrawl.dev` |
 
 Each key is declared with the one host that may receive it. A search through one provider sends no other provider's key, and codemode refuses a request to any other host.
 

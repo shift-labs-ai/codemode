@@ -288,7 +288,7 @@ describe("plain http", () => {
       const out = await rl.execute("return await probe.get()");
       assert.match(
         out.error ?? "",
-        /Plain http is sent only through a network/,
+        /Plain http is sent only to this machine or through a network/,
       );
       assert.deepEqual(global, []);
     } finally {
@@ -344,7 +344,7 @@ describe("plain http", () => {
       const out = await rl.execute("return await probe.get()");
       assert.match(
         out.error ?? "",
-        /Plain http is sent only through a network/,
+        /Plain http is sent only to this machine or through a network/,
       );
       assert.deepEqual(tailnet.urls, []);
     } finally {
@@ -412,7 +412,7 @@ describe("a network that secures some hosts", () => {
         else
           assert.match(
             out.error ?? "",
-            /Plain http is sent only through a network/,
+            /Plain http is sent only to this machine or through a network/,
             base,
           );
       } finally {
@@ -436,7 +436,7 @@ describe("a network that secures some hosts", () => {
         const out = await rl.execute("return await probe.get()");
         assert.match(
           out.error ?? "",
-          /Plain http is sent only through a network/,
+          /Plain http is sent only to this machine or through a network/,
           JSON.stringify(answer),
         );
         assert.deepEqual(tailnet.urls, [], JSON.stringify(answer));

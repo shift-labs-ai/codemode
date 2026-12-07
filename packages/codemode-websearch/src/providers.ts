@@ -347,7 +347,7 @@ export const firecrawl: SearchProvider = {
     firecrawlUrl: t.Optional(
       t.String({
         env: "FIRECRAWL_URL",
-        description: `A Firecrawl of your own, by its HTTPS address. The default is ${FIRECRAWL}`,
+        description: `A Firecrawl of your own, by its address: https, or http on this machine or through a network that secures it. The default is ${FIRECRAWL}`,
       }),
     ),
   },

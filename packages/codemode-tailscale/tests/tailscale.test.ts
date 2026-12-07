@@ -907,7 +907,10 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
       },
     );
     const out = await signedGet(network, `http://example.com:${targetPort}/`);
-    assert.match(out.error ?? "", /Plain http is sent only through a network/);
+    assert.match(
+      out.error ?? "",
+      /Plain http is sent only to this machine or through a network/,
+    );
     assert.ok(!events().some((e) => e.startsWith("dial ")));
   });
 
