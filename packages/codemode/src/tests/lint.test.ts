@@ -254,6 +254,47 @@ describe("lintPackage", () => {
       assert.deepEqual(await raw(source), [], source);
   });
 
+  it("network/raw-fetch: the global fetch handed on by its bare name is the global one, wherever it goes", async () => {
+    const raw = async (source: string) =>
+      lint({
+        "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\n${source}\n${CLEAN}`,
+      });
+    for (const source of [
+      // Aliased, then called: the same global fetch.
+      "const f = fetch;\nconst b = (u) => f(u);",
+      // Handed to a client, shorthand or not.
+      "const transport = { fetch };",
+      "const transport = { fetch: fetch };",
+      // Called or bound through Function.prototype, or applied by Reflect.
+      "const b = (u) => fetch.call(null, u);",
+      "const g = fetch.bind(globalThis);",
+      "const b = (u) => Reflect.apply(fetch, null, [u]);",
+      // Passed as an argument.
+      "const client = makeClient(fetch);",
+    ]) {
+      const report = await raw(source);
+      assert.deepEqual(rules(report), ["network/raw-fetch"], source);
+      // The finding names the line the global is handed on at, after the import.
+      assert.equal(report.findings[0]?.line, 2, source);
+    }
+    // A name that is only a key, a method or a type, or a fetch the code
+    // binds itself, is not the global one.
+    for (const source of [
+      "const o = { fetch(u) { return u; } };\nconst p = o.fetch('x');",
+      "class C { fetch(u) { return u; } }",
+      "class D { fetch = (u) => u; }",
+      "type F = typeof fetch;\ninterface T { fetch: F }",
+      "function a(ctx) { const fetch = networkFetch(ctx); return { fetch }; }",
+      // The way to hand a client the call's network.
+      "function a(ctx) { return makeClient({ fetch: networkFetch(ctx) }); }",
+      "const ctx = {};\nconst b = (u) => ctx.network.fetch(u);",
+      // Another module's fetch, under its own name or another.
+      "import { fetch as undiciFetch } from 'undici';\nconst b = (u) => undiciFetch(u);",
+      "const own = (u) => u;\nexport { own as fetch };",
+    ])
+      assert.deepEqual(rules(await raw(source)), [], source);
+  });
+
   it("reads every base URL a credential's targets can be, a function of the config included", async () => {
     assert.ok(httpsBase("https://x.example/", "a").startsWith("https://"));
     // An http URL only ever comes from a connection's config, never from

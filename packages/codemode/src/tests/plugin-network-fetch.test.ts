@@ -13,8 +13,9 @@ const PLUGINS = join(here, "..", "..", "..", "codemode-plugins");
  * signed ones through its declared credential, whose transport sends on
  * the call's network, and credential-free ones (signed URLs, public CDNs,
  * public APIs) through `networkFetch(ctx)`. So no plugin file calls the
- * global `fetch` or hands `globalThis.fetch` on, and a request the host
- * routed through a private network never leaves past it. The files are
+ * global `fetch` or hands it on, by its name or through `globalThis`, and
+ * a request the host routed through a private network never leaves past
+ * it. The files are
  * read by the `network/raw-fetch` lint rule's own reader, so this test and
  * `codemode lint` cannot disagree, and a place the rule allows with a
  * reason (`codemode-lint-allow`) is allowed here too.

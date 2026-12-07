@@ -52,7 +52,7 @@ export interface SourceFacts {
   envLogins: Array<{ name: string; line: number }>;
   /** Imports of a module that starts programs, and `Bun.spawn` calls. */
   subprocess: Array<{ module: string; line: number }>;
-  /** Calls of the global `fetch`, and `globalThis.fetch` handed on: requests past the call's network. */
+  /** The global `fetch` called or handed on, by its name or through `globalThis`: requests past the call's network. */
   rawFetch: number[];
   /** TLS certificate verification turned off. */
   tlsDisabled: number[];
@@ -290,6 +290,12 @@ export function readSource(module: SourceModule): SourceFacts {
       case "OptionalCallExpression":
         callOf(facts, node);
         break;
+      case "Identifier":
+        // The global fetch, called or handed on by its name: `fetch(u)`,
+        // `const f = fetch`, `{ fetch }`, `fetch.bind(…)`.
+        if (node.name === "fetch" && refersToValue(node) && !boundAt(node))
+          facts.rawFetch.push(line(node));
+        break;
       case "MemberExpression":
       case "OptionalMemberExpression":
         if (
@@ -507,6 +513,41 @@ function boundAt(id: B.Identifier): boolean {
       return true;
   }
   return false;
+}
+
+/**
+ * Whether an identifier reads the value a name is bound to, as opposed to
+ * naming a property, a member, a method, a label, or a type: `o.fetch`,
+ * `{ fetch() {} }` and `typeof fetch` in a type read no global.
+ */
+function refersToValue(id: B.Identifier): boolean {
+  const parent = parents.get(id);
+  if (!parent) return true;
+  if (parent.type.startsWith("TS")) return false;
+  switch (parent.type) {
+    case "MemberExpression":
+    case "OptionalMemberExpression":
+      return parent.object === id || parent.computed;
+    case "ObjectProperty":
+      return parent.value === id || parent.computed;
+    case "ObjectMethod":
+    case "ClassMethod":
+    case "ClassPrivateMethod":
+    case "ClassProperty":
+    case "ClassAccessorProperty":
+      return parent.key !== id || parent.computed;
+    case "ExportSpecifier":
+      return parent.local === id;
+    case "ImportSpecifier":
+    case "ImportDefaultSpecifier":
+    case "ImportNamespaceSpecifier":
+    case "LabeledStatement":
+    case "BreakStatement":
+    case "ContinueStatement":
+      return false;
+    default:
+      return true;
+  }
 }
 
 /** Whether a statement declares `name`: a variable, or a function. */
@@ -844,10 +885,6 @@ function callOf(
   ) {
     const module = fixedString(resolve(node.arguments[0] as B.Node));
     if (module) importOf(facts, module, line(node));
-    return;
-  }
-  if (callee.type === "Identifier" && callee.name === "fetch") {
-    if (!boundAt(callee)) facts.rawFetch.push(line(node));
     return;
   }
   if (callee.type === "Identifier" && callee.name === "eval") {

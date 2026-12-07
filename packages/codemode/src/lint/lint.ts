@@ -551,7 +551,7 @@ function checkSource(
       level: "error",
       ...fetches[0],
       locations: fetches,
-      message: `Calls the global fetch (${count(fetches.length, "place")}): send every request through the call's network with networkFetch(ctx), so the network the host chose for the connection (the internet, a tailnet) holds for it`,
+      message: `Calls or hands on the global fetch (${count(fetches.length, "place")}): send every request through the call's network with networkFetch(ctx), so the network the host chose for the connection (the internet, a tailnet) holds for it`,
     });
 
   for (const f of facts)
