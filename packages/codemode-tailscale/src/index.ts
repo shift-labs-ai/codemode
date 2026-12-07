@@ -325,27 +325,11 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       `Tailscale (${name}): timed out ${what}${last instanceof Error ? `: ${last.message}` : ""}`,
     );
 
-  /** `promise`, or a timeout refusal once `deadline` passes first. */
-  function byDeadline<T>(
-    promise: Promise<T>,
-    deadline: number,
-    what: string,
-  ): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(timedOut(what)),
-        Math.max(0, deadline - Date.now()),
-      );
-    });
-    return Promise.race([promise, late]).finally(() => clearTimeout(timer));
-  }
-
   /** Probe until it answers, tailscaled exits, or the start's deadline passes. */
   async function waitFor<T>(
     what: string,
     deadline: number,
-    probe: () => Promise<T | undefined>,
+    probe: (signal: AbortSignal) => Promise<T | undefined>,
   ): Promise<T> {
     let last: unknown;
     while (Date.now() < deadline) {
@@ -354,7 +338,10 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
           `Tailscale (${name}): tailscaled exited while ${what}`,
         );
       try {
-        const value = await byDeadline(probe(), deadline, what);
+        // A probe the node never answers ends at the deadline, its read with it.
+        const value = await probe(
+          AbortSignal.timeout(Math.max(0, deadline - Date.now())),
+        );
         if (value !== undefined) return value;
       } catch (error) {
         if (error instanceof NetworkRefused) throw error;
@@ -453,9 +440,9 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
         lastStatus = undefined;
       }
     });
-    await waitFor("starting tailscaled", deadline, async () => {
+    await waitFor("starting tailscaled", deadline, async (signal) => {
       if (failedToStart) throw unrunnable("tailscaled", failedToStart);
-      await status(socketPath);
+      await status(socketPath, signal);
       return true;
     });
 
@@ -480,10 +467,14 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     } finally {
       await rm(keyFile, { force: true });
     }
-    lastStatus = await waitFor("joining the tailnet", deadline, async () => {
-      const s = await status(socketPath);
-      return s.BackendState === "Running" ? s : undefined;
-    });
+    lastStatus = await waitFor(
+      "joining the tailnet",
+      deadline,
+      async (signal) => {
+        const s = await status(socketPath, signal);
+        return s.BackendState === "Running" ? s : undefined;
+      },
+    );
     // Set once the node has joined: a name resolves only against the
     // tailnet's device list, which reaches a new node a moment later.
     // Only that is waited out; any other answer, such as a device that

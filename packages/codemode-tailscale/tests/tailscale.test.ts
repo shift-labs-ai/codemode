@@ -29,8 +29,9 @@
  *   - a Tailscale program that cannot be run, and a node whose status
  *     cannot be read, refuse the call with the reason (`NetworkRefused`);
  *   - a start has one deadline: a `tailscale` run still going then is
- *     killed and the call refused, and a call whose signal stops it
- *     stops waiting on the start at once;
+ *     killed, a status the node never answers ends, and the call is
+ *     refused; a call whose signal stops it stops waiting on the start
+ *     at once;
  *   - calls that arrive together share one start; a call already stopped
  *     is refused at once; closing a node that is not running does nothing;
  *     closing one that is starting ends what the start runs, refuses its
@@ -1180,6 +1181,23 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(Date.now() - begun < 4_000, `${Date.now() - begun} ms`);
     assert.equal(network.running, false);
     assert.ok(events().includes("logout"));
+  });
+
+  it("refuses at the start's deadline when the node never answers its status", async () => {
+    const { network, events } = node(
+      { startTimeoutMs: 2_000 },
+      { status: STATUS, routes: {}, statusHangs: true },
+    );
+    const begun = Date.now();
+    await assert.rejects(
+      network.fetch(`http://ops-grafana:${targetPort}/`),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /timed out starting tailscaled/.test(error.message),
+    );
+    assert.ok(Date.now() - begun < 3_000, `${Date.now() - begun} ms`);
+    assert.equal(network.running, false);
+    assert.ok(!events().some((e) => e.startsWith("dial ")));
   });
 
   it("stops waiting on a start when the call's signal stops it", async () => {
