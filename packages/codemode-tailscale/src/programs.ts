@@ -6,16 +6,16 @@
 
 import type { BinaryDeclarations, BinaryManager } from "@shiftlabs/codemode";
 
-const VERSION = "1.104.7";
+const VERSION = "1.106.4";
 const ARTIFACTS = {
   "linux-x86_64": {
-    size: 41386551,
-    digest: "e56693ff74a64f2591b7e819c280635a100aae1ddfb0ef058fcd052b7cd8d16c",
+    size: 41759804,
+    digest: "b2ed0c7b6109669d690ceef57e9112a0fc24f45c5cafacdc2ae999a91d1050f1",
     arch: "amd64",
   },
   "linux-aarch64": {
-    size: 38069792,
-    digest: "d6bed2720310b328b861f943d7b4016c5358a9bad60575eb51e8143b79068484",
+    size: 38399642,
+    digest: "60f9338104b1fef6cb1a9bfc2343ada46af245f31ec725851df267b8fa4d987d",
     arch: "arm64",
   },
 } as const;
