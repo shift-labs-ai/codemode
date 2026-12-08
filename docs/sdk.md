@@ -291,7 +291,7 @@ A broker follows these rules:
 
 ## Send traffic through a network
 
-Every request an action makes, and every connection it opens, goes through the `Network` its connection names. A connection names one in `network`, which the host sets, never the plugin. A connection that names none goes through `internet`: this process's own `fetch` and `net.connect`, unless the host passes its own under that name. A name the host has not configured refuses the call before anything is sent, so traffic meant for a private network never falls back to the internet.
+Every HTTP request an action makes, and every TCP stream it opens, goes through the `Network` its connection names. A connection names one in `network`, which the host sets, never the plugin. A connection that names none goes through `internet`: this process's own `fetch` and `net.connect`, unless the host passes its own under that name. A name the host has not configured refuses the call before anything is sent, so traffic meant for a private network never falls back to the internet.
 
 ```typescript
 import { tailscale, installTailscale } from "@shiftlabs/codemode-tailscale";
@@ -313,6 +313,8 @@ const codemode = Codemode.create({
 ```
 
 A `Network` has `fetch`, `dial(host, port, { signal })` for a TCP stream (a database's protocol), and optionally `secures(url)`, which may answer a promise once the network has looked. An action reaches it as `networkOf(ctx)`, which is `ctx.network`, or this process's own outside a call the engine dispatched; `networkFetch(ctx)` is its `fetch`. Signed requests go through it too. Plain `http` is sent only to this machine or to a host the network says it `secures`, such as a tailnet device, which Tailscale encrypts end to end; anywhere else it is refused as `insecure_transport` before anything is sent. A network that refuses a host throws `NetworkRefused`, whose message reaches the caller as it is. The host owns its networks and closes them.
+
+A network carries HTTP and TCP streams. Two things leave without it: a socket target's websocket (Steel's browser connection), which a host keeping the credential relays itself (`socketUrl`), and the programs a host capability starts (`codemode-bash`, `codemode-node`, `codemode-powershell`, `codemode-duckdb`), which use this machine's own connection. Keep both away from an agent whose traffic must stay on a private network.
 
 ## Observe action calls
 

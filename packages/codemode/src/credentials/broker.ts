@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { AuthError } from "../auth/errors.js";
-import { networkFetch } from "../network/network.js";
+import { networkOf } from "../network/network.js";
 import type { ActionContext } from "../plugin/types.js";
 import { awsProfileKey } from "./aws.js";
 import { CredentialRegistry } from "./registry.js";
@@ -261,16 +261,15 @@ function localSigner(ctx: ActionContext, declaration: CredentialDeclaration) {
   };
   const registry = new CredentialRegistry();
   registry.register(definition);
+  // The call's network: a plugin signing its own requests sends them
+  // where its connection goes, never past it.
+  const network = networkOf(ctx);
   // The widest defaults the transport allows, so an undeclared slow call
   // (image generation, exports) is bounded rather than cut short; targets
   // that declare their own deadline or ceiling get it up to the host caps.
   const transport = new CredentialTransport(registry, {
-    // The call's network: a plugin signing its own requests sends them
-    // where its connection goes, never past it.
-    fetch: networkFetch(ctx),
-    ...(ctx.network?.secures
-      ? { secures: ctx.network.secures.bind(ctx.network) }
-      : {}),
+    fetch: network.fetch,
+    secures: network.secures?.bind(network),
     timeoutMs: 120_000,
     maxRequestBytes: 64 * 1024 * 1024,
     maxResponseBytes: 64 * 1024 * 1024,
