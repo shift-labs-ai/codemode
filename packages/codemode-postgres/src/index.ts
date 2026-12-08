@@ -143,6 +143,12 @@ async function withClient<T>(
   const config = ctx.connection.config as Config;
   if (typeof config.host !== "string" || !config.host)
     throw new Error("postgres: the connection names no host");
+  // `pg` reads a host that starts with "/" as a Unix socket's folder,
+  // which is on this machine and reached by no network.
+  if (config.host.startsWith("/"))
+    throw new Error(
+      "postgres: the host is a Unix socket folder, which no network reaches; name the server by its name or address",
+    );
   const client = new pg.Client({
     host: config.host,
     port: portOf(config.port),

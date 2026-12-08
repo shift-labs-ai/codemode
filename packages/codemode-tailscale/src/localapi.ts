@@ -322,7 +322,9 @@ export function localDial(
       throw new LocalApiError(head.status, body.trim());
     }
     if (head.rest.length > 0) socket.unshift(head.rest);
-    socket.resume();
+    // Neither paused nor flowing, as a socket fresh from `net.connect`:
+    // what the device sends first waits for the caller's first read.
+    socket.readableFlowing = null;
     return socket;
   });
 }

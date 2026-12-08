@@ -608,13 +608,14 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       return host;
     }
     if (!options.exitNode) return requireDevice(host, signal);
-    await ensure(signal);
-    const device = deviceAddress(lastStatus ?? {}, host);
+    // A host that is not a device has the node's status looked at again
+    // right before each dial: a device may have joined since, and the node
+    // would otherwise fall back to this machine's own connection the
+    // moment the exit node goes.
+    const nodeStatus = await statusFor(host, signal);
+    const device = deviceAddress(nodeStatus, host);
     if (device) return device;
-    // Checked right before each dial: the node would otherwise fall back
-    // to this machine's own connection the moment the exit node goes.
-    lastStatus = await currentStatus(signal);
-    const unready = exitNodeUnready(lastStatus);
+    const unready = exitNodeUnready(nodeStatus);
     if (unready)
       throw new NetworkRefused(
         `Tailscale (${name}): ${host} was not called, because ${unready} (${options.exitNode}). Calls to the internet go only through the exit node; turn it back on and try again.`,

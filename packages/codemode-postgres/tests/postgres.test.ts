@@ -19,6 +19,7 @@
  *     never as a simple Query that could carry several, between
  *     BEGIN READ ONLY and ROLLBACK;
  *   - an answer holds at most 1,000 rows and says when it was cut;
+ *   - a host that is a Unix socket folder is refused before dialing;
  *   - a port is a whole number from 1 to 65535, as a number or text, and
  *     5432 when absent, null or empty; a mistyped `ssl` flag or port
  *     (0, 65536) is refused before dialing, never read as "no TLS" or
@@ -417,6 +418,32 @@ describe("postgres, on the wire", () => {
     try {
       const out = await rl.execute("return await postgres.tables()");
       assert.match(out.error ?? "", /names no host/);
+      assert.deepEqual(dials, []);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("refuses a host that is a Unix socket folder, which no network reaches, before dialing", async () => {
+    const { network, dials } = recording(internet());
+    const rl = Codemode.create({
+      plugins: [postgres],
+      connections: [
+        {
+          name: "postgres",
+          plugin: "postgres",
+          network: "db",
+          config: { host: "/var/run/postgresql", database: "orders" },
+        },
+      ],
+      networks: { db: network },
+    });
+    try {
+      const out = await rl.execute("return await postgres.tables()");
+      assert.match(
+        out.error ?? "",
+        /Unix socket folder, which no network reaches/,
+      );
       assert.deepEqual(dials, []);
     } finally {
       rl.dispose();

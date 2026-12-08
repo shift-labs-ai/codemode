@@ -195,7 +195,7 @@ async function runPrediction(opts: {
   if (images.length === 0 && outputs.length > 0) {
     const detail = failures.map((f) => `${f.url}: ${f.reason}`).join("; ");
     throw new Error(
-      `Replicate succeeded but all ${outputs.length} output URLs failed to download — ${detail}`,
+      `Replicate succeeded but none of its ${outputs.length} outputs could be saved — ${detail}`,
     );
   }
 

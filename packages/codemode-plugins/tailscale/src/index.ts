@@ -146,7 +146,7 @@ export default function tailscale(rl: CodemodePluginAPI) {
           }),
         ),
         expirySeconds: t.Optional(
-          t.Number({
+          t.Integer({
             minimum: 1,
             description:
               "How long the key may be used. Default: Tailscale's, 90 days",

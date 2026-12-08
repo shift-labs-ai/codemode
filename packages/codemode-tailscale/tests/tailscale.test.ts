@@ -5,7 +5,8 @@
  *
  * Pinned here:
  *   - a dial is an upgrade to `ts-dial` naming the host and port, and the
- *     socket it answers on carries the stream; a malformed chunk, a head
+ *     socket it answers on carries the stream, keeping what the device
+ *     sends first until the caller reads it; a malformed chunk, a head
  *     past 64 KiB and a node that hangs up unanswered each fail the read,
  *     and a call's signal ends a dial or status read the node never answers;
  *   - every kind of body goes out as the bytes fetch itself would send,
@@ -21,7 +22,8 @@
  *   - with an exit node, plain http is allowed to tailnet devices only:
  *     the rest crosses the internet past the exit node, and a device's
  *     name is known from the running node, so the first call to one by
- *     name goes through;
+ *     name goes through, and a device that joined since the node last
+ *     looked is reached as a device, whatever the exit node's state;
  *   - the node itself, run by stand-in programs: it starts on the first
  *     call and signs in with the key from a file, carries a signed plain-
  *     http request to a device, refuses a non-device before dialing,
@@ -234,6 +236,40 @@ describe("the LocalAPI", () => {
     await new Promise<void>((r) => server.listen(path, r));
     return { path, close: () => server.close() };
   }
+
+  it("keeps what a device sends first until the caller reads it, as a socket from net.connect does", async () => {
+    // A device that speaks first (a database's greeting): with the answer's
+    // head, and in a write of its own after it.
+    for (const [name, greet] of [
+      [
+        "greets-with-head.sock",
+        (socket: import("node:net").Socket) =>
+          socket.end("HTTP/1.1 101 Switching Protocols\r\n\r\ngreeting"),
+      ],
+      [
+        "greets-after.sock",
+        (socket: import("node:net").Socket) => {
+          socket.write("HTTP/1.1 101 Switching Protocols\r\n\r\n");
+          setTimeout(() => socket.end("greeting"), 5);
+        },
+      ],
+    ] as const) {
+      const api = await answering(name, greet);
+      try {
+        const stream = await localDial(api.path, "100.101.2.2", 3306);
+        // Read only once the greeting has long arrived.
+        await new Promise((r) => setTimeout(r, 50));
+        const text = await new Promise<string>((resolve) => {
+          let all = "";
+          stream.on("data", (d) => (all += d));
+          stream.on("end", () => resolve(all));
+        });
+        assert.equal(text, "greeting", name);
+      } finally {
+        api.close();
+      }
+    }
+  });
 
   it("fails a read, not the process, on a chunk that arrives malformed", async () => {
     const api = await answering("bad-chunk.sock", (socket) => {
@@ -1127,6 +1163,35 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     const res = await network.fetch(`http://example.com:${targetPort}/out`);
     assert.equal(res.status, 200);
     assert.ok(events().includes(`dial example.com:${targetPort}`));
+  });
+
+  it("with an exit node, reaches a device that joined since the node last looked, the exit node offline", async () => {
+    const { network, folder } = node(
+      { exitNode: "phone" },
+      { status: EXIT_LIVE },
+    );
+    await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();
+    standInConfig(folder, {
+      status: {
+        ...EXIT_LIVE,
+        ExitNodeStatus: { ID: "nPhone", Online: false },
+        Peer: {
+          ...EXIT_LIVE.Peer,
+          k3: {
+            DNSName: "new-device.tail1234.ts.net.",
+            TailscaleIPs: ["100.101.3.3"],
+            Online: true,
+          },
+        },
+      },
+      routes: { [`100.101.3.3:${targetPort}`]: targetPort },
+    });
+    const res = await network.fetch(`http://new-device:${targetPort}/joined`);
+    assert.deepEqual(await res.json(), {
+      method: "GET",
+      url: "/joined",
+      body: "",
+    });
   });
 
   it("refuses with the sign-in's own words when the node cannot sign in, and stops it", async () => {
