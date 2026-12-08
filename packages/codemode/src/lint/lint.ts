@@ -94,6 +94,7 @@ const LINKS = {
   actions: `${DOCS}plugins.md#define-actions`,
   connection: `${DOCS}plugins.md#declare-a-connection`,
   packages: `${DOCS}packages.md#declare-dependencies`,
+  network: `${DOCS}sdk.md#send-traffic-through-a-network`,
 } as const;
 /** Fields an OAuth or password login keeps, besides what `local` names. */
 const SIGNER_FIELDS = new Set([
@@ -457,7 +458,7 @@ function credentialFieldsOf(facts: SourceFacts[]): {
   return { declared: false, fields: new Set(names.filter(isLoginName)) };
 }
 
-/** The rules over what the source does with logins, programs and TLS. */
+/** The rules over what the source does with logins, programs, requests and TLS. */
 function checkSource(
   plugin: string | undefined,
   facts: SourceFacts[],
@@ -551,7 +552,7 @@ function checkSource(
       level: "error",
       ...fetches[0],
       locations: fetches,
-      message: `Calls or hands on the global fetch (${count(fetches.length, "place")}): send every request through the call's network with networkFetch(ctx), so the network the host chose for the connection (the internet, a tailnet) holds for it`,
+      message: `Calls or hands on the global fetch (${count(fetches.length, "place")}): send every request through the call's network with networkFetch(ctx), so the network the host chose for the connection (the internet, a tailnet) holds for it (${LINKS.network})`,
     });
 
   for (const f of facts)
