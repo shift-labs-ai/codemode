@@ -127,11 +127,37 @@ export default function tailscale(rl: CodemodePluginAPI) {
         tags: t.Array(t.String({ pattern: "^tag:" }), {
           description: "Tags the device joins with",
         }),
-        reusable: t.Optional(t.Boolean()),
-        ephemeral: t.Optional(t.Boolean()),
-        preauthorized: t.Optional(t.Boolean()),
-        expirySeconds: t.Optional(t.Number({ minimum: 1 })),
-        description: t.Optional(t.String({ maxLength: 50 })),
+        reusable: t.Optional(
+          t.Boolean({
+            description:
+              "Whether more than one device may join with it. Default: false",
+          }),
+        ),
+        ephemeral: t.Optional(
+          t.Boolean({
+            description:
+              "Whether a device that joins with it is removed once it goes offline. Default: false",
+          }),
+        ),
+        preauthorized: t.Optional(
+          t.Boolean({
+            description:
+              "Whether a device that joins with it skips the tailnet's device approval. Default: true",
+          }),
+        ),
+        expirySeconds: t.Optional(
+          t.Number({
+            minimum: 1,
+            description:
+              "How long the key may be used. Default: Tailscale's, 90 days",
+          }),
+        ),
+        description: t.Optional(
+          t.String({
+            maxLength: 50,
+            description: "A note shown beside the key in the admin console",
+          }),
+        ),
       },
       { additionalProperties: false },
     ),

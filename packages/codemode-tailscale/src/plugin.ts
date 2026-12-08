@@ -29,7 +29,8 @@ export default function tailnet(rl: CodemodePluginAPI) {
       type: "string",
       required: false,
       env: "TAILSCALE_HOSTNAME",
-      description: "The device's name on the tailnet. Default: vex-<agent id>.",
+      description:
+        "The device's name on the tailnet. Default: the name the host gives it, else this machine's.",
     },
     exitNode: {
       type: "string",

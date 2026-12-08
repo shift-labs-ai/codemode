@@ -149,13 +149,16 @@ export function fetchOver(dial: Network["dial"]): typeof globalThis.fetch {
           }
           const nullBody =
             method === "HEAD" || [101, 204, 205, 304].includes(status);
+          // The body is read as the caller reads it: past the one chunk
+          // the stream holds, the response pauses until the next read.
           const readable = nullBody
             ? null
             : new ReadableStream<Uint8Array>({
                 start(controller) {
-                  res.on("data", (chunk: Buffer) =>
-                    controller.enqueue(new Uint8Array(chunk)),
-                  );
+                  res.on("data", (chunk: Buffer) => {
+                    controller.enqueue(new Uint8Array(chunk));
+                    if ((controller.desiredSize ?? 0) <= 0) res.pause();
+                  });
                   res.once("end", () => {
                     controller.close();
                     stream.destroy();
@@ -164,6 +167,9 @@ export function fetchOver(dial: Network["dial"]): typeof globalThis.fetch {
                     controller.error(error);
                     stream.destroy();
                   });
+                },
+                pull() {
+                  res.resume();
                 },
                 cancel() {
                   res.destroy();

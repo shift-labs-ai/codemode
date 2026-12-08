@@ -12,6 +12,7 @@
  *     its Content-Length their count;
  *   - fetch over dialed streams sends the request, names the URL's host in
  *     `Host`, returns status, headers and body, and follows no redirect;
+ *     it takes a body off the connection only as the caller reads it;
  *     an IPv6 device is dialed without its brackets, and no address is
  *     ever TLS's server name;
  *   - only tailnet devices are reached: a name is looked up among the
@@ -434,6 +435,41 @@ describe("fetch over dialed streams", () => {
     const res = await fetch("http://ops-grafana:3000/head", { method: "HEAD" });
     assert.equal(res.status, 200);
     assert.equal(res.body, null);
+  });
+
+  it("reads a body as the caller reads it, never taking all of it ahead", async () => {
+    // A device that sends 32 MiB; what the dialed stream has taken off
+    // the connection is its `bytesRead`.
+    const size = 32 * 1024 * 1024;
+    const device = createHttpServer((_req, res) =>
+      res.end(Buffer.alloc(size, 120)),
+    );
+    await new Promise<void>((r) => device.listen(0, "127.0.0.1", r));
+    const { port } = device.address() as { port: number };
+    let dialed!: import("node:net").Socket;
+    const direct = fetchOver(async () => {
+      dialed = connect(port, "127.0.0.1");
+      await new Promise((r) => dialed.once("connect", r));
+      return dialed;
+    });
+    try {
+      const res = await direct("http://ops-grafana/big");
+      const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+      let read = (await reader.read()).value?.length ?? 0;
+      await new Promise((r) => setTimeout(r, 200));
+      assert.ok(
+        dialed.bytesRead < size / 4,
+        `${dialed.bytesRead} bytes taken after one read`,
+      );
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        read += value.length;
+      }
+      assert.equal(read, size);
+    } finally {
+      device.close();
+    }
   });
 
   it("hands the call's signal to the dial", async () => {

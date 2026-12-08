@@ -129,7 +129,7 @@ Each key is declared with the one host that may receive it. A search through one
 
 ## Add a provider
 
-A host that embeds codemode builds the plugin from its own list of providers. A provider is its key's place in a request, the one HTTPS address that may receive the key, the parameters a search becomes, and how its answer reads as results:
+A host that embeds codemode builds the plugin from its own list of providers. A provider is its key's place in a request, the one address that may receive the key (https, or http only to this machine or through a network that secures it), the parameters a search becomes, and how its answer reads as results:
 
 ```typescript
 import { Codemode } from "@shiftlabs/codemode";
