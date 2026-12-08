@@ -51,10 +51,10 @@ export function imageDataUrl(image: {
  * answers inline, or a caller passes inline, is read here, never through
  * the call's network, which takes http and https. Its size was bounded by
  * the answer or input that carried it. The payload is read as the Fetch
- * standard reads it: base64 when the last parameter is `base64`, in any
- * case, and otherwise percent-decoded byte by byte, so any byte can be
- * written as `%XX` and a `%` that starts no escape is itself. Empty media
- * is refused. `subject` names the caller in errors.
+ * standard reads it: percent-decoded byte by byte, so any byte can be
+ * written as `%XX` and a `%` that starts no escape is itself, then
+ * base64-decoded when the last parameter is `base64`, in any case. Empty
+ * media is refused. `subject` names the caller in errors.
  */
 export function readDataUrl(
   value: string,
@@ -64,11 +64,11 @@ export function readDataUrl(
   if (!value.startsWith("data:") || comma < 0)
     throw new Error(`${subject}: malformed data URL`);
   const [mimeType, ...params] = value.slice(5, comma).split(";");
-  const payload = value.slice(comma + 1);
+  const payload = percentDecoded(value.slice(comma + 1));
   const bytes =
     params.at(-1)?.trim().toLowerCase() === "base64"
-      ? Buffer.from(payload, "base64")
-      : percentDecoded(payload);
+      ? Buffer.from(payload.toString("latin1"), "base64")
+      : payload;
   if (!bytes.byteLength) throw new Error(`${subject}: empty inline media`);
   return { bytes, mimeType: mimeType.trim() || "application/octet-stream" };
 }

@@ -124,7 +124,8 @@ function connection(baseUrl: string, network?: string): ConnectionConfig {
   };
 }
 
-function refuseGlobalFetch(): string[] {
+/** Stub this process's fetch to answer `{ via: "global" }`, and record each URL it is sent. */
+function recordGlobalFetch(): string[] {
   const urls: string[] = [];
   stubFetch(async (input) => {
     urls.push(input instanceof Request ? input.url : input.toString());
@@ -135,7 +136,7 @@ function refuseGlobalFetch(): string[] {
 
 describe("the network a connection names", () => {
   it("is the internet when it names none: this process's own fetch", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const rl = Codemode.create({
       plugins: [probe],
       connections: [connection("https://api.test/")],
@@ -151,7 +152,7 @@ describe("the network a connection names", () => {
   });
 
   it("is the host's internet network when the host configures one", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const internet = recordingNetwork();
     const rl = Codemode.create({
       plugins: [probe],
@@ -169,7 +170,7 @@ describe("the network a connection names", () => {
   });
 
   it("carries signed and raw requests alike, never the global fetch", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const acme = recordingNetwork();
     const rl = Codemode.create({
       plugins: [probe],
@@ -194,7 +195,7 @@ describe("the network a connection names", () => {
   });
 
   it("is the internet when it names none, even where the host configures other networks", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const ops = recordingNetwork();
     const rl = Codemode.create({
       plugins: [probe],
@@ -212,7 +213,7 @@ describe("the network a connection names", () => {
   });
 
   it("is this process's own when it names internet and the host configured only others", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const ops = recordingNetwork();
     const rl = Codemode.create({
       plugins: [probe],
@@ -230,7 +231,7 @@ describe("the network a connection names", () => {
   });
 
   it("is never a name the networks object inherits, such as constructor", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const ops = recordingNetwork();
     for (const inherited of ["constructor", "toString", "__proto__"]) {
       const rl = Codemode.create({
@@ -256,7 +257,7 @@ describe("the network a connection names", () => {
   });
 
   it("refuses a name the host did not configure, reaching nothing", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const other = recordingNetwork();
     const rl = Codemode.create({
       plugins: [probe],
@@ -279,7 +280,7 @@ describe("the network a connection names", () => {
 
 describe("plain http", () => {
   it("is refused on the internet before anything is sent", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const rl = Codemode.create({
       plugins: [probe],
       connections: [connection("http://grafana.lan:3000/")],
@@ -297,7 +298,7 @@ describe("plain http", () => {
   });
 
   it("is sent to this machine, where it never leaves it", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const rl = Codemode.create({
       plugins: [probe],
       connections: [connection("http://127.0.0.1:8931/")],
@@ -447,7 +448,7 @@ describe("a network that secures some hosts", () => {
   });
 
   it("sends plain http to this machine by name, whatever it says", async () => {
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     for (const base of ["http://localhost:8931/", "http://[::1]:8931/"]) {
       const rl = Codemode.create({
         plugins: [probe],
@@ -654,7 +655,7 @@ describe("requests without a credential", () => {
 
   for (const [what, send] of helpers)
     it(`${what} goes through the call's network, never this process's fetch`, async () => {
-      const global = refuseGlobalFetch();
+      const global = recordGlobalFetch();
       const ops = recordingNetwork();
       await send({ network: ops.network });
       assert.equal(ops.urls.length, 1, what);
@@ -709,7 +710,7 @@ describe("this process's own network", () => {
     const ops = recordingNetwork();
     assert.equal(networkOf({ network: ops.network }), ops.network);
     assert.equal(networkFetch({ network: ops.network }), ops.network.fetch);
-    const global = refuseGlobalFetch();
+    const global = recordGlobalFetch();
     const res = await networkFetch({})("https://api.test/own");
     assert.deepEqual(await res.json(), { via: "global" });
     assert.deepEqual(global, ["https://api.test/own"]);

@@ -15,10 +15,10 @@ const PLUGINS = join(here, "..", "..", "..", "codemode-plugins");
  * public APIs) through `networkFetch(ctx)`. So no plugin file calls the
  * global `fetch` or hands it on, by its name or through `globalThis`, and
  * a request the host routed through a private network never leaves past
- * it. The files are
- * read by the `network/raw-fetch` lint rule's own reader, so this test and
- * `codemode lint` cannot disagree, and a place the rule allows with a
- * reason (`codemode-lint-allow`) is allowed here too.
+ * it. The files are read by the `network/raw-fetch` lint rule's own
+ * reader, so this test and `codemode lint` cannot disagree, and a place
+ * the rule allows with a reason (`codemode-lint-allow`) is allowed here
+ * too.
  */
 
 const SKIPPED = new Set(["dist", "node_modules", "icons"]);

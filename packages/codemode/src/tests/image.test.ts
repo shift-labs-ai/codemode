@@ -100,12 +100,14 @@ describe("an image's bytes for an API", () => {
       );
   });
 
-  it("are base64 when the last parameter says so, in any case, and percent-encoded otherwise", () => {
+  it("are base64 when the last parameter says so, in any case, after its escapes are decoded, and percent-encoded otherwise", () => {
     const zero = Buffer.from([0]);
     for (const value of [
       "data:image/png;BASE64,AA==",
       "data:image/png;Base64 ,AA==",
       "data:image/png;charset=x;base64,AA==",
+      "data:image/png;base64,AA%3D%3D",
+      "data:image/png;base64,A%41==",
     ])
       assert.deepEqual(
         readDataUrl(value, "fal"),
