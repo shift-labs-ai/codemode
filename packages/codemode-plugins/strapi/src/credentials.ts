@@ -42,7 +42,9 @@ const apiToken = staticCredential({
  * the instance's /auth/local for a JWT the transport stores and signs
  * with, logging in again when Strapi rejects it. `authMethod` picks one;
  * without it, a connection holding a token uses the token and one naming
- * an email logs in. The instance URL is public config and must be HTTPS.
+ * an email logs in. The instance URL is public config: https, or plain
+ * http on this machine; an API token's requests may also go over plain
+ * http through a network that secures it.
  */
 export const strapiCredential: CredentialDeclaration = (config) => {
   const token = apiToken(config);

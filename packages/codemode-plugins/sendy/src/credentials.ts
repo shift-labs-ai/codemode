@@ -1,9 +1,10 @@
 import { httpsBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
- * An API key, added by the transport as the api_key field of every form
- * call to the connection's own Sendy installation. The installation URL
- * is public config and must be HTTPS.
+ * An API key, added by the transport as the api_key field of every form call
+ * to the connection's own Sendy installation. The installation URL is public
+ * config and must be https, or plain http, which the transport sends only to
+ * this machine or through a network that secures it.
  */
 export const sendyCredential = staticCredential({
   id: "sendy",

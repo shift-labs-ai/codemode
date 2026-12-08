@@ -3,7 +3,8 @@ import { httpsBase, staticCredential } from "@shiftlabs/codemode";
 /**
  * The API key and secret joined as `token {apiKey}:{apiSecret}` in the
  * Authorization header, on the configured instance's own /api/ base. The
- * host is public config and must be HTTPS.
+ * host is public config and must be https, or plain http, which the
+ * transport sends only to this machine or through a network that secures it.
  */
 export const erpnextCredential = staticCredential({
   id: "erpnext",

@@ -245,7 +245,7 @@ staticCredential({
 
 | Helper | Accepts | Refuses with `invalid_credentials` |
 |---|---|---|
-| `httpsBase(value, path)` | an HTTPS URL, or an HTTP one that is sent only through a network that secures it ([Networks](sdk.md#send-traffic-through-a-network)); returns it with a trailing `/` and `path` appended | another scheme, embedded user or password, a query or fragment |
+| `httpsBase(value, path)` | an HTTPS URL, or an HTTP one that is sent only to this machine or through a network that secures it ([Networks](sdk.md#send-traffic-through-a-network)); returns it with a trailing `/` and `path` appended | another scheme, embedded user or password, a query or fragment |
 | `hostLabel(value)` | one DNS label, for `https://{label}.provider.com/` | dots, slashes, anything that is not a label |
 | `configChoice(value, choices, fallback)` | one of `choices`, or `fallback` when absent | any other value: a mistyped region never falls back to the default host |
 | `configFlag(value)` | `true`, `false`, `"true"`, `"false"`; false when absent | anything else |
