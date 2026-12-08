@@ -706,9 +706,9 @@ describe("replicate", () => {
       ],
     ]);
     const served = globalThis.fetch;
-    const global: string[] = [];
+    const direct: string[] = [];
     stubFetch(async (url) => {
-      global.push(String(url));
+      direct.push(String(url));
       return Response.json({}, { status: 500 });
     });
     const internet: Network = {
@@ -724,7 +724,7 @@ describe("replicate", () => {
       })
       .execute('return await imagegen.create({ prompt: "a fox" })');
     assert.equal(error, undefined);
-    assert.deepEqual(global, []);
+    assert.deepEqual(direct, []);
     assert.ok(sent.some(({ url }) => url.includes("replicate.delivery")));
     assert.deepEqual(readFileSync((result as Made).images[0].path), PNG);
   });
