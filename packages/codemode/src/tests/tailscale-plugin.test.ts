@@ -4,7 +4,7 @@
  *
  * Pinned here: where each kind of call goes and what it sends — the
  * devices with every field, the policy as JSON, an auth key with the
- * tags and flags asked for — that the token is requested from
+ * tags, flags and expiry asked for — that the token is requested from
  * api.tailscale.com with the client's id and secret in the form, and
  * that every action changing the tailnet is a write.
  */
@@ -105,11 +105,12 @@ describe("tailscale", () => {
     assert.equal(seen[0].accept, "application/json");
   });
 
-  it("creates an auth key with the tags and flags asked for", async () => {
+  it("creates an auth key with the tags, flags and expiry asked for", async () => {
     const { seen } = record();
     await run("key.create", {
       tags: ["tag:server"],
       ephemeral: true,
+      expirySeconds: 3600,
       description: "new db",
     });
     assert.equal(seen[0].method, "POST");
@@ -124,14 +125,16 @@ describe("tailscale", () => {
           },
         },
       },
+      expirySeconds: 3600,
       description: "new db",
     });
   });
 
   it("refuses a device id that would leave its path", async () => {
     const { seen } = record();
-    await assert.rejects(async () =>
-      run("device.delete", { deviceId: "../tailnet/-/acl" }),
+    await assert.rejects(
+      async () => run("device.delete", { deviceId: "../tailnet/-/acl" }),
+      { code: "request_not_allowed" },
     );
     assert.deepEqual(seen, []);
   });

@@ -718,13 +718,10 @@ describe("OAuth2 definitions and protocol runtime", () => {
         redirectUri: code.redirectUri,
       },
       {
-        fetch: Object.assign(
-          async (input: Parameters<typeof fetch>[0]) => {
-            sent.push(input instanceof Request ? input.url : input.toString());
-            return Response.json({ access_token: "via-host" });
-          },
-          { preconnect: () => {} },
-        ),
+        fetch: mock((url) => {
+          sent.push(url);
+          return Response.json({ access_token: "via-host" });
+        }),
       },
     );
     assert.deepEqual(tokens, { accessToken: "via-host" });

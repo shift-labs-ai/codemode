@@ -28,9 +28,10 @@
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Duplex } from "node:stream";
 import { after, afterEach, describe, it } from "node:test";
 import { googleDownload } from "../../../codemode-plugins/_shared/googleAuth.js";
 import {
@@ -122,6 +123,21 @@ function connection(baseUrl: string, network?: string): ConnectionConfig {
     config: { baseUrl, token: "t" },
     ...(network ? { network } : {}),
   };
+}
+
+/** Start `server` on a free loopback port, and answer the port. */
+async function listening(server: Server): Promise<number> {
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return (server.address() as { port: number }).port;
+}
+
+/** Everything a stream sends until it ends, as text. */
+function readAll(stream: Duplex): Promise<string> {
+  return new Promise((r) => {
+    let all = "";
+    stream.on("data", (d) => (all += d));
+    stream.on("end", () => r(all));
+  });
 }
 
 /** Stub this process's fetch to answer `{ via: "global" }`, and record each URL it is sent. */
@@ -297,19 +313,29 @@ describe("plain http", () => {
     }
   });
 
-  it("is sent to this machine, where it never leaves it", async () => {
+  it("is sent to this machine, by address or by name, where it never leaves it", async () => {
     const global = recordGlobalFetch();
-    const rl = Codemode.create({
-      plugins: [probe],
-      connections: [connection("http://127.0.0.1:8931/")],
-    });
-    try {
-      const out = await rl.execute("return await probe.get()");
-      assert.equal(out.error, undefined);
-      assert.deepEqual(global, ["http://127.0.0.1:8931/api/items"]);
-    } finally {
-      rl.dispose();
+    const bases = [
+      "http://127.0.0.1:8931/",
+      "http://localhost:8931/",
+      "http://[::1]:8931/",
+    ];
+    for (const base of bases) {
+      const rl = Codemode.create({
+        plugins: [probe],
+        connections: [connection(base)],
+      });
+      try {
+        const out = await rl.execute("return await probe.get()");
+        assert.equal(out.error, undefined, base);
+      } finally {
+        rl.dispose();
+      }
     }
+    assert.deepEqual(
+      global,
+      bases.map((base) => `${base}api/items`),
+    );
   });
 
   it("goes through a network that secures the hop to that host", async () => {
@@ -447,24 +473,20 @@ describe("a network that secures some hosts", () => {
     }
   });
 
-  it("sends plain http to this machine by name, whatever it says", async () => {
-    const global = recordGlobalFetch();
-    for (const base of ["http://localhost:8931/", "http://[::1]:8931/"]) {
-      const rl = Codemode.create({
-        plugins: [probe],
-        connections: [connection(base)],
-      });
-      try {
-        const out = await rl.execute("return await probe.get()");
-        assert.equal(out.error, undefined, base);
-      } finally {
-        rl.dispose();
-      }
+  it("sends plain http to this machine whatever it says", async () => {
+    const tailnet = recordingNetwork(() => false);
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("http://localhost:8931/", "ops")],
+      networks: { ops: tailnet.network },
+    });
+    try {
+      const out = await rl.execute("return await probe.get()");
+      assert.equal(out.error, undefined);
+      assert.deepEqual(tailnet.urls, ["http://localhost:8931/api/items"]);
+    } finally {
+      rl.dispose();
     }
-    assert.deepEqual(global, [
-      "http://localhost:8931/api/items",
-      "http://[::1]:8931/api/items",
-    ]);
   });
 });
 
@@ -668,16 +690,10 @@ describe("requests without a credential", () => {
 describe("this process's own network", () => {
   it("dials a TCP stream to the host and port", async () => {
     const server = createServer((socket) => socket.end("hello"));
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const { port } = server.address() as { port: number };
+    const port = await listening(server);
     try {
       const stream = await internet().dial("127.0.0.1", port);
-      const text = await new Promise<string>((r) => {
-        let all = "";
-        stream.on("data", (d) => (all += d));
-        stream.on("end", () => r(all));
-      });
-      assert.equal(text, "hello");
+      assert.equal(await readAll(stream), "hello");
     } finally {
       server.close();
     }
@@ -689,8 +705,7 @@ describe("this process's own network", () => {
       connected++;
       socket.end();
     });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const { port } = server.address() as { port: number };
+    const port = await listening(server);
     try {
       const reason = new Error("the run ended");
       await assert.rejects(
@@ -715,16 +730,10 @@ describe("this process's own network", () => {
     assert.deepEqual(await res.json(), { via: "global" });
     assert.deepEqual(global, ["https://api.test/own"]);
     const server = createServer((socket) => socket.end("own"));
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const { port } = server.address() as { port: number };
+    const port = await listening(server);
     try {
       const stream = await networkOf({}).dial("127.0.0.1", port);
-      const text = await new Promise<string>((r) => {
-        let all = "";
-        stream.on("data", (d) => (all += d));
-        stream.on("end", () => r(all));
-      });
-      assert.equal(text, "own");
+      assert.equal(await readAll(stream), "own");
     } finally {
       server.close();
     }
@@ -732,8 +741,7 @@ describe("this process's own network", () => {
 
   it("rejects a dial the host refuses, with the system's error", async () => {
     const server = createServer();
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const { port } = server.address() as { port: number };
+    const port = await listening(server);
     await new Promise<void>((r) => server.close(() => r()));
     await assert.rejects(internet().dial("127.0.0.1", port), {
       code: "ECONNREFUSED",
