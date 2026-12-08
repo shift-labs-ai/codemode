@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { PluginFunction } from "@shiftlabs/codemode";
+import type { Network, PluginFunction } from "@shiftlabs/codemode";
 import { png } from "../../codemode/src/tests/helpers/image.js";
 import { stubFetch } from "../../codemode/src/tests/helpers/plugin.js";
 import { describePackage, pluginHarness } from "../../package-tests/harness.js";
@@ -689,6 +689,44 @@ describe("replicate", () => {
         new RegExp(`replicate prediction p-1 ${status}\\.`),
       );
     }
+  });
+
+  it("fetches an image it links to through the connection's network, never this process's fetch", async () => {
+    const sent = serve([
+      ["replicate.delivery", () => PNG],
+      ["/collections/", () => ({ models: [] })],
+      ["/models/", () => flux],
+      [
+        "/predictions",
+        () => ({
+          id: "p-1",
+          status: "succeeded",
+          output: ["https://replicate.delivery/x/out.png"],
+        }),
+      ],
+    ]);
+    const served = globalThis.fetch;
+    const global: string[] = [];
+    stubFetch(async (url) => {
+      global.push(String(url));
+      return Response.json({}, { status: 500 });
+    });
+    const internet: Network = {
+      fetch: served,
+      dial: async () => {
+        throw new Error("not dialed");
+      },
+    };
+    const { result, error } = await harness
+      .codemode(through("replicate"), {
+        outputDir: harness.tmp,
+        networks: { internet },
+      })
+      .execute('return await imagegen.create({ prompt: "a fox" })');
+    assert.equal(error, undefined);
+    assert.deepEqual(global, []);
+    assert.ok(sent.some(({ url }) => url.includes("replicate.delivery")));
+    assert.deepEqual(readFileSync((result as Made).images[0].path), PNG);
   });
 
   it("writes an image answered inline as a data: URL from the URL itself, fetching nothing for it", async () => {

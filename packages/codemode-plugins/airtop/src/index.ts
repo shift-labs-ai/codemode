@@ -1,10 +1,10 @@
 import {
   type ActionContext,
   credentialJson,
-  readDataUrl,
   type HttpMethod,
   networkFetch,
   pathSegment,
+  readDataUrl,
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { airtopCredential } from "./credentials.js";
