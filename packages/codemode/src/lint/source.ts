@@ -55,7 +55,8 @@ export interface SourceFacts {
   /**
    * The global `fetch` called or handed on, by its name, through the
    * global object, or taken out of it (`const { fetch } = globalThis`):
-   * requests past the call's network.
+   * requests past the call's network. A read that only asks whether it
+   * is there (`presenceOnly`) is none.
    */
   rawFetch: number[];
   /** TLS certificate verification turned off. */
@@ -296,14 +297,24 @@ export function readSource(module: SourceModule): SourceFacts {
         break;
       case "Identifier":
         // The global fetch, called or handed on by its name: `fetch(u)`,
-        // `const f = fetch`, `{ fetch }`, `fetch.bind(…)`.
-        if (node.name === "fetch" && refersToValue(node) && !boundAt(node))
+        // `const f = fetch`, `{ fetch }`, `fetch.bind(…)`. Asking whether
+        // it is there (`typeof fetch`) sends nothing.
+        if (
+          node.name === "fetch" &&
+          refersToValue(node) &&
+          !boundAt(node) &&
+          !presenceOnly(node)
+        )
           facts.rawFetch.push(line(node));
         break;
       case "MemberExpression":
       case "OptionalMemberExpression":
         // globalThis.fetch, (globalThis as any).fetch
-        if (isGlobalObject(node.object) && propertyName(node) === "fetch")
+        if (
+          isGlobalObject(node.object) &&
+          propertyName(node) === "fetch" &&
+          !presenceOnly(node)
+        )
           facts.rawFetch.push(line(node));
         memberOf(facts, node, configAliases);
         break;
@@ -384,7 +395,8 @@ const parents = new WeakMap<B.Node, B.Node>();
 /**
  * A read that only asks whether a value is there: `!x`, `Boolean(x)`,
  * `typeof x`, `x ? a : b`, `if (x)`, `x == null`. It does not handle the
- * value, so a health check that reports `hasApiKey` handles no login.
+ * value, so a health check that reports `hasApiKey` handles no login,
+ * and `typeof fetch === "function"` sends no request.
  */
 function presenceOnly(node: B.Node): boolean {
   const parent = parents.get(node);
@@ -1475,9 +1487,10 @@ function memberOf(
   node: Member,
   aliases: Set<string>,
 ): void {
+  // Asking whether a field or variable is set reads no login.
   const name = propertyName(node);
-  if (!name) return;
-  if (isConfigValue(node.object, aliases) && !presenceOnly(node))
+  if (!name || presenceOnly(node)) return;
+  if (isConfigValue(node.object, aliases))
     facts.configReads.push({ field: name, line: line(node) });
   if (isProcessEnv(node.object) && isLoginName(name))
     facts.envLogins.push({ name, line: line(node) });

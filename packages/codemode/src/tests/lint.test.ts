@@ -293,6 +293,8 @@ describe("lintPackage", () => {
       "function send({ fetch } = globalThis) { return fetch; }",
       // Two uses on one line are one place.
       "const g = fetch(fetch);",
+      // Checked for, then used.
+      "const g = typeof fetch === 'function' ? fetch : undefined;",
     ]) {
       const report = await raw(source);
       assert.deepEqual(rules(report), ["network/raw-fetch"], source);
@@ -315,6 +317,9 @@ describe("lintPackage", () => {
       // Another module's fetch, under its own name or another.
       "import { fetch as undiciFetch } from 'undici';\nconst b = (u) => undiciFetch(u);",
       "const own = (u) => u;\nexport { own as fetch };",
+      // Asking whether the global is there sends nothing.
+      "const has = typeof fetch === 'function';",
+      "if (!globalThis.fetch) throw new Error('needs fetch');",
     ])
       assert.deepEqual(rules(await raw(source)), [], source);
   });
@@ -925,6 +930,13 @@ describe("lintPackage", () => {
         report.findings[0]?.message ?? "",
         /BASE_URL|TOKEN_URL/,
       );
+      // Asking whether it is set is not reading it.
+      const checked = await lint({
+        "index.ts": actionDoing(
+          "if (!process.env.ORDERS_API_TOKEN) throw new Error('set it'); return [];",
+        ),
+      });
+      assert.deepEqual(rules(checked), []);
     });
   });
 

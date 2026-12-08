@@ -33,10 +33,10 @@ export interface Network {
   dial(host: string, port: number, options?: DialOptions): Promise<Duplex>;
   /**
    * Whether this network itself encrypts and authenticates the connection
-   * to `url`'s host, so a plain http request to it is safe. Only then does
-   * a credentialed request go out over http. A network that learns its
-   * hosts by starting, such as a tailnet node, answers once it has looked.
-   * Absent: never.
+   * to `url`'s host, so a plain http request to it is safe. The credential
+   * transport sends plain http only to such a host or to this machine,
+   * signed or not. A network that learns its hosts by starting, such as a
+   * tailnet node, answers once it has looked. Absent: never.
    */
   secures?(url: URL): boolean | Promise<boolean>;
 }
