@@ -323,7 +323,7 @@ A plugin passes when each person's login comes from their connection and reaches
 | `source/secret` | error | A key, token, private key or session is written in a file of the package, data files included |
 | `source/subprocess` | error | The code starts programs through `child_process`, `Bun.spawn` or a wrapper such as `execa`, instead of [`runProgram`](#run-a-program), or [`runShell` or `shellRunAction`](#run-a-shell-command) |
 | `source/tls-disabled` | error | The code turns TLS certificate verification off |
-| `network/raw-fetch` | error | The code calls the global `fetch`, or hands it on (`const f = fetch`, `{ fetch }`, `globalThis.fetch`), instead of `networkFetch(ctx)`, the network the host chose for the connection. A `fetch` the code binds itself is its own. Every place is listed |
+| `network/raw-fetch` | error | The code calls the global `fetch`, or hands it on (`const f = fetch`, `{ fetch }`, `globalThis.fetch`, `const { fetch } = globalThis`), instead of `networkFetch(ctx)`, the network the host chose for the connection. A `fetch` the code binds itself is its own. Every place is listed |
 | `package/executable` | error | The package ships a program or native module instead of declaring it under [`codemode.binaries`](binaries.md) |
 | `package/install-script`, `package/host-module-dependency` | error | `package.json` has an install script, or lists codemode or typebox as a dependency |
 | `name/reserved` | warning | The plugin takes a bundled plugin's name, so it replaces that plugin and receives the accounts connected for it |

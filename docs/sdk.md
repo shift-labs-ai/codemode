@@ -226,6 +226,7 @@ It registers the project's plugin files, packages, and MCP servers when the proj
 | `mcp` | An `McpManager` to load MCP servers with, or `false` to load none. The caller closes a manager it passes, and registers a server again when its tools change |
 | `binaries` | A `BinaryManager` that keeps the binaries plugins declare. The default keeps them in `bin` in `userDir` |
 | `spawnHook` | Decides how each command an action starts is launched. See [Shape how commands start](#shape-how-commands-start) |
+| `networks` | The networks the project's connections may send their traffic through, by name. See [Send traffic through a network](#send-traffic-through-a-network) |
 
 See [Supply trust from a host](security.md#supply-trust-from-a-host).
 

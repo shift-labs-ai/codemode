@@ -52,7 +52,11 @@ export interface SourceFacts {
   envLogins: Array<{ name: string; line: number }>;
   /** Imports of a module that starts programs, and `Bun.spawn` calls. */
   subprocess: Array<{ module: string; line: number }>;
-  /** The global `fetch` called or handed on, by its name or through `globalThis`: requests past the call's network. */
+  /**
+   * The global `fetch` called or handed on, by its name, through the
+   * global object, or taken out of it (`const { fetch } = globalThis`):
+   * requests past the call's network.
+   */
   rawFetch: number[];
   /** TLS certificate verification turned off. */
   tlsDisabled: number[];
@@ -297,25 +301,28 @@ export function readSource(module: SourceModule): SourceFacts {
           facts.rawFetch.push(line(node));
         break;
       case "MemberExpression":
-      case "OptionalMemberExpression": {
+      case "OptionalMemberExpression":
         // globalThis.fetch, (globalThis as any).fetch
-        const owner = unwrap(node.object);
-        if (
-          owner.type === "Identifier" &&
-          ["globalThis", "window", "self", "global"].includes(owner.name) &&
-          propertyName(node) === "fetch"
-        )
+        if (isGlobalObject(node.object) && propertyName(node) === "fetch")
           facts.rawFetch.push(line(node));
         memberOf(facts, node, configAliases);
         break;
-      }
       case "VariableDeclarator":
+        if (fetchTakenFromGlobal(node.id, node.init))
+          facts.rawFetch.push(line(node));
         declaratorOf(facts, node, configAliases);
+        break;
+      case "AssignmentPattern":
+        // function send({ fetch } = globalThis)
+        if (fetchTakenFromGlobal(node.left, node.right))
+          facts.rawFetch.push(line(node));
         break;
       case "ObjectProperty":
         propertyOf(facts, node);
         break;
       case "AssignmentExpression":
+        if (fetchTakenFromGlobal(node.left, node.right))
+          facts.rawFetch.push(line(node));
         assignmentOf(facts, node);
         break;
       case "NewExpression":
@@ -327,6 +334,8 @@ export function readSource(module: SourceModule): SourceFacts {
         break;
     }
   }
+  // A place is a line: `fetch(fetch)` or `({ fetch } = globalThis)` is one.
+  facts.rawFetch = [...new Set(facts.rawFetch)];
   return facts;
 }
 
@@ -493,27 +502,87 @@ function loopOf(
   return undefined;
 }
 
+/** The names the global object goes by. */
+const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
+
 /**
- * Whether a name is bound where it is used: imported, or declared by the
- * parameters of an enclosing function or method or by a variable or
- * function of an enclosing block. A `fetch` bound so is the code's own,
- * such as `const fetch = networkFetch(ctx)`, not the global one.
+ * Whether a value is the global object, through casts: one of its names,
+ * not bound by the code itself (`const self = this` is no global).
+ */
+function isGlobalObject(node: B.Node): boolean {
+  const value = unwrap(node);
+  return (
+    value.type === "Identifier" &&
+    GLOBAL_OBJECTS.has(value.name) &&
+    !boundAt(value)
+  );
+}
+
+/**
+ * Whether a destructuring takes `fetch` out of the global object:
+ * `const { fetch } = globalThis`, `({ fetch: f } = window)`. The name it
+ * binds is the code's own from then on, so the global is caught here.
+ */
+function fetchTakenFromGlobal(
+  pattern: B.Node,
+  value: B.Node | null | undefined,
+): boolean {
+  return (
+    pattern.type === "ObjectPattern" &&
+    !!value &&
+    isGlobalObject(value) &&
+    pattern.properties.some(
+      (property) =>
+        property.type === "ObjectProperty" && keyName(property) === "fetch",
+    )
+  );
+}
+
+/**
+ * Whether a name is bound where it is used: imported, or bound by a scope
+ * around it (`scopeBinds`). A `fetch` bound so is the code's own, such as
+ * `const fetch = networkFetch(ctx)`, not the global one.
  */
 function boundAt(id: B.Identifier): boolean {
   if (moduleOf.get(id)?.imports.has(id.name)) return true;
-  for (let node = parents.get(id); node; node = parents.get(node)) {
-    if (
-      "params" in node &&
-      node.params.some((param) => namesIn(param).includes(id.name))
-    )
-      return true;
-    if (
-      (node.type === "BlockStatement" || node.type === "Program") &&
-      node.body.some((statement) => declares(statement, id.name))
-    )
-      return true;
-  }
+  for (let node = parents.get(id); node; node = parents.get(node))
+    if (scopeBinds(node, id.name)) return true;
   return false;
+}
+
+/**
+ * Whether a node binds `name` for the code inside it: a function's
+ * parameters, a function or class expression's own name, a catch clause's
+ * parameter, a loop's declaration, or a declaration among a block's
+ * statements or a switch's cases.
+ */
+function scopeBinds(node: B.Node, name: string): boolean {
+  if (
+    "params" in node &&
+    node.params.some((param) => namesIn(param).includes(name))
+  )
+    return true;
+  switch (node.type) {
+    case "FunctionExpression":
+    case "ClassExpression":
+      return node.id?.name === name;
+    case "CatchClause":
+      return namesIn(node.param).includes(name);
+    case "ForStatement":
+      return !!node.init && declares(node.init, name);
+    case "ForInStatement":
+    case "ForOfStatement":
+      return declares(node.left, name);
+    case "SwitchStatement":
+      return node.cases.some((branch) =>
+        branch.consequent.some((statement) => declares(statement, name)),
+      );
+    case "BlockStatement":
+    case "Program":
+      return node.body.some((statement) => declares(statement, name));
+    default:
+      return false;
+  }
 }
 
 /**
@@ -554,7 +623,7 @@ function refersToValue(id: B.Identifier): boolean {
   }
 }
 
-/** Whether a statement declares `name`: a variable, or a function. */
+/** Whether a statement declares `name`: a variable, a function, or a class. */
 function declares(statement: B.Node, name: string): boolean {
   const declaration =
     statement.type === "ExportNamedDeclaration"
@@ -565,7 +634,9 @@ function declares(statement: B.Node, name: string): boolean {
       namesIn(declarator.id).includes(name),
     );
   return (
-    declaration?.type === "FunctionDeclaration" && declaration.id?.name === name
+    (declaration?.type === "FunctionDeclaration" ||
+      declaration?.type === "ClassDeclaration") &&
+    declaration.id?.name === name
   );
 }
 

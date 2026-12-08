@@ -240,6 +240,8 @@ describe("lintPackage", () => {
       "const b = (u) => window.fetch(u);",
       "const b = (u) => self.fetch(u);",
       "const b = (u) => fetch?.(u);",
+      // Taken out of the global object into a name declared earlier.
+      "let f;\n({ fetch: f } = self);",
     ])
       assert.deepEqual(await raw(source), ["network/raw-fetch"], source);
     // Bound in an enclosing scope, exported, or as the parameter of an
@@ -250,6 +252,16 @@ describe("lintPackage", () => {
       "const b = (fetch, u) => fetch(u);",
       "const b = { async ping({ fetch }, u) { return fetch(u); } };",
       "class B { get(fetch, u) { return fetch(u); } }",
+      // A loop's, a catch clause's or a switch case's declaration, a
+      // function or class expression's own name, a class declaration.
+      "function a(fetchers) { for (const fetch of fetchers) fetch('x'); }",
+      "function a(n) { for (let fetch = n; fetch; fetch--) n++; }",
+      "try { a(); } catch (fetch) { b(fetch); }",
+      "function a(x) { switch (x) { case 1: const fetch = (u) => u; return fetch('x'); } }",
+      "const a = function fetch(u) { return u ? fetch() : u; };",
+      "class fetch {}\nconst a = new fetch();",
+      // A local named like the global object is not it.
+      "function a(ctx) { const self = { fetch: networkFetch(ctx) }; return self.fetch('x'); }",
     ])
       assert.deepEqual(await raw(source), [], source);
   });
@@ -275,11 +287,19 @@ describe("lintPackage", () => {
       "const b = (u) => (fetch as typeof globalThis.fetch)(u);",
       "const b = (u) => fetch!(u);",
       "const b = (u) => (globalThis as any).fetch(u);",
+      // Taken out of the global object, by its name or another.
+      "const { fetch } = globalThis;",
+      "const { fetch: f } = window as any;",
+      "function send({ fetch } = globalThis) { return fetch; }",
+      // Two uses on one line are one place.
+      "const g = fetch(fetch);",
     ]) {
       const report = await raw(source);
       assert.deepEqual(rules(report), ["network/raw-fetch"], source);
-      // The finding names the line the global is handed on at, after the import.
+      // The finding names the line the global is handed on at, after the
+      // import, once.
       assert.equal(report.findings[0]?.line, 2, source);
+      assert.equal(report.findings[0]?.locations?.length, 1, source);
     }
     // A name that is only a key, a method or a type, or a fetch the code
     // binds itself, is not the global one.

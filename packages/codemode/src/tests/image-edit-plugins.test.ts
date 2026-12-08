@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, it } from "node:test";
+import { after, afterEach, describe, it } from "node:test";
 import googleImage from "../../../codemode-plugins/googleImage/src/index.js";
 import openai from "../../../codemode-plugins/openai/src/index.js";
 import recraft from "../../../codemode-plugins/recraft/src/index.js";
@@ -28,6 +28,7 @@ const PNG_1X1 = Buffer.from(
 const dir = mkdtempSync(join(tmpdir(), "image-edit-test-"));
 const sourcePath = join(dir, "source.png");
 writeFileSync(sourcePath, PNG_1X1);
+after(() => rmSync(dir, { recursive: true, force: true }));
 
 function makePlugin(
   name: string,

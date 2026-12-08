@@ -370,6 +370,12 @@ export class Codemode {
       binaries?: BinaryManager;
       /** Shapes how every command an action starts is launched. Default: as the action asks. */
       spawnHook?: SpawnHook;
+      /**
+       * The networks the project's connections may name in `network`. A
+       * connection naming one not given is refused. Default: none, so a
+       * connection goes through this process's own `fetch` and `net`.
+       */
+      networks?: EngineHooks["networks"];
     } = {},
   ): Promise<Codemode | null> {
     const configDir = findConfigDir(cwd);
@@ -422,6 +428,7 @@ export class Codemode {
       binaries:
         options.binaries ?? new BinaryManager({ dir: join(userDir, "bin") }),
       spawnHook: options.spawnHook,
+      networks: options.networks,
     });
 
     for (const plugin of plugins) {
