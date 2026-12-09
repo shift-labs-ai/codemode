@@ -1,7 +1,6 @@
 import { createPrivateKey, sign } from "node:crypto";
-import { refusedBeforeSending } from "../credentials/http.js";
 import { notifyObserver } from "../utils/observer.js";
-import { AuthError } from "./errors.js";
+import { AuthError, refusedBeforeSending } from "./errors.js";
 import {
   oauthEndpoint,
   providerParameters,

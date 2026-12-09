@@ -20,7 +20,10 @@
  *     ever TLS's server name;
  *   - only tailnet devices are reached: a name is looked up among the
  *     tailnet's devices, and anything else is refused before any dial;
- *   - a node starts only in a folder no other user may enter;
+ *   - a node starts only in a folder no other user may enter, whose
+ *     control socket path is short enough to bind;
+ *   - signing in names the login's tags, or none with a self-hosted
+ *     control server, whose pre-tagged key carries them;
  *   - with an exit node, plain http is allowed to tailnet devices only:
  *     the rest crosses the internet past the exit node, and a device's
  *     name is known from the running node, so the first call to one by
@@ -31,6 +34,9 @@
  *     http request to a device, refuses a non-device before dialing,
  *     sends through an exit node only while it carries traffic, stops
  *     on a failed sign-in, on close and when idle, logging the device out;
+ *   - `describe()` starts the node and says what device it joined as
+ *     (name, addresses, tags) and whether its exit node can carry a call,
+ *     or refuses with the reason it could not sign in;
  *   - a Tailscale program that cannot be run, and a node whose status
  *     cannot be read, refuse the call with the reason (`NetworkRefused`);
  *   - a start has one deadline: a `tailscale` run still going then is

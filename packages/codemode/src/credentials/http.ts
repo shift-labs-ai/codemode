@@ -1,4 +1,4 @@
-import { AuthError } from "../auth/errors.js";
+import { AuthError, refusedBeforeSending } from "../auth/errors.js";
 import type { HttpMethod } from "./types.js";
 
 export interface ResourceOptions {
@@ -17,20 +17,6 @@ export interface ResourceOptions {
    * the only way a cookie leaves this function, and never to a caller.
    */
   setCookie?: (values: string[]) => void;
-}
-
-/**
- * Whether a request failed before anything was sent: the transport
- * refused plain http (`insecure_transport`), or the call's network refused
- * the host (`NetworkRefused`, known by its name, so a driver built against
- * another copy of codemode is recognized too). Every path that turns a
- * failed send into an unknown outcome lets these through as they are.
- */
-export function refusedBeforeSending(error: unknown): boolean {
-  return (
-    (error instanceof AuthError && error.code === "insecure_transport") ||
-    (error instanceof Error && error.name === "NetworkRefused")
-  );
 }
 
 /** Internal send primitive. Callers validate destination policy before reaching it. */

@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Check } from "typebox/value";
-import { AuthError } from "../auth/errors.js";
+import { AuthError, refusedBeforeSending } from "../auth/errors.js";
 import {
   acquireOAuth2ClientToken,
   acquireOAuth2JwtToken,
@@ -18,11 +18,7 @@ import {
   cookieHeader,
   liveCookies,
 } from "./cookies.js";
-import {
-  type ResourceOptions,
-  refusedBeforeSending,
-  sendResource,
-} from "./http.js";
+import { type ResourceOptions, sendResource } from "./http.js";
 import {
   bodyFields,
   bodyFormat,

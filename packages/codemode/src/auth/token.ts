@@ -1,6 +1,5 @@
-import { refusedBeforeSending } from "../credentials/http.js";
 import { headerName } from "../credentials/policy.js";
-import { AuthError } from "./errors.js";
+import { AuthError, refusedBeforeSending } from "./errors.js";
 import type {
   OAuth2TokenEndpoint,
   OAuthApplication,

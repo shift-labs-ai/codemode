@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { XMLParser } from "fast-xml-parser";
-import { AuthError } from "../auth/errors.js";
-import { refusedBeforeSending, sendResource } from "./http.js";
+import { AuthError, refusedBeforeSending } from "../auth/errors.js";
+import { sendResource } from "./http.js";
 import { secret } from "./policy.js";
 import { signSigV4 } from "./sigv4.js";
 import type { AwsAccessKey, AwsRole, AwsSession } from "./types.js";
