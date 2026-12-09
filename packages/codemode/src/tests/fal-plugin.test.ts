@@ -740,6 +740,7 @@ describe("fal failure reporting", () => {
       /timed out.*requestId stalled/,
     );
   });
+
   it("surfaces a COMPLETED-but-failed request instead of returning its body as output", async () => {
     mockQueue(IMAGE_OUTPUT, {
       statusError: { error: "out of credits", error_type: "internal_error" },

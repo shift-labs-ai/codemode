@@ -7,7 +7,7 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import {
   answerFailed,
   configBase,
@@ -31,11 +31,6 @@ import type {
   CredentialBroker,
 } from "../credentials/transport.js";
 import type { ActionContext } from "../plugin/types.js";
-
-const originalFetch = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
 
 const example = staticCredential({
   id: "example",
