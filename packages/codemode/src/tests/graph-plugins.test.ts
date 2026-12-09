@@ -101,7 +101,8 @@ describe("graphql", () => {
   it("refuses a plain-HTTP endpoint, and a public header that claims Authorization, before any request", async () => {
     const seen = capture({});
     for (const [config, code] of [
-      [{ endpoint: "http://api.example.com/graphql" }, "invalid_credentials"],
+      // Plain http to a host no network secures is refused when sent.
+      [{ endpoint: "http://api.example.com/graphql" }, "insecure_transport"],
       [
         {
           endpoint: "https://api.example.com/graphql",

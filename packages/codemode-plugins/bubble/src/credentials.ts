@@ -1,11 +1,17 @@
-import { configChoice, hostLabel, httpsBase, staticCredential } from "@shiftlabs/codemode";
+import {
+  configBase,
+  configChoice,
+  hostLabel,
+  staticCredential,
+} from "@shiftlabs/codemode";
 
 /**
  * A Data API token, sent as a bearer to the app's own base: the app's
  * bubbleapps.io host, or the self-hosted domain, with the version-test
  * path prefix when the connection targets the development environment.
- * A self-hosted connection must name its HTTPS domain; it is never sent
- * to bubbleapps.io instead.
+ * A self-hosted connection must name its domain, by https or by plain
+ * http, which the transport sends only to this machine or through a
+ * network that secures it; it is never sent to bubbleapps.io instead.
  */
 export const bubbleCredential = staticCredential({
   id: "bubble",
@@ -23,7 +29,7 @@ export const bubbleCredential = staticCredential({
         ["bubbleHosted", "selfHosted"],
         "bubbleHosted",
       ) === "selfHosted"
-        ? httpsBase(config.domain, path)
+        ? configBase(config.domain, path)
         : `https://${hostLabel(config.appName)}.bubbleapps.io/${path}`;
     return {
       api: {

@@ -6,6 +6,7 @@ import {
   type ErrorEnvelope,
   type HttpMethod,
   jsonAnswer,
+  networkFetch,
   type OAuthConfig,
   responseFailed,
 } from "@shiftlabs/codemode";
@@ -246,7 +247,10 @@ export async function googleProbe(
 }
 
 /** Only Google-issued thumbnail hosts; never attach credentials to signed URLs. */
-export async function googleDownload(value: string): Promise<Response> {
+export async function googleDownload(
+  ctx: Pick<ActionContext, "network">,
+  value: string,
+): Promise<Response> {
   let url: URL;
   try {
     url = new URL(value);
@@ -263,6 +267,6 @@ export async function googleDownload(value: string): Promise<Response> {
   }
   return downloadResource(value, {
     allowedOrigins: [url.origin],
-    fetch: globalThis.fetch,
+    fetch: networkFetch(ctx),
   });
 }

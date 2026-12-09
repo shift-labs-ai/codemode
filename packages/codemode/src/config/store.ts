@@ -53,6 +53,7 @@ export function readConnectionFile(path: string): ConnectionFile {
       (entry.generation !== undefined &&
         typeof entry.generation !== "string") ||
       (entry.owner !== undefined && typeof entry.owner !== "string") ||
+      (entry.network !== undefined && typeof entry.network !== "string") ||
       names.has(entry.name)
     ) {
       throw new Error(

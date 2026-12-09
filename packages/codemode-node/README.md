@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-node
 ```
 
-It needs a codemode newer than 0.46.0, and Node.js 20.19 or newer. Through 0.46.0, `node` was a bundled plugin with an action for each function; see [Migrate from runline](../../docs/migrating-from-runline.md#install-the-node-plugin).
+It needs a codemode newer than 0.48.0, and Node.js 20.19 or newer. Through 0.46.0, `node` was a bundled plugin with an action for each function; see [Migrate from runline](../../docs/migrating-from-runline.md#install-the-node-plugin).
 
 ## Run a script
 
@@ -88,6 +88,7 @@ codemode connection add node --plugin node --set cwd=/srv/app
 
 - A script sees the whole environment of the codemode process, unless the host's [`spawnHook`](../../docs/sdk.md#shape-how-commands-start) gives it another.
 - The action is labelled `write`, whatever the script does.
+- A script reaches the network through this machine's own connection, never the [network](../../docs/sdk.md#send-traffic-through-a-network) a host chose for a connection.
 - The script arrives on stdin, so it cannot read stdin itself.
 - A script resolves packages from its working directory, not from codemode.
 - Windows is untested.

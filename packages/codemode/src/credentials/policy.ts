@@ -97,7 +97,9 @@ export function targetBase(target: CredentialTarget): URL {
   try {
     const url = new URL(target.baseUrl);
     if (
-      url.protocol !== (target.socket === true ? "wss:" : "https:") ||
+      !(target.socket === true
+        ? url.protocol === "wss:"
+        : url.protocol === "https:" || url.protocol === "http:") ||
       url.username ||
       url.password ||
       url.search ||

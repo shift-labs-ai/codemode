@@ -1,4 +1,8 @@
-import { type ActionContext, refuseUnderHost } from "@shiftlabs/codemode";
+import {
+  type ActionContext,
+  networkFetch,
+  refuseUnderHost,
+} from "@shiftlabs/codemode";
 import { readBounded } from "../../_shared/provider.js";
 import { appHeaders, HOST } from "./credentials.js";
 import { bodyOf, endpointOf } from "./shared.js";
@@ -14,7 +18,7 @@ export async function loginRequest(
   body: unknown,
 ): Promise<Record<string, unknown>> {
   refuseUnderHost(ctx);
-  const res = await fetch(`https://${HOST}${path}`, {
+  const res = await networkFetch(ctx)(`https://${HOST}${path}`, {
     method: "POST",
     headers: {
       ...appHeaders(ctx.connection.config),

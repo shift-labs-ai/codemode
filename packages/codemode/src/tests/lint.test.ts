@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { httpsBase, lintPackage as lintFromIndex } from "../index.js";
+import { configBase, lintPackage as lintFromIndex } from "../index.js";
 import { type LintReport, lintPackage } from "../lint/lint.js";
 import {
   CODEMODE_ACTION_BUILDERS,
@@ -185,6 +185,37 @@ describe("lintPackage", () => {
       "index.ts": `const CP = "node:child_process";\nconst { spawn } = require(CP);\n${CLEAN}`,
     });
     assert.deepEqual(rules(spawning), ["source/subprocess"]);
+    // A request past the call's network: a global fetch call, or the
+    // global fetch handed on; networkFetch(ctx) is the way out.
+    const fetching = await lint({
+      "index.ts": `async function ping(url) { return fetch(url); }\n${CLEAN}`,
+    });
+    assert.deepEqual(rules(fetching), ["network/raw-fetch"]);
+    const handedOn = await lint({
+      "index.ts": `const transport = { fetch: globalThis.fetch };\n${CLEAN}`,
+    });
+    assert.deepEqual(rules(handedOn), ["network/raw-fetch"]);
+    const throughNetwork = await lint({
+      "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\nasync function ping(ctx, url) { return networkFetch(ctx)(url); }\n${CLEAN}`,
+    });
+    assert.deepEqual(rules(throughNetwork), []);
+    // A fetch the code binds itself is its own, not the global one.
+    for (const own of [
+      "async function ping(ctx, url) { const fetch = networkFetch(ctx); return fetch(url); }",
+      "async function ping({ fetch }, url) { return fetch(url); }",
+      "function fetch(url) { return url; }\nconst pinged = fetch('x');",
+    ]) {
+      const report = await lint({
+        "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\n${own}\n${CLEAN}`,
+      });
+      assert.deepEqual(rules(report), [], own);
+    }
+    const allowed = await lint({
+      "index.ts": `// codemode-lint-allow network/raw-fetch: a default the plugin never uses\nconst fallback = (u) => fetch(u);\n${CLEAN}`,
+    });
+    // Allowed with a reason: a warning that says why, not an error.
+    assert.deepEqual(rules(allowed, "error"), []);
+    assert.deepEqual(rules(allowed, "warning"), ["network/raw-fetch"]);
     const named = await lint({
       "index.ts":
         'const NAME = "orders";\nexport default { name: NAME, version: "1", actions: build() };\n',
@@ -192,12 +223,123 @@ describe("lintPackage", () => {
     assert.equal(named.plugins[0]?.name, "orders");
   });
 
+  it("network/raw-fetch: a fetch bound only in another scope is still the global one", async () => {
+    const raw = async (source: string) =>
+      rules(
+        await lint({
+          "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\n${source}\n${CLEAN}`,
+        }),
+      );
+    for (const source of [
+      // A sibling block's binding does not reach the call.
+      "function a(ctx) { const fetch = networkFetch(ctx); return fetch; }\nfunction b(url) { return fetch(url); }",
+      "function a(ctx) { { const fetch = networkFetch(ctx); } return fetch('x'); }",
+      // Another function's parameter does not either.
+      "function a(fetch) { return fetch; }\nconst b = (u) => fetch(u);",
+      // Nor a nested function's var, which belongs to that function.
+      "function a(ctx) { function b() { var fetch = networkFetch(ctx); } return fetch('x'); }",
+      "function a(ctx) { const b = () => { if (ctx) { var fetch = networkFetch(ctx); } }; return fetch('x'); }",
+      // The global reached through the window or self, or called optionally.
+      "const b = (u) => window.fetch(u);",
+      "const b = (u) => self.fetch(u);",
+      "const b = (u) => fetch?.(u);",
+      // Taken out of the global object into a name declared earlier.
+      "let f;\n({ fetch: f } = self);",
+    ])
+      assert.deepEqual(await raw(source), ["network/raw-fetch"], source);
+    // Bound in an enclosing scope, exported, or as the parameter of an
+    // arrow, an object's method or a class's: its own.
+    for (const source of [
+      "function a(ctx) { const fetch = networkFetch(ctx); { return fetch('x'); } }",
+      // A var belongs to its whole function, or the module, not its block.
+      "function a(ctx, x) { if (x) { var fetch = networkFetch(ctx); } return fetch('x'); }",
+      "function a(ctx, xs) { for (const x of xs) { var fetch = networkFetch(ctx); } return fetch('x'); }",
+      "if (globalThis.ready) { var fetch = (u) => u; }\nconst b = fetch('x');",
+      "export const fetch = (u) => u;\nconst b = fetch('x');",
+      "const b = (fetch, u) => fetch(u);",
+      "const b = { async ping({ fetch }, u) { return fetch(u); } };",
+      "class B { get(fetch, u) { return fetch(u); } }",
+      // A loop's, a catch clause's or a switch case's declaration, a
+      // function or class expression's own name, a class declaration.
+      "function a(fetchers) { for (const fetch of fetchers) fetch('x'); }",
+      "function a(n) { for (let fetch = n; fetch; fetch--) n++; }",
+      "try { a(); } catch (fetch) { b(fetch); }",
+      "function a(x) { switch (x) { case 1: const fetch = (u) => u; return fetch('x'); } }",
+      "const a = function fetch(u) { return u ? fetch() : u; };",
+      "class fetch {}\nconst a = new fetch();",
+      // A local named like the global object is not it.
+      "function a(ctx) { const self = { fetch: networkFetch(ctx) }; return self.fetch('x'); }",
+    ])
+      assert.deepEqual(await raw(source), [], source);
+  });
+
+  it("network/raw-fetch: the global fetch handed on by its bare name is the global one, wherever it goes", async () => {
+    const raw = async (source: string) =>
+      lint({
+        "index.ts": `import { networkFetch } from "@shiftlabs/codemode";\n${source}\n${CLEAN}`,
+      });
+    for (const source of [
+      // Aliased, then called: the same global fetch.
+      "const f = fetch;\nconst b = (u) => f(u);",
+      // Handed to a client, shorthand or not.
+      "const transport = { fetch };",
+      "const transport = { fetch: fetch };",
+      // Called or bound through Function.prototype, or applied by Reflect.
+      "const b = (u) => fetch.call(null, u);",
+      "const g = fetch.bind(globalThis);",
+      "const b = (u) => Reflect.apply(fetch, null, [u]);",
+      // Passed as an argument.
+      "const client = makeClient(fetch);",
+      // Under a cast or an assertion, or reached through a cast global.
+      "const b = (u) => (fetch as typeof globalThis.fetch)(u);",
+      "const b = (u) => fetch!(u);",
+      "const b = (u) => (globalThis as any).fetch(u);",
+      // Taken out of the global object, by its name or another.
+      "const { fetch } = globalThis;",
+      "const { fetch: f } = window as any;",
+      "function send({ fetch } = globalThis) { return fetch; }",
+      // Two uses on one line are one place.
+      "const g = fetch(fetch);",
+      // Checked for, then used.
+      "const g = typeof fetch === 'function' ? fetch : undefined;",
+    ]) {
+      const report = await raw(source);
+      assert.deepEqual(rules(report), ["network/raw-fetch"], source);
+      // The finding names the line the global is handed on at, after the
+      // import, once.
+      assert.equal(report.findings[0]?.line, 2, source);
+      assert.equal(report.findings[0]?.locations?.length, 1, source);
+    }
+    // A name that is only a key, a method or a type, or a fetch the code
+    // binds itself, is not the global one.
+    for (const source of [
+      "const o = { fetch(u) { return u; } };\nconst p = o.fetch('x');",
+      "class C { fetch(u) { return u; } }",
+      "class D { fetch = (u) => u; }",
+      "type F = typeof fetch;\ninterface T { fetch: F }",
+      "function a(ctx) { const fetch = networkFetch(ctx); return { fetch }; }",
+      // The way to hand a client the call's network.
+      "function a(ctx) { return makeClient({ fetch: networkFetch(ctx) }); }",
+      "const ctx = {};\nconst b = (u) => ctx.network.fetch(u);",
+      // Another module's fetch, under its own name or another.
+      "import { fetch as undiciFetch } from 'undici';\nconst b = (u) => undiciFetch(u);",
+      "const own = (u) => u;\nexport { own as fetch };",
+      // Asking whether the global is there sends nothing.
+      "const has = typeof fetch === 'function';",
+      "if (!globalThis.fetch) throw new Error('needs fetch');",
+    ])
+      assert.deepEqual(rules(await raw(source)), [], source);
+  });
+
   it("reads every base URL a credential's targets can be, a function of the config included", async () => {
-    assert.ok(httpsBase("https://x.example/", "a").startsWith("https://"));
-    assert.throws(() => httpsBase("http://x.example/", "a"));
-    assert.deepEqual(CODEMODE_URL_BUILDERS, { httpsBase: "https://*" });
+    assert.ok(configBase("https://x.example/", "a").startsWith("https://"));
+    // An http URL only ever comes from a connection's config, never from
+    // the plugin's source, and the transport refuses to send it unless the
+    // connection's network secures the hop: the builder adds no http.
+    assert.equal(configBase("http://x.example/", "a"), "http://x.example/a");
+    assert.deepEqual(CODEMODE_URL_BUILDERS, { configBase: "https://*" });
     const credential = (targets: string, before = "") =>
-      `import { staticCredential, httpsBase, credentialJson } from "@shiftlabs/codemode";\n${before}\nconst credential = staticCredential({ id: "orders", auth: { kind: "bearer" }, local: { secret: "apiKey" }, targets: ${targets} });\nexport default function orders(rl) { rl.setName("orders"); rl.setCredential(credential); rl.registerAction("order.list", { access: "read", description: "List.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: (i, ctx) => credentialJson(ctx, credential, "orders", { target: "api", path: "o" }) }); }\n`;
+      `import { staticCredential, configBase, credentialJson } from "@shiftlabs/codemode";\n${before}\nconst credential = staticCredential({ id: "orders", auth: { kind: "bearer" }, local: { secret: "apiKey" }, targets: ${targets} });\nexport default function orders(rl) { rl.setName("orders"); rl.setCredential(credential); rl.registerAction("order.list", { access: "read", description: "List.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: (i, ctx) => credentialJson(ctx, credential, "orders", { target: "api", path: "o" }) }); }\n`;
     const read = async (targets: string, before?: string) =>
       lint({ "index.ts": credential(targets, before) });
     const HOST_TARGET =
@@ -206,10 +348,10 @@ describe("lintPackage", () => {
     const REGIONS =
       'const REGIONS = { us: { api: "https://us.example/" }, eu: { api: "https://eu.example/" } };';
     const helper =
-      'function api(config) { const prefix = config.v4 ? "api/" : ""; return { baseUrl: httpsBase(config.url, prefix) }; }';
+      'function api(config) { const prefix = config.v4 ? "api/" : ""; return { baseUrl: configBase(config.url, prefix) }; }';
     for (const [targets, before] of [
       [HOST_TARGET, ""],
-      ['(config) => ({ api: { baseUrl: httpsBase(config.url, "v1/") } })', ""],
+      ['(config) => ({ api: { baseUrl: configBase(config.url, "v1/") } })', ""],
       [
         "(config) => ({ api: { baseUrl: REGIONS[config.region].api } })",
         REGIONS,
@@ -795,6 +937,13 @@ describe("lintPackage", () => {
         report.findings[0]?.message ?? "",
         /BASE_URL|TOKEN_URL/,
       );
+      // Asking whether it is set is not reading it.
+      const checked = await lint({
+        "index.ts": actionDoing(
+          "if (!process.env.ORDERS_API_TOKEN) throw new Error('set it'); return [];",
+        ),
+      });
+      assert.deepEqual(rules(checked), []);
     });
   });
 

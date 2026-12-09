@@ -2,7 +2,7 @@
  * The plugin side of the credential broker, public to every plugin —
  * bundled or custom: one declaration factory for static keys, one stored
  * shape each for OAuth and cookie methods, one way to turn public config
- * into an HTTPS target, one request path.
+ * into a target's base URL, one request path.
  */
 
 import * as t from "typebox";
@@ -197,16 +197,19 @@ export function staticCredential(
 }
 
 /**
- * An HTTPS base URL from public config, with `path` appended beneath it.
- * Anything else — plain HTTP, embedded credentials, a query or fragment —
- * is invalid_credentials: the connection cannot be signed as configured.
+ * A base URL from public config, with `path` appended beneath it. An
+ * https URL, or an http one, which the transport sends only to this
+ * machine or through a network that secures the hop to its host
+ * (`insecure_transport` otherwise). Anything else — another scheme,
+ * embedded credentials, a query or fragment — is invalid_credentials: the
+ * connection cannot be signed as configured.
  */
-export function httpsBase(value: unknown, path: string): string {
+export function configBase(value: unknown, path: string): string {
   try {
     if (typeof value !== "string") throw new Error();
     const url = new URL(value);
     if (
-      url.protocol !== "https:" ||
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
       url.username ||
       url.password ||
       url.search ||

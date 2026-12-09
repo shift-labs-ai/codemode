@@ -6,6 +6,7 @@ import {
   credentialOk,
   downloadResource,
   grantSchema,
+  networkFetch,
   type OAuth2Definition,
   pathSegment,
 } from "@shiftlabs/codemode";
@@ -158,7 +159,7 @@ export async function blockContent(
     };
   const response = await downloadResource(link, {
     allowedOrigins: [...origins],
-    fetch: globalThis.fetch,
+    fetch: networkFetch(ctx),
     maxResponseBytes: 8 * 1024 * 1024,
   });
   if (!response.ok)

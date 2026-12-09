@@ -1,4 +1,8 @@
-import { type CodemodePluginAPI, pathSegment } from "@shiftlabs/codemode";
+import {
+  type CodemodePluginAPI,
+  networkFetch,
+  pathSegment,
+} from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
   AUDIO_VIDEO_MEDIA_TYPES,
@@ -100,6 +104,7 @@ export function registerTranscriptionActions(rl: CodemodePluginAPI) {
       });
 
       await putThroughGrant(
+        ctx,
         created.upload,
         fields.path,
         contentType,
@@ -250,7 +255,7 @@ export function registerTranscriptionActions(rl: CodemodePluginAPI) {
         return { format, ...grant };
       }
 
-      const response = await fetch(grant.download.url, {
+      const response = await networkFetch(ctx)(grant.download.url, {
         method: grant.download.method,
       });
       if (!response.ok) {

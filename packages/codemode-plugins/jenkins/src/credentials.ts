@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The username and per-user API token, sent as HTTP Basic to the
@@ -10,7 +10,7 @@ export const jenkinsCredential = staticCredential({
   local: { username: "username", password: "apiToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl, ""),
+      baseUrl: configBase(config.baseUrl, ""),
       methods: ["GET", "POST"],
     },
   }),

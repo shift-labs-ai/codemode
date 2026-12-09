@@ -38,7 +38,7 @@ async function authJson(
   body: unknown,
   extra: Record<string, string> = {},
 ): Promise<Record<string, unknown>> {
-  return http(AUTH, path, {
+  return http(ctx, AUTH, path, {
     method: "POST",
     web: false,
     body,
@@ -51,7 +51,7 @@ async function authForm(
   body: Record<string, unknown>,
   extra: Record<string, string> = {},
 ): Promise<Record<string, unknown>> {
-  return http(AUTH, "/v1/wauth2/access_token", {
+  return http(ctx, AUTH, "/v1/wauth2/access_token", {
     method: "POST",
     web: false,
     body: formEncode(body),
@@ -354,7 +354,7 @@ async function startEmailConfirmation(
   await ctx.updateConnection({ pendingConfirmationToken: token });
   // codemode-lint-allow credential/by-hand: Wolt's emailed step-up confirmation is part of signing in, before any credential exists
   const bearer = { authorization: `Bearer ${token}` };
-  const status = await http(AUTH, "/v1/access_confirmation/status", {
+  const status = await http(ctx, AUTH, "/v1/access_confirmation/status", {
     method: "POST",
     web: false,
     body: {
@@ -371,7 +371,7 @@ async function startEmailConfirmation(
     },
     headers: { ...clientHeaders(cfgOf(ctx)), ...bearer },
   }).catch(() => ({}) as Record<string, unknown>);
-  await http(AUTH, "/v1/access_confirmation/email", {
+  await http(ctx, AUTH, "/v1/access_confirmation/email", {
     method: "POST",
     web: false,
     body: "",
@@ -402,7 +402,7 @@ export async function submitConfirmation(ctx: ActionContext, code: string) {
     throw new Error(
       "wolt: no confirmation in progress — account.submitCode reports when one is needed",
     );
-  await http(AUTH, "/v1/access_confirmation/email/submit", {
+  await http(ctx, AUTH, "/v1/access_confirmation/email/submit", {
     method: "POST",
     web: false,
     body: { code },

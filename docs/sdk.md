@@ -43,6 +43,7 @@ This registers one plugin, keeps its connection in memory, and runs the code in 
 | `connections` | Initial connections, kept in process memory |
 | `connectionProvider` | A host implementation that resolves connections per call. Cannot be combined with `connections` |
 | `credentialBroker` | Signs requests in the host for plugins that declare their credential |
+| `networks` | The networks a connection may send its traffic through, by name. See [Send traffic through a network](#send-traffic-through-a-network) |
 | `onAction` | Observes every action call |
 | `timeoutMs`, `memoryLimitBytes` | Default limits for each run: 30 seconds and 64 MB |
 | `maxRunsPerWorker` | Runs one worker serves before it is replaced. The default is 500 |
@@ -225,6 +226,7 @@ It registers the project's plugin files, packages, and MCP servers when the proj
 | `mcp` | An `McpManager` to load MCP servers with, or `false` to load none. The caller closes a manager it passes, and registers a server again when its tools change |
 | `binaries` | A `BinaryManager` that keeps the binaries plugins declare. The default keeps them in `bin` in `userDir` |
 | `spawnHook` | Decides how each command an action starts is launched. See [Shape how commands start](#shape-how-commands-start) |
+| `networks` | The networks the project's connections may send their traffic through, by name. See [Send traffic through a network](#send-traffic-through-a-network) |
 
 See [Supply trust from a host](security.md#supply-trust-from-a-host).
 
@@ -286,6 +288,34 @@ A broker follows these rules:
 - **Sign with what you loaded.** Take the selection from `plugin.credential(config)` on the plugin definition the host loaded itself: its types, targets, token endpoints, scopes, application and roles. Never take any of it from the plugin's process.
 - **Do the signing with the same primitives.** `CredentialRegistry` validates and holds types; `CredentialTransport` signs, renews and stores against a `CredentialBinding` (type, method, a `ConnectionHandle`, identity, application, resource owner, JWT identity, AWS role). Its options are the egress `fetch` (enforce DNS and IP policy there), `timeoutMs` (default 20 s), `maxRequestBytes` (1 MiB), `maxResponseBytes` (8 MiB), and the ceilings a target may raise them to: `maxTargetTimeoutMs` (10 min) and `maxTargetResponseBytes` (256 MiB).
 - **Run the consent.** `buildAuthUrl`, `generatePKCE` and `exchangeAuthCode` drive the authorization-code flow for a plugin's `setOAuth` config where `runOAuth`'s local callback server cannot run; `buildOAuth2AuthorizationUrl`, `exchangeOAuth2Code`, `refreshOAuth2Token`, `acquireOAuth2ClientToken`, `acquireOAuth2PasswordToken` and `acquireOAuth2JwtToken` are the protocol primitives under them.
+- **Send on the call's network.** The broker hears the network the call's connection names (`network`), and sends through that network's `fetch`, with its `secures` as the transport's `secures` option.
+
+## Send traffic through a network
+
+Every HTTP request an action makes, and every TCP stream it opens, goes through the `Network` its connection names. A connection names one in `network`, which the host sets, never the plugin. A connection that names none goes through `internet`: this process's own `fetch` and `net.connect`, unless the host passes its own under that name. A name the host has not configured refuses the call before anything is sent, so traffic meant for a private network never falls back to the internet.
+
+```typescript
+import { tailscale, installTailscale } from "@shiftlabs/codemode-tailscale";
+
+const ops = tailscale({
+  dir: "/var/lib/agent/tailnet", // mode 0700, owned by this user
+  authKey: secrets.tailscaleAuthKey, // an OAuth client's secret or an auth key
+  tags: ["tag:agent-ops"],
+  programs: () => installTailscale(binaries),
+});
+
+const codemode = Codemode.create({
+  plugins,
+  connections: [
+    { name: "grafana", plugin: "grafana", network: "ops", config: { baseUrl: "http://grafana:3000" } },
+  ],
+  networks: { ops },
+});
+```
+
+A `Network` has `fetch`, `dial(host, port, { signal })` for a TCP stream (a database's protocol), and optionally `secures(url)`, which may answer a promise once the network has looked. An action reaches it as `networkOf(ctx)`, which is `ctx.network`, or this process's own outside a call the engine dispatched; `networkFetch(ctx)` is its `fetch`. Signed requests go through it too. Plain `http` is sent only to this machine or to a host the network says it `secures`, such as a tailnet device, which Tailscale encrypts end to end; anywhere else it is refused as `insecure_transport` before anything is sent. A network that refuses a host throws `NetworkRefused`, whose message reaches the caller as it is. The host owns its networks and closes them.
+
+A network carries HTTP and TCP streams. Two things leave without it: a socket target's websocket (Steel's browser connection), which a host keeping the credential relays itself (`socketUrl`), and the programs a host capability starts (`codemode-bash`, `codemode-node`, `codemode-powershell`, `codemode-duckdb`), which use this machine's own connection. Keep both away from an agent whose traffic must stay on a private network.
 
 ## Observe action calls
 

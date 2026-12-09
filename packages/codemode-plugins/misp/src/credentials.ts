@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A MISP automation key, sent raw in the Authorization header to the
@@ -10,7 +10,7 @@ export const mispCredential = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl, ""),
+      baseUrl: configBase(config.baseUrl, ""),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

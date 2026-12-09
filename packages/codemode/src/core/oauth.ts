@@ -14,8 +14,9 @@
  *
  *      - `generatePKCE()` — S256 verifier + challenge
  *      - `buildAuthUrl(config, opts)` — assemble the consent URL
- *      - `exchangeAuthCode(config, opts)` — POST to the token
- *        endpoint, get back tokens
+ *      - `exchangeAuthCode(config, opts, options?)` — POST to the
+ *        token endpoint, through the host's `fetch` when given, get
+ *        back tokens
  *
  *    The caller orchestrates: generates state + PKCE, builds the
  *    URL, shows it to the user, receives the code back however it
@@ -37,7 +38,11 @@ import {
   exchangeOAuth2Code,
 } from "../auth/oauth2.js";
 import { isLoopbackHost } from "../auth/token.js";
-import type { OAuth2Definition, OAuthTokens } from "../auth/types.js";
+import type {
+  OAuth2Definition,
+  OAuthRuntimeOptions,
+  OAuthTokens,
+} from "../auth/types.js";
 import type { OAuthConfig } from "../plugin/types.js";
 import { environment } from "../utils/deprecation.js";
 import { MAX_TIMEOUT_MS } from "../utils/timers.js";
@@ -214,24 +219,31 @@ export function buildAuthUrl(
 
 /**
  * Exchange an authorization code using the shared OAuth2 protocol runtime.
- * Refresh tokens and expiry are optional provider capabilities.
+ * Refresh tokens and expiry are optional provider capabilities. `options`
+ * are the runtime's: a host passes its own `fetch` to decide where the
+ * token URL may be reached, as for every other token request.
  */
 export async function exchangeAuthCode(
   config: OAuthConfig,
   opts: ExchangeCodeOptions,
+  options: OAuthRuntimeOptions = {},
 ): Promise<OAuthTokens> {
   const protocol = definition(config);
   if (
     config.publicClient ? opts.clientSecret !== undefined : !opts.clientSecret
   )
     throw new AuthError("invalid_credentials");
-  return exchangeOAuth2Code(protocol, {
-    application: { clientId: opts.clientId, clientSecret: opts.clientSecret },
-    code: opts.code,
-    redirectUri: opts.redirectUri,
-    codeVerifier: opts.codeVerifier,
-    state: opts.state,
-  });
+  return exchangeOAuth2Code(
+    protocol,
+    {
+      application: { clientId: opts.clientId, clientSecret: opts.clientSecret },
+      code: opts.code,
+      redirectUri: opts.redirectUri,
+      codeVerifier: opts.codeVerifier,
+      state: opts.state,
+    },
+    options,
+  );
 }
 
 // ─── End-to-end CLI flow ─────────────────────────────────────────

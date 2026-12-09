@@ -3,9 +3,9 @@ import {
   type CredentialDeclaration,
   type CredentialTarget,
   type CredentialType,
+  configBase,
   configChoice,
   grantSchema,
-  httpsBase,
   staticCredential,
 } from "@shiftlabs/codemode";
 
@@ -14,7 +14,7 @@ import {
  * API, and is refused as invalid_credentials.
  */
 function myDomain(value: unknown, path: string): string {
-  const url = httpsBase(value, path);
+  const url = configBase(value, path);
   if (/\.lightning\.force\.com$/i.test(new URL(url).hostname))
     throw new AuthError("invalid_credentials");
   return url;

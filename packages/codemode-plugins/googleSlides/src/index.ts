@@ -285,7 +285,7 @@ export default function googleSlides(rl: CodemodePluginAPI) {
       if (!p.savePath && !p.download) return res;
 
       // contentUrl is a signed Google URL — fetch without auth headers.
-      const imgRes = await googleDownload(res.contentUrl);
+      const imgRes = await googleDownload(ctx, res.contentUrl);
       if (!imgRes.ok) {
         throw new Error(
           `googleSlides: thumbnail fetch failed (HTTP ${imgRes.status})`,

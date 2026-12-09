@@ -15,7 +15,7 @@ Put the module in a `plugins` folder. Codemode loads `.codemode/plugins/` from a
 The module default-exports a function that receives the plugin API and registers actions:
 
 ```typescript
-import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import { type CodemodePluginAPI, networkFetch } from "@shiftlabs/codemode";
 import * as t from "typebox";
 
 export default function weather(rl: CodemodePluginAPI) {
@@ -32,12 +32,12 @@ export default function weather(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute({ latitude, longitude }) {
+    async execute({ latitude, longitude }, ctx) {
       const url = new URL("https://api.open-meteo.com/v1/forecast");
       url.searchParams.set("latitude", String(latitude));
       url.searchParams.set("longitude", String(longitude));
       url.searchParams.set("current", "temperature_2m");
-      const response = await fetch(url);
+      const response = await networkFetch(ctx)(url);
       if (!response.ok)
         throw new Error(`weather: request failed (HTTP ${response.status})`);
       return response.json();
@@ -46,7 +46,7 @@ export default function weather(rl: CodemodePluginAPI) {
 }
 ```
 
-Codemode loads the file directly, with no build step. The imports of `@shiftlabs/codemode` and `typebox` resolve to the copies codemode itself uses, so the plugin folder needs no `node_modules`.
+`networkFetch(ctx)` sends the request through the network the host chose for the connection, the internet unless it says otherwise. Codemode loads the file directly, with no build step. The imports of `@shiftlabs/codemode` and `typebox` resolve to the copies codemode itself uses, so the plugin folder needs no `node_modules`.
 
 Call the action:
 
@@ -84,6 +84,7 @@ Return a file's path instead of large or binary content. `writeOutputFile(prefix
 | `ctx.connection` | The resolved connection, with its `config` |
 | `ctx.context` | A value the host passed to `execute()` for this run, invisible to the calling code |
 | `ctx.credentials` | The host's request signer, when the host keeps credentials outside this process |
+| `ctx.network` | The network the connection's traffic goes through: its `fetch` (`networkFetch(ctx)`) and `dial(host, port)` for a TCP stream (`networkOf(ctx).dial`). Every request and connection the action makes itself goes through it. See [Send traffic through a network](sdk.md#send-traffic-through-a-network) |
 | `ctx.signal` | An `AbortSignal` that fires when the run that made the call ends. Pass it to work that should stop with the run |
 | `ctx.outputDir` | Where the host keeps output files, when it names a place. Write large or binary output there with `writeOutputFile()` and return the path |
 | `ctx.maxOutputBytes` | How much the host lets an action hold in memory and hand back, 8 MiB by default. Pass it to `runShell`, or keep what is past it in a file |
@@ -148,7 +149,7 @@ export default function orders(rl: CodemodePluginAPI) {
 }
 ```
 
-The declaration states what the secret is, how it is placed, and the HTTPS targets that may receive it. Codemode refuses any request outside those targets. A host that keeps credentials elsewhere signs the same requests without the plugin changing.
+The declaration states what the secret is, how it is placed, and the targets that may receive it. Codemode refuses any request outside those targets. A host that keeps credentials elsewhere signs the same requests without the plugin changing.
 
 [Credentials](credentials.md) covers every kind of declaration, including OAuth, AWS, and cookie sessions. [Credentials Reference](credentials-reference.md) lists the request and error helpers.
 
@@ -305,7 +306,7 @@ codemode lint ./orders
 
 `codemode lint` reads a plugin folder or package and never runs it: it reads `package.json`, every file the package ships, and the syntax tree of its source. Any package can be checked on any machine. It exits with 1 when any finding is an error.
 
-A value is followed to where it is written: through constants, imports and re-exports, properties of objects, spreads, both branches of a condition, every member of a union, every element a `for … of` loop gives its variable, and helpers whose body returns it. An input built as `t.Object(fields, STRICT)` with `STRICT` imported from another file is judged as closed. Codemode's own building blocks are known: an action from `shellRunAction` is a closed `write` action, and a base URL from `httpsBase` is `https`. A credential's `targets` may be a function of the config; each base URL is judged by every value it can take, and a part the config fills reads as `*`, as in `https://*.zendesk.com/`. An action registered under a name the code computes is still checked, its name read as `*` (`` `${resource}.create` `` is `*.create`). An import that leaves the package, such as a monorepo's shared folder, is followed to read names only; that file is not checked as the package's code. What cannot be followed is listed under `lint/unresolved`.
+A value is followed to where it is written: through constants, imports and re-exports, properties of objects, spreads, both branches of a condition, every member of a union, every element a `for … of` loop gives its variable, and helpers whose body returns it. An input built as `t.Object(fields, STRICT)` with `STRICT` imported from another file is judged as closed. Codemode's own building blocks are known: an action from `shellRunAction` is a closed `write` action, and a base URL from `configBase` reads as `https`: an `http` one comes only from a connection's config, and is refused when sent unless the connection's network secures the hop. A credential's `targets` may be a function of the config; each base URL is judged by every value it can take, and a part the config fills reads as `*`, as in `https://*.zendesk.com/`. An action registered under a name the code computes is still checked, its name read as `*` (`` `${resource}.create` `` is `*.create`). An import that leaves the package, such as a monorepo's shared folder, is followed to read names only; that file is not checked as the package's code. What cannot be followed is listed under `lint/unresolved`.
 
 A plugin passes when each person's login comes from their connection and reaches the API through the credential helpers, as [Authenticate requests](#authenticate-requests) describes. That is what lets every person use their own account.
 
@@ -322,6 +323,7 @@ A plugin passes when each person's login comes from their connection and reaches
 | `source/secret` | error | A key, token, private key or session is written in a file of the package, data files included |
 | `source/subprocess` | error | The code starts programs through `child_process`, `Bun.spawn` or a wrapper such as `execa`, instead of [`runProgram`](#run-a-program), or [`runShell` or `shellRunAction`](#run-a-shell-command) |
 | `source/tls-disabled` | error | The code turns TLS certificate verification off |
+| `network/raw-fetch` | error | The code calls the global `fetch`, or hands it on (`const f = fetch`, `{ fetch }`, `globalThis.fetch`, `const { fetch } = globalThis`), instead of `networkFetch(ctx)`, the network the host chose for the connection. A `fetch` the code binds itself is its own. Every place is listed |
 | `package/executable` | error | The package ships a program or native module instead of declaring it under [`codemode.binaries`](binaries.md) |
 | `package/install-script`, `package/host-module-dependency` | error | `package.json` has an install script, or lists codemode or typebox as a dependency |
 | `name/reserved` | warning | The plugin takes a bundled plugin's name, so it replaces that plugin and receives the accounts connected for it |

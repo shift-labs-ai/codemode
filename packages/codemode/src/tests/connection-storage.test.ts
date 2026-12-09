@@ -185,6 +185,30 @@ describe("coordinated config storage", () => {
     assert.equal(readFileSync(path, "utf8"), text);
   });
 
+  it("refuses a connection whose owner or network is not a name", async () => {
+    mkdirSync(join(dir, ".codemode"));
+    for (const field of [{ owner: 7 }, { network: ["ops"] }]) {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          connections: [{ name: "a", plugin: "probe", config: {}, ...field }],
+        }),
+      );
+      assert.throws(() => loadConfig(), {
+        message: "Invalid connection file: malformed or duplicate connection",
+      });
+    }
+    writeFileSync(
+      path,
+      JSON.stringify({
+        connections: [
+          { name: "a", plugin: "probe", config: {}, network: "ops" },
+        ],
+      }),
+    );
+    assert.equal(loadConfig().connections[0]?.network, "ops");
+  });
+
   it("accepts settings-only config files with no shared default connection array", async () => {
     mkdirSync(join(dir, ".codemode"));
     writeFileSync(path, JSON.stringify({ timeoutMs: 7 }));

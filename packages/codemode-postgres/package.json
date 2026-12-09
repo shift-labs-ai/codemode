@@ -1,0 +1,52 @@
+{
+  "name": "@shiftlabs/codemode-postgres",
+  "version": "0.1.0",
+  "description": "Query PostgreSQL from codemode, through the network the connection names",
+  "type": "module",
+  "keywords": [
+    "codemode-plugin",
+    "postgres",
+    "postgresql",
+    "sql",
+    "database"
+  ],
+  "codemode": {
+    "plugins": [
+      "./src/index.ts"
+    ]
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bun test tests --timeout 30000",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shift-labs-ai/codemode.git",
+    "directory": "packages/codemode-postgres"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "pg": "8.16.3",
+    "pg-cursor": "2.15.3"
+  },
+  "peerDependencies": {
+    "@shiftlabs/codemode": ">0.48.0",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@shiftlabs/codemode": "workspace:*",
+    "@types/bun": "^1.2.17",
+    "@types/node": "^25.5.0",
+    "@types/pg": "^8.15.5",
+    "@types/pg-cursor": "2.7.2",
+    "typebox": "^1.1.35",
+    "typescript": "^5.8.0"
+  }
+}

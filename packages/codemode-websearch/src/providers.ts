@@ -4,7 +4,7 @@
  * pure functions; the plugin sends the request.
  */
 
-import { httpsBase, type RoutedProvider } from "@shiftlabs/codemode";
+import { configBase, type RoutedProvider } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
   BRAVE_COUNTRIES,
@@ -56,8 +56,10 @@ export interface SearchResult {
 /** A search API: where it is, where its key goes, and how a search reads to and from it. */
 export interface SearchProvider extends RoutedProvider {
   /**
-   * The HTTPS address the key may be sent beneath, ending in `/`: fixed, or
-   * from the connection's config.
+   * The address the key may be sent beneath, ending in `/`: a fixed https
+   * one, or one from the connection's config, whose plain http the
+   * transport sends only to this machine or through a network that
+   * secures it.
    */
   baseUrl: string | ((config: Readonly<Record<string, unknown>>) => string);
   /** Connection fields of the provider's own, beside its key. */
@@ -341,13 +343,13 @@ export const firecrawl: SearchProvider = {
   name: "firecrawl",
   env: "FIRECRAWL_API_KEY",
   key: { header: "Authorization", prefix: "Bearer " },
-  baseUrl: (config) => httpsBase(config.firecrawlUrl ?? FIRECRAWL, "v2/"),
+  baseUrl: (config) => configBase(config.firecrawlUrl ?? FIRECRAWL, "v2/"),
   method: "POST",
   fields: {
     firecrawlUrl: t.Optional(
       t.String({
         env: "FIRECRAWL_URL",
-        description: `A Firecrawl of your own, by its HTTPS address. The default is ${FIRECRAWL}`,
+        description: `A Firecrawl of your own, by its address: https, or http on this machine or through a network that secures it. The default is ${FIRECRAWL}`,
       }),
     ),
   },

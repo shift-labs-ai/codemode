@@ -1,4 +1,4 @@
-import type { CodemodePluginAPI } from "@shiftlabs/codemode";
+import { type CodemodePluginAPI, networkFetch } from "@shiftlabs/codemode";
 import * as t from "typebox";
 
 export default function openThesaurus(rl: CodemodePluginAPI) {
@@ -23,7 +23,7 @@ export default function openThesaurus(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const url = new URL("https://www.openthesaurus.de/synonyme/search");
       url.searchParams.set("q", p.text as string);
@@ -38,7 +38,7 @@ export default function openThesaurus(rl: CodemodePluginAPI) {
       ]) {
         if (p[key]) url.searchParams.set(key, "true");
       }
-      const res = await fetch(url.toString(), {
+      const res = await networkFetch(ctx)(url.toString(), {
         headers: { "User-Agent": "codemode" },
       });
       if (!res.ok)

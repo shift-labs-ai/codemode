@@ -211,6 +211,7 @@ export default function microsoftFiles(rl: CodemodePluginAPI): void {
         `${driveBase(ctx)}/items/${pathSegment(p.id)}`,
       );
       const { bytes } = await microsoftDownload(
+        ctx,
         NAME,
         meta["@microsoft.graph.downloadUrl"],
         downloadTo(NAME, p.savePath),

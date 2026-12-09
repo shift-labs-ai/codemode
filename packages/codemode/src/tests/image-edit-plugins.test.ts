@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, it } from "node:test";
+import { after, afterEach, describe, it } from "node:test";
 import googleImage from "../../../codemode-plugins/googleImage/src/index.js";
 import openai from "../../../codemode-plugins/openai/src/index.js";
 import recraft from "../../../codemode-plugins/recraft/src/index.js";
@@ -28,6 +28,7 @@ const PNG_1X1 = Buffer.from(
 const dir = mkdtempSync(join(tmpdir(), "image-edit-test-"));
 const sourcePath = join(dir, "source.png");
 writeFileSync(sourcePath, PNG_1X1);
+after(() => rmSync(dir, { recursive: true, force: true }));
 
 function makePlugin(
   name: string,
@@ -611,6 +612,58 @@ describe("replicate image.edit", () => {
       ),
     );
     assert.equal(result.images.length, 1);
+  });
+
+  it("writes an output answered inline as a data: URL, its scheme in any case, from the URL itself, fetching nothing for it", async () => {
+    const action = getAction(makePlugin("replicate", replicate), "image.edit");
+    const fetched: string[] = [];
+    stubFetch(async (input: RequestInfo | URL) => {
+      fetched.push(String(input));
+      return Response.json({
+        status: "succeeded",
+        output: `DATA:image/png;base64,${B64_RESULT}`,
+        urls: { get: "https://api.replicate.com/v1/predictions/p1" },
+      });
+    });
+
+    const result = (await action.execute(
+      { prompt: "remove the cat", imagePath: sourcePath, saveDir: dir },
+      ctx({ apiToken: "rep-test" }),
+    )) as { images: Array<{ path: string; mimeType: string }> };
+
+    assert.deepEqual(readFileSync(result.images[0].path), PNG_1X1);
+    assert.equal(result.images[0].mimeType, "image/png");
+    assert.equal(fetched.length, 1);
+  });
+
+  it("names inline output it cannot read as inline media, never by its URL, and keeps the outputs it can", async () => {
+    const action = getAction(makePlugin("replicate", replicate), "image.edit");
+    const answer = (output: string[]) =>
+      stubFetch(async () =>
+        Response.json({
+          status: "succeeded",
+          output,
+          urls: { get: "https://api.replicate.com/v1/predictions/p1" },
+        }),
+      );
+    const input = { prompt: "p", imagePath: sourcePath, saveDir: dir };
+    answer([`data:image/png;base64,${B64_RESULT}`, "data:image/png;base64,"]);
+    const partly = (await action.execute(
+      input,
+      ctx({ apiToken: "rep-test" }),
+    )) as { images: unknown[]; failures: unknown[] };
+    assert.equal(partly.images.length, 1);
+    assert.deepEqual(partly.failures, [
+      { url: "inline media", reason: "replicate: empty inline media" },
+    ]);
+    const secret = `data:text/plain;base64${"A".repeat(40)}`;
+    answer([secret]);
+    await assert.rejects(
+      () => action.execute(input, ctx({ apiToken: "rep-test" })),
+      (error: Error) =>
+        error.message.includes("inline media: replicate: malformed data URL") &&
+        !error.message.includes(secret),
+    );
   });
 
   it("sends array-valued image input when the key ends in _input", async () => {

@@ -1,3 +1,4 @@
+import { type ActionContext, networkFetch } from "@shiftlabs/codemode";
 import { obj, readBounded } from "../../_shared/provider.js";
 
 /**
@@ -88,6 +89,7 @@ interface HttpOptions {
 
 /** One unsigned request; redirects are refused, as for every other call. */
 export async function http(
+  ctx: ActionContext,
   host: string,
   path: string,
   opts: HttpOptions = {},
@@ -107,7 +109,7 @@ export async function http(
   if (payload && !merged["content-type"])
     merged["content-type"] = "application/json";
   const endpoint = endpointOf(host, path);
-  const res = await fetch(`https://${host}${path}`, {
+  const res = await networkFetch(ctx)(`https://${host}${path}`, {
     method,
     headers: merged,
     body: payload,

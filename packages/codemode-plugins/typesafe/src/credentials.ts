@@ -1,11 +1,12 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 const DEFAULT_BASE = "https://api.typesafe.ai";
 
 /**
  * A TypeSafe API key, sent as a bearer to the configured base's /v1/
- * endpoints. The base URL is public config, defaults to the hosted API,
- * and must be HTTPS.
+ * endpoints. The base URL is public config, defaults to the hosted API, and
+ * must be https, or plain http, which the transport sends only to this
+ * machine or through a network that secures it.
  */
 export const typesafeCredential = staticCredential({
   id: "typesafe",
@@ -17,7 +18,7 @@ export const typesafeCredential = staticCredential({
       typeof raw === "string" && raw.trim() ? raw.trim() : DEFAULT_BASE;
     return {
       api: {
-        baseUrl: httpsBase(base, "v1/"),
+        baseUrl: configBase(base, "v1/"),
         methods: ["GET", "POST"],
       },
     };

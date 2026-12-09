@@ -1,9 +1,10 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An application token that sends messages and a client token that reads
  * and deletes them, each in the X-Gotify-Key header on its own target of
- * the connection's HTTPS server.
+ * the connection's server: https, or plain http, which the transport sends
+ * only to this machine or through a network that secures it.
  */
 export const gotifyCredential = staticCredential({
   id: "gotify",
@@ -27,7 +28,7 @@ export const gotifyCredential = staticCredential({
   },
   local: { appToken: "appApiToken", clientToken: "clientApiToken" },
   targets: (config) => ({
-    app: { baseUrl: httpsBase(config.url, ""), methods: ["POST"] },
-    client: { baseUrl: httpsBase(config.url, ""), methods: ["GET", "DELETE"] },
+    app: { baseUrl: configBase(config.url, ""), methods: ["POST"] },
+    client: { baseUrl: configBase(config.url, ""), methods: ["GET", "DELETE"] },
   }),
 });

@@ -312,4 +312,54 @@ describe("Codemode.fromProject", () => {
     }
     assert.match(errors.join("\n"), /has the name of a bundled plugin/);
   });
+
+  it("sends a project connection's traffic through the network it names, which the host passes", async () => {
+    writeFileSync(
+      join(builtinDir, "gamma.js"),
+      `export default function gamma(api) {
+        api.setName("gamma");
+        api.registerAction("ping", {
+          execute: async (_input, ctx) => (await ctx.network.fetch("https://ops.test/")).text(),
+        });
+      }`,
+    );
+    writeCodemodeDir({
+      connections: [
+        { name: "gamma", plugin: "gamma", network: "ops", config: {} },
+      ],
+    });
+    const asked: string[] = [];
+    const ops = {
+      fetch: Object.assign(
+        async (...[input]: Parameters<typeof fetch>) => {
+          asked.push(String(input));
+          return new Response("through ops");
+        },
+        { preconnect: () => {} },
+      ),
+      dial: async () => {
+        throw new Error("not dialed");
+      },
+    };
+    const withNetwork = await Codemode.fromProject(tempDir, {
+      ...isolated(),
+      networks: { ops },
+    });
+    const without = await Codemode.fromProject(tempDir, isolated());
+    try {
+      const out = await withNetwork?.execute("return await gamma.ping()");
+      assert.equal(out?.result, "through ops");
+      assert.deepEqual(asked, ["https://ops.test/"]);
+      // Without it, the connection's network is one this host lacks.
+      const refused = await without?.execute("return await gamma.ping()");
+      assert.match(
+        String(refused?.error),
+        /network "ops", which this host has not configured/,
+      );
+      assert.equal(asked.length, 1);
+    } finally {
+      withNetwork?.dispose();
+      without?.dispose();
+    }
+  });
 });

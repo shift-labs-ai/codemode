@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-bash
 ```
 
-It needs a codemode newer than 0.46.0.
+It needs a codemode newer than 0.48.0.
 
 ## Run a command
 
@@ -78,4 +78,5 @@ codemode connection add bash --plugin bash --set cwd=/srv/app
 
 - A command sees the whole environment of the codemode process, unless the host's [`spawnHook`](../../docs/sdk.md#shape-how-commands-start) gives it another.
 - The action is labelled `write`, whatever the command does.
+- A command reaches the network through this machine's own connection, never the [network](../../docs/sdk.md#send-traffic-through-a-network) a host chose for a connection.
 - Windows is untested.

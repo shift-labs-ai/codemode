@@ -13,6 +13,8 @@ const messages = {
   request_failed: "Token request failed; provider outcome may be unknown",
   provider_rejected: "Provider rejected the token request",
   reconnect_required: "Credential is no longer valid; reconnect the account",
+  insecure_transport:
+    "Plain http is sent only to this machine or through a network that encrypts the connection to that host, such as Tailscale; use https",
 } as const;
 
 export type AuthErrorCode = keyof typeof messages;
@@ -28,4 +30,18 @@ export class AuthError extends Error {
     this.code = code;
     this.status = status;
   }
+}
+
+/**
+ * Whether a request failed before anything was sent: the transport
+ * refused plain http (`insecure_transport`), or the call's network refused
+ * the host (`NetworkRefused`, known by its name, so a driver built against
+ * another copy of codemode is recognized too). Every path that turns a
+ * failed send into an unknown outcome lets these through as they are.
+ */
+export function refusedBeforeSending(error: unknown): boolean {
+  return (
+    (error instanceof AuthError && error.code === "insecure_transport") ||
+    (error instanceof Error && error.name === "NetworkRefused")
+  );
 }

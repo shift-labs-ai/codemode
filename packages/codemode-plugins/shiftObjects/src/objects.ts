@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import {
   type CodemodePluginAPI,
+  networkFetch,
   pathSegment,
   presignedRequest,
   rangedDownload,
@@ -146,6 +147,7 @@ export function registerObjectActions(rl: CodemodePluginAPI) {
       });
 
       await putThroughGrant(
+        ctx,
         created.upload,
         fields.path,
         contentType,
@@ -236,7 +238,7 @@ export function registerObjectActions(rl: CodemodePluginAPI) {
           request: (range) =>
             presignedRequest(grant.url, {
               allowedOrigins: [new URL(grant.url).origin],
-              fetch: globalThis.fetch,
+              fetch: networkFetch(ctx),
               headers: { Range: range },
             }),
           failed: (response) =>

@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A user's application password as the Basic pair, on the connection's own
@@ -10,7 +10,7 @@ export const wordpressCredential = staticCredential({
   local: { username: "username", password: "password" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "wp-json/wp/v2/"),
+      baseUrl: configBase(config.url, "wp-json/wp/v2/"),
       methods: ["GET", "POST", "DELETE"],
     },
   }),

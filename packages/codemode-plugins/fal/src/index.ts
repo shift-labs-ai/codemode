@@ -131,7 +131,14 @@ async function generate(
     { ...input, ...p.extraInput },
     p.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   );
-  return savedResult(output, id, requestId, mediaDir(p.saveDir, ctx), kind);
+  return savedResult(
+    ctx,
+    output,
+    id,
+    requestId,
+    mediaDir(p.saveDir, ctx),
+    kind,
+  );
 }
 
 /** fal model inference via its queue API. Generation is billed; downloads return local paths. */
@@ -220,7 +227,7 @@ export default function fal(rl: CodemodePluginAPI): void {
         p.input,
         p.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       );
-      return savedResult(output, id, requestId, mediaDir(p.saveDir, ctx));
+      return savedResult(ctx, output, id, requestId, mediaDir(p.saveDir, ctx));
     },
   });
   rl.registerAction("queue.submit", {
@@ -258,6 +265,7 @@ export default function fal(rl: CodemodePluginAPI): void {
       const p = input as t.Static<typeof resultInput>;
       const id = assertModelId(p.model);
       return savedResult(
+        ctx,
         await result(ctx, id, p.requestId),
         id,
         p.requestId,

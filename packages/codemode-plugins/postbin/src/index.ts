@@ -1,9 +1,15 @@
-import { type CodemodePluginAPI, pathSegment } from "@shiftlabs/codemode";
+import {
+  type ActionContext,
+  type CodemodePluginAPI,
+  networkFetch,
+  pathSegment,
+} from "@shiftlabs/codemode";
 import * as t from "typebox";
 
 const BASE = "https://www.postb.in";
 
 async function apiRequest(
+  ctx: ActionContext,
   method: string,
   path: string,
   body?: string,
@@ -13,7 +19,7 @@ async function apiRequest(
     headers: { "Content-Type": "application/json" },
   };
   if (body !== undefined) init.body = body;
-  const res = await fetch(`${BASE}${path}`, init);
+  const res = await networkFetch(ctx)(`${BASE}${path}`, init);
   if (!res.ok)
     throw new Error(`PostBin error ${res.status}: ${await res.text()}`);
   const text = await res.text();
@@ -49,8 +55,8 @@ export default function postbin(rl: CodemodePluginAPI) {
     access: "write",
     description: "Create a new PostBin bin (no auth required)",
     inputSchema: t.Object({}, { additionalProperties: false }),
-    async execute() {
-      const data = (await apiRequest("POST", "/api/bin")) as Record<
+    async execute(_input, ctx) {
+      const data = (await apiRequest(ctx, "POST", "/api/bin")) as Record<
         string,
         unknown
       >;
@@ -67,9 +73,9 @@ export default function postbin(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const id = parseBinId((input as Record<string, unknown>).binId as string);
-      const data = (await apiRequest("GET", `/api/bin/${id}`)) as Record<
+      const data = (await apiRequest(ctx, "GET", `/api/bin/${id}`)) as Record<
         string,
         unknown
       >;
@@ -86,9 +92,9 @@ export default function postbin(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const id = parseBinId((input as Record<string, unknown>).binId as string);
-      await apiRequest("DELETE", `/api/bin/${id}`);
+      await apiRequest(ctx, "DELETE", `/api/bin/${id}`);
       return { success: true };
     },
   });
@@ -103,10 +109,14 @@ export default function postbin(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);
-      return apiRequest("GET", `/api/bin/${id}/req/${pathSegment(p.requestId)}`);
+      return apiRequest(
+        ctx,
+        "GET",
+        `/api/bin/${id}/req/${pathSegment(p.requestId)}`,
+      );
     },
   });
 
@@ -119,9 +129,9 @@ export default function postbin(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const id = parseBinId((input as Record<string, unknown>).binId as string);
-      return apiRequest("GET", `/api/bin/${id}/req/shift`);
+      return apiRequest(ctx, "GET", `/api/bin/${id}/req/shift`);
     },
   });
 
@@ -135,10 +145,11 @@ export default function postbin(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const id = parseBinId(p.binId as string);
       const data = await apiRequest(
+        ctx,
         "POST",
         `/${id}`,
         p.content ? JSON.stringify({ content: p.content }) : undefined,

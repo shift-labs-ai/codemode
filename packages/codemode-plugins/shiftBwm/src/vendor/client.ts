@@ -3,7 +3,8 @@
  *   packages/business-world-model-service/src/client.ts
  *
  * Verbatim copy; only the import paths and the route-prefix constant are
- * rewritten. Do not edit here.
+ * rewritten, and the default fetch carries a codemode-lint-allow comment.
+ * Do not edit here.
  */
 /**
  * Browser-safe HTTP client for the Business World Model API. Talks the
@@ -105,6 +106,7 @@ export class BusinessWorldModelClient {
 
   constructor(private readonly options: BwmClientOptions) {
     this.prefix = `${options.baseUrl.replace(/\/$/, "")}${BWM_ROUTE_PREFIX}`;
+    // codemode-lint-allow network/raw-fetch: vendored client; the plugin always passes its brokered fetch, which goes through the call's network, so this default is never used
     this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
   }
 

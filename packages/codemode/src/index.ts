@@ -122,6 +122,7 @@ export type {
 } from "./credentials/plugin.js";
 export {
   answerFailed,
+  configBase,
   configChoice,
   configFlag,
   cookieSessionSchema,
@@ -134,7 +135,6 @@ export {
   grantSchema,
   graphqlFailed,
   hostLabel,
-  httpsBase,
   jsonAnswer,
   jsonOrAcknowledged,
   multipartBody,
@@ -249,6 +249,16 @@ export {
   pluginNameOf,
   usesOAuth,
 } from "./mcp/index.js";
+export {
+  connectionNetwork,
+  DEFAULT_NETWORK,
+  type DialOptions,
+  internet,
+  type Network,
+  NetworkRefused,
+  networkFetch,
+  networkOf,
+} from "./network/network.js";
 export {
   isPackageError,
   PackageError,
@@ -380,7 +390,9 @@ export {
   imageBase64,
   imageDataUrl,
   imageFacts,
+  isDataUrl,
   type LocalImage,
+  readDataUrl,
   readLocalImage,
 } from "./utils/image.js";
 export { readLocalFile } from "./utils/local-file.js";

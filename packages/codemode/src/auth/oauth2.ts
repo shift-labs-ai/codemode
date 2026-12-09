@@ -1,6 +1,6 @@
 import { createPrivateKey, sign } from "node:crypto";
 import { notifyObserver } from "../utils/observer.js";
-import { AuthError } from "./errors.js";
+import { AuthError, refusedBeforeSending } from "./errors.js";
 import {
   oauthEndpoint,
   providerParameters,
@@ -91,12 +91,15 @@ async function operate(
     notifyObserver(options.onEvent, { ...event, outcome: "issued" });
     return tokens;
   } catch (error) {
+    // A network's refusal carries its own reason and no credential data.
     const safe =
-      error instanceof AuthError ? error : new AuthError("invalid_definition");
+      error instanceof AuthError || refusedBeforeSending(error)
+        ? error
+        : new AuthError("invalid_definition");
     notifyObserver(options.onEvent, {
       ...event,
       outcome: "failed",
-      code: safe.code,
+      ...(safe instanceof AuthError ? { code: safe.code } : {}),
     });
     throw safe;
   }

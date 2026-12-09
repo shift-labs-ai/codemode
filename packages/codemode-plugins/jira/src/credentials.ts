@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An Atlassian API token with the account email as the Basic pair, on the
@@ -10,7 +10,7 @@ export const jiraCredential = staticCredential({
   local: { username: "email", password: "apiToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.domain, "rest/"),
+      baseUrl: configBase(config.domain, "rest/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

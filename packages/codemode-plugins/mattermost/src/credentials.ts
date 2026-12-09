@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /** A personal access or bot token, sent as a bearer to the configured server. */
 export const mattermostCredential = staticCredential({
@@ -7,7 +7,7 @@ export const mattermostCredential = staticCredential({
   local: { secret: "accessToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl, "api/v4/"),
+      baseUrl: configBase(config.baseUrl, "api/v4/"),
       methods: ["GET", "POST", "DELETE"],
     },
   }),

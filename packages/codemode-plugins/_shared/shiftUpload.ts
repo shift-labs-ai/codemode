@@ -1,7 +1,11 @@
 import { openAsBlob } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
-import { readLocalFile } from "@shiftlabs/codemode";
+import {
+  type ActionContext,
+  networkFetch,
+  readLocalFile,
+} from "@shiftlabs/codemode";
 
 /**
  * The Shift cloud signed-grant upload arc, shared by every plugin that
@@ -137,6 +141,7 @@ async function fileBody(path: string): Promise<Blob> {
  * content-type is filled in only when the grant leaves it unset.
  */
 export async function putThroughGrant(
+  ctx: Pick<ActionContext, "network">,
   grant: SignedUploadGrant,
   path: string,
   contentType: string,
@@ -146,7 +151,7 @@ export async function putThroughGrant(
   if (!headers.has("content-type")) {
     headers.set("content-type", contentType);
   }
-  const response = await fetch(grant.url, {
+  const response = await networkFetch(ctx)(grant.url, {
     method: grant.method,
     headers,
     body: await fileBody(path),

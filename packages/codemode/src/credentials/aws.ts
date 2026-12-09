@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { XMLParser } from "fast-xml-parser";
-import { AuthError } from "../auth/errors.js";
+import { AuthError, refusedBeforeSending } from "../auth/errors.js";
 import { sendResource } from "./http.js";
 import { secret } from "./policy.js";
 import { signSigV4 } from "./sigv4.js";
@@ -335,7 +335,8 @@ export async function assumeAwsRole(
         maxResponseBytes: 64 * 1024,
       },
     );
-  } catch {
+  } catch (error) {
+    if (refusedBeforeSending(error)) throw error;
     throw new AuthError("request_failed");
   }
   const text = await response.text();

@@ -176,7 +176,9 @@ describe("credential registry", () => {
   it("rejects insecure destinations, unsafe authentication shapes, missing fields, out-of-range target limits and implicit renewal", () => {
     const edits: Array<(def: CredentialType) => void> = [
       (d) => {
-        d.methods.apiKey.targets.api.baseUrl = "http://api.example/v1/";
+        // Plain http is a send-time decision (networks.test.ts); a scheme
+        // that is not HTTP at all is no destination.
+        d.methods.apiKey.targets.api.baseUrl = "ftp://api.example/v1/";
       },
       (d) => {
         d.methods.apiKey.targets.api.baseUrl = "https://api.example/v1/../";

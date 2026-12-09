@@ -227,7 +227,7 @@ async function uploadSession(
   try {
     for (let start = 0; start < total; start += UPLOAD_RANGE_BYTES) {
       const end = Math.min(start + UPLOAD_RANGE_BYTES, total);
-      const res = await outlookUpload(session.uploadUrl, {
+      const res = await outlookUpload(ctx, session.uploadUrl, {
         method: "PUT",
         headers: {
           "Content-Type": "application/octet-stream",
@@ -248,7 +248,7 @@ async function uploadSession(
         );
     }
   } catch (error) {
-    await outlookUpload(session.uploadUrl, { method: "DELETE" }).catch(
+    await outlookUpload(ctx, session.uploadUrl, { method: "DELETE" }).catch(
       () => undefined,
     );
     throw error;

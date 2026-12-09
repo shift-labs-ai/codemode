@@ -262,7 +262,7 @@ export default function wolt(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const { lat, lon } = coords(p, ctx);
-      return search(String(p.query), lat, lon, num(p.limit, 20));
+      return search(ctx, String(p.query), lat, lon, num(p.limit, 20));
     },
   });
 
@@ -290,7 +290,7 @@ export default function wolt(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = (input ?? {}) as Record<string, unknown>;
       const { lat, lon } = coords(p, ctx);
-      return nearby(lat, lon, num(p.limit, 30), p.open_only === true);
+      return nearby(ctx, lat, lon, num(p.limit, 30), p.open_only === true);
     },
   });
 
@@ -309,7 +309,7 @@ export default function wolt(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const { lat, lon } = coords(p, ctx);
-      return venue(String(p.slug), lat, lon);
+      return venue(ctx, String(p.slug), lat, lon);
     },
   });
 
@@ -344,9 +344,10 @@ export default function wolt(rl: CodemodePluginAPI) {
       },
       STRICT,
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       return menu(
+        ctx,
         String(p.slug),
         p.q ? String(p.q) : "",
         num(p.limit, 0),
@@ -370,9 +371,9 @@ export default function wolt(rl: CodemodePluginAPI) {
       },
       STRICT,
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const p = input as Record<string, unknown>;
-      return item(String(p.slug), String(p.item_id));
+      return item(ctx, String(p.slug), String(p.item_id));
     },
   });
 
@@ -618,8 +619,9 @@ export default function wolt(rl: CodemodePluginAPI) {
     async execute(input, ctx) {
       const p = input as Record<string, unknown>;
       const { lat, lon } = coords(p, ctx);
-      const detail = await venue(String(p.slug), lat, lon);
+      const detail = await venue(ctx, String(p.slug), lat, lon);
       return estimate(
+        ctx,
         detail,
         (p.items as CartLine[]) ?? [],
         p.method ? String(p.method) : "homedelivery",
@@ -675,7 +677,7 @@ export default function wolt(rl: CodemodePluginAPI) {
       const { lat, lon } = coords(p, ctx);
       const slug = String(p.slug);
       const [detail, addresses] = await Promise.all([
-        venue(slug, lat, lon),
+        venue(ctx, slug, lat, lon),
         listAddresses(ctx),
       ]);
       const plan = await planOrder(

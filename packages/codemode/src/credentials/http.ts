@@ -1,4 +1,4 @@
-import { AuthError } from "../auth/errors.js";
+import { AuthError, refusedBeforeSending } from "../auth/errors.js";
 import type { HttpMethod } from "./types.js";
 
 export interface ResourceOptions {
@@ -104,7 +104,12 @@ export async function sendResource(
   try {
     return await Promise.race([work(), timeout]);
   } catch (error) {
-    if (error instanceof AuthError && error.code === "response_too_large")
+    // Refusals the transport made before anything was sent say so; only
+    // a request that may have reached the provider is transport_failed.
+    if (
+      (error instanceof AuthError && error.code === "response_too_large") ||
+      refusedBeforeSending(error)
+    )
       throw error;
     throw new AuthError("transport_failed");
   } finally {
