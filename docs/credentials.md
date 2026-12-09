@@ -1,6 +1,6 @@
 # Credentials
 
-A plugin that calls an authenticated API declares its credential. The declaration states what the secret is, how it is placed in a request, and which HTTPS targets may receive it. Codemode signs every request from that declaration, so the plugin never builds an `Authorization` header, reads a token, or refreshes one.
+A plugin that calls an authenticated API declares its credential. The declaration states what the secret is, how it is placed in a request, and which targets may receive it. Codemode signs every request from that declaration, so the plugin never builds an `Authorization` header, reads a token, or refreshes one.
 
 Use this page when you write a plugin, bundled or your own, that needs a key, a token, an OAuth login, AWS credentials, or a cookie session. To embed codemode with credentials kept outside the process that runs plugins, see [Sign requests in the host](sdk.md#sign-requests-in-the-host).
 

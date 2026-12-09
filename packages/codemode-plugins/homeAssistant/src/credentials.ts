@@ -1,4 +1,4 @@
-import { configFlag, configBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, configFlag, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A long-lived access token, sent as a bearer to the instance's own /api/

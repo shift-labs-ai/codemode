@@ -2,7 +2,9 @@ import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The bot token, which Telegram takes as the path segment bot<token> on the
- * Bot API: api.telegram.org, or the connection's own HTTPS Bot API server.
+ * Bot API: api.telegram.org, or the connection's own Bot API server, by
+ * https or by plain http, which the transport sends only to this machine
+ * or through a network that secures it.
  */
 export const telegramCredential = staticCredential({
   id: "telegram",

@@ -1,4 +1,9 @@
-import { configChoice, hostLabel, configBase, staticCredential } from "@shiftlabs/codemode";
+import {
+  configBase,
+  configChoice,
+  hostLabel,
+  staticCredential,
+} from "@shiftlabs/codemode";
 
 /**
  * An API key, sent as a bearer to the plan's one API origin: docs.getgrist.com

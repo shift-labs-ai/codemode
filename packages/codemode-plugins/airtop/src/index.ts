@@ -34,7 +34,10 @@ function apiRequest(
   });
 }
 
-/** A file a caller names by URL, as base64: read from a data: URL, else downloaded. */
+/**
+ * A file a caller names by URL, as base64: read from a data: URL, else a
+ * credential-free download of the URL through the call's network.
+ */
 async function fileBase64(ctx: ActionContext, url: string): Promise<string> {
   if (url.startsWith("data:"))
     return readDataUrl(url, "airtop").bytes.toString("base64");
@@ -819,8 +822,6 @@ export default function airtop(rl: CodemodePluginAPI) {
         elementDescription,
       } = input as Record<string, unknown>;
 
-      // The file: a data: URL's own bytes, or a public, credential-free
-      // download of the caller's URL through the call's network.
       const base64 = await fileBase64(ctx, url as string);
 
       // Create file

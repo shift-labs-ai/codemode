@@ -1,4 +1,9 @@
-import { configChoice, hostLabel, configBase, staticCredential } from "@shiftlabs/codemode";
+import {
+  configBase,
+  configChoice,
+  hostLabel,
+  staticCredential,
+} from "@shiftlabs/codemode";
 
 /**
  * A Data API token, sent as a bearer to the app's own base: the app's

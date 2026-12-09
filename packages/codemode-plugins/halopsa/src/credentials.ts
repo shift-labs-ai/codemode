@@ -2,9 +2,9 @@ import {
   AuthError,
   type CredentialDeclaration,
   type CredentialType,
+  configBase,
   configChoice,
   grantSchema,
-  configBase,
 } from "@shiftlabs/codemode";
 
 /**

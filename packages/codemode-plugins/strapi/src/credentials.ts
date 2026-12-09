@@ -2,9 +2,9 @@ import {
   type CredentialDeclaration,
   type CredentialTarget,
   type CredentialType,
+  configBase,
   configChoice,
   grantSchema,
-  configBase,
   staticCredential,
 } from "@shiftlabs/codemode";
 
