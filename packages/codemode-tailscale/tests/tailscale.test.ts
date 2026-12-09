@@ -10,7 +10,8 @@
  *     past 64 KiB and a node that hangs up unanswered each fail the read,
  *     and a call's signal ends a dial or status read the node never answers;
  *   - every kind of body goes out as the bytes fetch itself would send,
- *     its Content-Length their count;
+ *     its Content-Length their count, with the Content-Type it carries
+ *     (a form's boundary) unless the caller names one;
  *   - fetch over dialed streams sends the request, names the URL's host in
  *     `Host`, returns status, headers and body, and follows no redirect;
  *     it takes a body off the connection only as the caller reads it;
@@ -383,6 +384,51 @@ describe("fetch over dialed streams", () => {
         sent,
       );
     }
+  });
+
+  it("sends the Content-Type a body carries, as fetch does, unless the caller names one", async () => {
+    const form = new FormData();
+    form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
+    // What the runtime's own fetch would send (Bun and Node differ on text).
+    const ownType = (body: BodyInit) =>
+      new Request("http://x/", { method: "POST", body }).headers.get(
+        "content-type",
+      ) ?? undefined;
+    const cases: Array<[BodyInit, RegExp | undefined]> = [
+      ["text", undefined],
+      [new URLSearchParams({ a: "1" }), /^application\/x-www-form-urlencoded/],
+      [new Blob(["{}"], { type: "application/json" }), /^application\/json/],
+      [new Blob(["untyped"]), undefined],
+      [Buffer.from("bytes"), undefined],
+    ];
+    for (const [body, shape] of cases) {
+      const type = ownType(body);
+      if (shape) assert.match(type ?? "", shape);
+      const res = await fetch("http://ops-grafana:3000/echo", {
+        method: "POST",
+        body,
+      });
+      await res.text();
+      assert.equal(seenHeaders.at(-1)?.["content-type"], type, String(type));
+    }
+    // A form's boundary is in its Content-Type, which the server needs to read it.
+    const res = await fetch("http://ops-grafana:3000/echo", {
+      method: "POST",
+      body: form,
+    });
+    const sent = (await res.json()).body as string;
+    const boundary = /boundary=(.+)$/.exec(
+      String(seenHeaders.at(-1)?.["content-type"]),
+    )?.[1];
+    assert.ok(boundary && sent.startsWith(`--${boundary}`), sent);
+    // The caller's own Content-Type wins.
+    const named = await fetch("http://ops-grafana:3000/echo", {
+      method: "POST",
+      body: "{}",
+      headers: { "Content-Type": "application/json" },
+    });
+    await named.text();
+    assert.equal(seenHeaders.at(-1)?.["content-type"], "application/json");
   });
 
   it("reaches a device by its IPv6 address: dialed bare, named in Host with its brackets", async () => {

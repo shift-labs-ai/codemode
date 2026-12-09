@@ -142,7 +142,7 @@ export default function tailscale(rl: CodemodePluginAPI) {
         preauthorized: t.Optional(
           t.Boolean({
             description:
-              "Whether a device that joins with it skips the tailnet's device approval. Default: true",
+              "Whether a device that joins with it skips the tailnet's device approval. Default: false, as Tailscale's: a tailnet that approves devices keeps approving them",
           }),
         ),
         expirySeconds: t.Optional(
@@ -169,7 +169,7 @@ export default function tailscale(rl: CodemodePluginAPI) {
               create: {
                 reusable: input.reusable ?? false,
                 ephemeral: input.ephemeral ?? false,
-                preauthorized: input.preauthorized ?? true,
+                preauthorized: input.preauthorized ?? false,
                 tags: input.tags,
               },
             },

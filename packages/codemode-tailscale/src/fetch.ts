@@ -34,16 +34,20 @@ function agentOver(stream: Duplex, secure: boolean): HttpAgent {
 
 /**
  * A request body's bytes, read as fetch itself reads one: text as UTF-8,
- * a form encoded, a view from its own offset, a stream or a file whole.
- * Requests through a dialed network are made by actions, which send
- * bounded bodies.
+ * a form encoded, a view from its own offset, a stream or a file whole;
+ * with the Content-Type the body carries, as fetch sends it (a form's
+ * boundary, a typed file's type). Requests through a dialed network are
+ * made by actions, which send bounded bodies.
  */
-async function requestBytes(
+async function requestBody(
   init: RequestInit | undefined,
-): Promise<Buffer | undefined> {
+): Promise<{ bytes: Buffer; type: string | null } | undefined> {
   const body = init?.body;
   if (body === undefined || body === null) return undefined;
-  return Buffer.from(await new Response(body).arrayBuffer());
+  const read = new Response(body);
+  // Bun drops the type once the body is read, so it is taken first.
+  const type = read.headers.get("content-type");
+  return { bytes: Buffer.from(await read.arrayBuffer()), type };
 }
 
 /** A URL's host as it is dialed: an IPv6 address without its brackets. */
@@ -78,10 +82,14 @@ export function fetchOver(dial: Network["dial"]): typeof globalThis.fetch {
     const signal = init?.signal ?? request?.signal ?? undefined;
     const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
     const redirect = init?.redirect ?? request?.redirect ?? "follow";
+    // A Request already holds its body's Content-Type among its headers.
+    const own = await requestBody(init);
     const body =
-      (await requestBytes(init)) ??
+      own?.bytes ??
       (request?.body ? Buffer.from(await request.arrayBuffer()) : undefined);
     const headers = headersOf(init, request);
+    if (own?.type && !headers.has("content-type"))
+      headers.set("content-type", own.type);
     if (body && !headers.has("content-length"))
       headers.set("content-length", String(body.length));
 

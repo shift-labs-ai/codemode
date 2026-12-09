@@ -4,7 +4,8 @@
  *
  * Pinned here: where each kind of call goes and what it sends — the
  * devices with every field, the policy as JSON, an auth key with the
- * tags, flags and expiry asked for — that the token is requested from
+ * tags, flags and expiry asked for, skipping the tailnet's device
+ * approval only when asked — that the token is requested from
  * api.tailscale.com with the client's id and secret in the form, and
  * that every action changing the tailnet is a write.
  */
@@ -120,7 +121,7 @@ describe("tailscale", () => {
           create: {
             reusable: false,
             ephemeral: true,
-            preauthorized: true,
+            preauthorized: false,
             tags: ["tag:server"],
           },
         },
@@ -128,6 +129,15 @@ describe("tailscale", () => {
       expirySeconds: 3600,
       description: "new db",
     });
+  });
+
+  it("skips the tailnet's device approval only when asked", async () => {
+    const { seen } = record();
+    await run("key.create", { tags: ["tag:server"], preauthorized: true });
+    assert.equal(
+      JSON.parse(seen[0].body).capabilities.devices.create.preauthorized,
+      true,
+    );
   });
 
   it("refuses a device id that would leave its path", async () => {
