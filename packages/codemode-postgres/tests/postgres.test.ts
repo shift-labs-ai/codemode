@@ -14,11 +14,14 @@
  *     would end the read-only transaction first;
  *   - execute changes data, and says how many rows, one statement a
  *     call: it travels as one Parse too, outside any read-only transaction;
+ *   - against a real server: five million rows answer their first 1,000
+ *     at once, and an INSERT … RETURNING cut at 1,000 still inserts all;
  *   - a network that refuses the dial fails the call with its words;
  *   - query's statement travels as one Parse (the extended protocol),
  *     never as a simple Query that could carry several, between
  *     BEGIN READ ONLY and ROLLBACK;
- *   - an answer holds at most 1,000 rows and says when it was cut;
+ *   - an answer holds at most 1,000 rows and says when it was cut, and
+ *     the server is asked for one row past that, never for all of them;
  *   - a host that is a Unix socket folder is refused before dialing;
  *   - a port is a whole number from 1 to 65535, as a number or text, and
  *     5432 when absent, null or empty; a mistyped `ssl` flag or port
@@ -44,10 +47,14 @@ import postgres from "../src/index.js";
 const port = Number(process.env.PG_TEST_PORT ?? 0);
 const live = port > 0;
 
-/** One message as the stand-in server received it: its type and its SQL, if any. */
+/**
+ * One message as the stand-in server received it: its type, its SQL if
+ * it carries any, and the most rows an Execute asked for (0 is all).
+ */
 interface Received {
   type: string;
   sql?: string;
+  maxRows?: number;
 }
 
 /** A backend message: its type byte, then its length and body. */
@@ -116,16 +123,21 @@ function rowsFor(sql: string): Buffer[] {
 const ready = () => message("Z", Buffer.from("I"));
 
 /**
- * A server that speaks enough of PostgreSQL's protocol for `pg`: it signs
- * every client in, answers simple and extended queries, and records each
- * message it is sent, in order.
+ * A server that speaks enough of PostgreSQL's protocol for `pg` and its
+ * cursors: it signs every client in, answers simple queries, answers each
+ * extended-protocol message as it arrives (an Execute sends at most the
+ * rows it asks for, then says the portal is suspended), and records each
+ * message it is sent, in order. After an error it skips messages until a
+ * Sync, as PostgreSQL does.
  */
 function standIn(): { server: Server; received: Received[] } {
   const received: Received[] = [];
   const server = createServer((socket: Socket) => {
     let buffered = Buffer.alloc(0);
     let started = false;
-    let pending: string | undefined;
+    let answer: Buffer[] = [];
+    let offset = 0;
+    let failed = false;
     socket.on("data", (chunk: Buffer) => {
       buffered = Buffer.concat([buffered, chunk]);
       for (;;) {
@@ -153,24 +165,42 @@ function standIn(): { server: Server; received: Received[] } {
           const start = body.indexOf(0) + 1;
           const sql = body.toString("utf8", start, body.indexOf(0, start));
           received.push({ type, sql });
-          pending = sql;
+          answer = rowsFor(sql);
+          offset = 0;
+          failed = answer[0][0] === 0x45;
+          socket.write(failed ? answer[0] : message("1"));
         } else if (type === "S") {
           received.push({ type });
-          const sql = pending ?? "";
-          pending = undefined;
-          const answer = rowsFor(sql);
-          socket.write(
-            Buffer.concat([
-              message("1"),
-              message("2"),
-              ...(answer[0][0] === 0x54 ? [] : [message("n")]),
-              ...answer,
-              ready(),
-            ]),
-          );
+          failed = false;
+          socket.write(ready());
         } else if (type === "X") {
           received.push({ type });
           socket.end();
+        } else if (failed) {
+          received.push({ type });
+        } else if (type === "B") {
+          received.push({ type });
+          socket.write(message("2"));
+        } else if (type === "D") {
+          received.push({ type });
+          socket.write(answer[0][0] === 0x54 ? answer[0] : message("n"));
+        } else if (type === "E") {
+          const maxRows = body.readInt32BE(body.indexOf(0) + 1);
+          received.push({ type, maxRows });
+          const rows = answer.filter((m) => m[0] === 0x44);
+          const end =
+            maxRows > 0 ? Math.min(offset + maxRows, rows.length) : rows.length;
+          const sent = rows.slice(offset, end);
+          offset = end;
+          socket.write(
+            Buffer.concat([
+              ...sent,
+              end < rows.length ? message("s") : (answer.at(-1) as Buffer),
+            ]),
+          );
+        } else if (type === "C") {
+          received.push({ type });
+          socket.write(message("3"));
         } else received.push({ type });
       }
     });
@@ -274,25 +304,38 @@ describe("postgres, on the wire", () => {
     }
   });
 
-  it("answers at most 1,000 rows, and says when it cut the rest", async () => {
+  it("answers at most 1,000 rows, says when it cut the rest, and asks the server for no more than one past that", async () => {
     // Measured inside the run, which works with the whole answer.
-    const rows = async (n: number) =>
-      (
-        await sent(
-          `const r = await postgres.query({ sql: "SELECT ${n}" }); return { rows: r.rows.length, rowCount: r.rowCount, truncated: r.truncated ?? null };`,
-        )
-      ).out.result;
-    assert.deepEqual(await rows(1000), {
-      rows: 1000,
-      rowCount: 1000,
-      truncated: null,
-    });
-    assert.deepEqual(await rows(1001), {
-      rows: 1000,
-      rowCount: 1001,
-      truncated: "first 1000 of 1001 rows",
-    });
-    assert.deepEqual(await rows(0), { rows: 0, rowCount: 0, truncated: null });
+    const rows = async (action: string, n: number) => {
+      const { out, received: messages } = await sent(
+        `const r = await postgres.${action}({ sql: "SELECT ${n}" }); return { rows: r.rows.length, rowCount: r.rowCount, truncated: r.truncated ?? null };`,
+      );
+      assert.equal(out.error, undefined, `${action} ${n}`);
+      assert.deepEqual(
+        messages.filter((m) => m.type === "E").map((m) => m.maxRows),
+        [1001],
+        `${action} ${n}`,
+      );
+      return out.result;
+    };
+    for (const action of ["query", "execute"]) {
+      assert.deepEqual(await rows(action, 1000), {
+        rows: 1000,
+        rowCount: 1000,
+        truncated: null,
+      });
+      for (const n of [1001, 1_000_000])
+        assert.deepEqual(await rows(action, n), {
+          rows: 1000,
+          rowCount: null,
+          truncated: "first 1000 rows; the rest were not read",
+        });
+      assert.deepEqual(await rows(action, 0), {
+        rows: 0,
+        rowCount: 0,
+        truncated: null,
+      });
+    }
   });
 
   it("closes the connection when the call ends, whether it succeeded or failed", async () => {
@@ -580,6 +623,64 @@ describe("postgres, against a real server", {
       );
       assert.match(escaped.error ?? "", /multiple commands/);
       assert.deepEqual(await count(), before);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("answers the first 1,000 of five million rows without reading the rest", async () => {
+    const rl = engine(internet());
+    try {
+      const started = Date.now();
+      const out = await rl.execute(
+        'const r = await postgres.query({ sql: "SELECT g FROM generate_series(1, 5000000) g" }); return { rows: r.rows.length, first: r.rows[0], last: r.rows.at(-1), rowCount: r.rowCount, truncated: r.truncated };',
+      );
+      assert.equal(out.error, undefined);
+      assert.deepEqual(out.result, {
+        rows: 1000,
+        first: { g: 1 },
+        last: { g: 1000 },
+        rowCount: null,
+        truncated: "first 1000 rows; the rest were not read",
+      });
+      // Reading all five million rows takes seconds; a cursor stops early.
+      assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`);
+    } finally {
+      rl.dispose();
+    }
+  });
+
+  it("execute's change happens in full when its returned rows are cut", async () => {
+    const rl = engine(internet());
+    try {
+      // Measured inside the run, which works with the whole answer.
+      const run = async (sql: string) => {
+        const out = await rl.execute(
+          `const r = await postgres.execute({ sql: ${JSON.stringify(sql)} }); return { rows: r.rows.length, first: r.rows[0] ?? null, truncated: r.truncated ?? null };`,
+        );
+        assert.equal(out.error, undefined, sql);
+        return out.result;
+      };
+      await run("CREATE TABLE big_rows (g int)");
+      try {
+        assert.deepEqual(
+          await run(
+            "INSERT INTO big_rows SELECT g FROM generate_series(1, 3000) g RETURNING g",
+          ),
+          {
+            rows: 1000,
+            first: { g: 1 },
+            truncated: "first 1000 rows; the rest were not read",
+          },
+        );
+        assert.deepEqual(await run("SELECT count(*)::int AS n FROM big_rows"), {
+          rows: 1,
+          first: { n: 3000 },
+          truncated: null,
+        });
+      } finally {
+        await run("DROP TABLE big_rows");
+      }
     } finally {
       rl.dispose();
     }

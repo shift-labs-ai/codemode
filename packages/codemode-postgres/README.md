@@ -19,7 +19,7 @@ Every call opens its own connection with the call's network (`networkOf(ctx).dia
 | `query` | read | Runs one statement in a read-only transaction and answers its columns and rows. The database refuses a write, and a second statement is refused before anything runs |
 | `execute` | write | Runs one statement that may change data, and answers its rows and row count. Several statements in one call are refused |
 
-An answer holds at most 1,000 rows and says when it was cut. A statement may run 60 seconds.
+An answer holds at most 1,000 rows. Rows are read through a cursor that stops one row past that, so a statement returning millions of rows costs no more memory than one returning a thousand; a cut answer says so and gives no row count. A change made by `execute` still happens in full. A statement may run 60 seconds.
 
 | Field | Variable | |
 |---|---|---|

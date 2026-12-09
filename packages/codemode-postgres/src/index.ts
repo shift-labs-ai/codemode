@@ -9,7 +9,9 @@
  *
  * `query` runs one statement in a read-only transaction: the database
  * itself refuses a write, whatever the SQL says. `execute` is the one
- * that may change data, and says so.
+ * that may change data, and says so. Every answer is read through a
+ * cursor, so a call holds at most 1,001 rows however many the statement
+ * returns.
  */
 
 import { Duplex } from "node:stream";
@@ -22,6 +24,7 @@ import {
   networkOf,
 } from "@shiftlabs/codemode";
 import pg from "pg";
+import Cursor from "pg-cursor";
 import * as t from "typebox";
 
 /** A socket `pg` opens by calling `connect(port, host)`, dialed through a network. */
@@ -178,28 +181,46 @@ async function withClient<T>(
   }
 }
 
-function answer(result: pg.QueryResult) {
-  const rows = result.rows ?? [];
+/**
+ * Runs one statement and answers its columns and at most `MAX_ROWS` rows.
+ *
+ * The statement runs through a cursor that asks the server for one row
+ * past the limit, so this process never holds more than that, however
+ * many rows the statement returns; the rest stay unread on the server
+ * and are dropped when the cursor closes. Past the limit the row count
+ * is unknown, so the answer gives none and says it was cut.
+ *
+ * A cursor always travels by the extended protocol, which carries exactly
+ * one statement: the server refuses `COMMIT; DELETE …` outright, so
+ * `query` runs nothing past its read-only transaction and `execute` runs
+ * the one statement its input promises.
+ */
+async function readRows(
+  client: pg.Client,
+  text: string,
+  values: unknown[] = [],
+) {
+  const cursor = client.query(new Cursor(text, values));
+  // A failed read has already ended the cursor's exchange (it sent its
+  // own Sync), so only a read that succeeded closes the cursor.
+  const { rows, result } = await new Promise<{
+    rows: Record<string, unknown>[];
+    result: pg.QueryResult;
+  }>((resolve, reject) =>
+    cursor.read(MAX_ROWS + 1, (error, rows, result) =>
+      error ? reject(error) : resolve({ rows, result }),
+    ),
+  );
+  await cursor.close();
+  const cut = rows.length > MAX_ROWS;
   return {
     columns: (result.fields ?? []).map((field) => field.name),
     rows: rows.slice(0, MAX_ROWS),
-    rowCount: result.rowCount ?? rows.length,
-    ...(rows.length > MAX_ROWS
-      ? { truncated: `first ${MAX_ROWS} of ${rows.length} rows` }
+    rowCount: cut ? null : (result.rowCount ?? rows.length),
+    ...(cut
+      ? { truncated: `first ${MAX_ROWS} rows; the rest were not read` }
       : {}),
   };
-}
-
-/**
- * One statement, sent by the extended protocol, which carries exactly one:
- * the server refuses `COMMIT; DELETE …` outright, so `query` runs nothing
- * past its read-only transaction and `execute` runs the one statement its
- * input promises. The simple protocol, which `pg` uses for a statement
- * without values, would run every one of them.
- * (`pg` takes `queryMode` but its types do not declare it.)
- */
-function oneStatement(text: string, values: unknown[]): pg.QueryConfig {
-  return { text, values, queryMode: "extended" } as pg.QueryConfig;
 }
 
 const Statement = t.Object(
@@ -262,14 +283,13 @@ export default function postgres(rl: CodemodePluginAPI) {
       "List the tables and views the user can see, with their schema.",
     inputSchema: t.Object({}, { additionalProperties: false }),
     execute: (_input, ctx) =>
-      withClient(ctx, async (client) =>
-        answer(
-          await client.query(
-            `SELECT table_schema AS schema, table_name AS name, table_type AS type
-               FROM information_schema.tables
-              WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
-              ORDER BY 1, 2`,
-          ),
+      withClient(ctx, (client) =>
+        readRows(
+          client,
+          `SELECT table_schema AS schema, table_name AS name, table_type AS type
+             FROM information_schema.tables
+            WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+            ORDER BY 1, 2`,
         ),
       ),
   });
@@ -277,15 +297,13 @@ export default function postgres(rl: CodemodePluginAPI) {
   rl.registerAction("query", {
     access: "read",
     description:
-      "Run one read-only statement and answer its rows. It runs in a read-only transaction, so the database refuses any write.",
+      "Run one read-only statement and answer its rows, at most 1,000; past that the answer says it was cut and gives no row count. It runs in a read-only transaction, so the database refuses any write.",
     inputSchema: Statement,
     execute: (input, ctx) =>
       withClient(ctx, async (client) => {
         await client.query("BEGIN READ ONLY");
         try {
-          return answer(
-            await client.query(oneStatement(input.sql, input.params ?? [])),
-          );
+          return await readRows(client, input.sql, input.params);
         } finally {
           await client.query("ROLLBACK").catch(() => {});
         }
@@ -296,11 +314,9 @@ export default function postgres(rl: CodemodePluginAPI) {
     access: "write",
     hints: { destructive: true },
     description:
-      "Run one statement that may change data, and answer its rows and row count. Several statements in one call are refused.",
+      "Run one statement that may change data, and answer its rows and row count. Past 1,000 rows the change still happens in full, but the answer holds the first 1,000, says it was cut and gives no row count. Several statements in one call are refused.",
     inputSchema: Statement,
     execute: (input, ctx) =>
-      withClient(ctx, async (client) =>
-        answer(await client.query(oneStatement(input.sql, input.params ?? []))),
-      ),
+      withClient(ctx, (client) => readRows(client, input.sql, input.params)),
   });
 }
