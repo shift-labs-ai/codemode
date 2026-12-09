@@ -390,6 +390,7 @@ export {
   imageBase64,
   imageDataUrl,
   imageFacts,
+  isDataUrl,
   type LocalImage,
   readDataUrl,
   readLocalImage,

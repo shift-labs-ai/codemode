@@ -7,6 +7,7 @@ import {
   imageBase64,
   imageDataUrl,
   imageFacts,
+  isDataUrl,
   readDataUrl,
   readLocalImage,
 } from "../utils/image.js";
@@ -123,6 +124,14 @@ describe("an image's bytes for an API", () => {
       readDataUrl("data:;base64,AA==", "fal").mimeType,
       "application/octet-stream",
     );
+  });
+
+  it("are a data URL by a scheme in any case, as every URL scheme is", () => {
+    for (const value of ["data:,a", "DATA:,a", "Data:image/png;base64,AA=="])
+      assert.equal(isDataUrl(value), true, value);
+    for (const value of ["https://example.com/data:,a", " data:,a", "data", ""])
+      assert.equal(isDataUrl(value), false, value);
+    assert.deepEqual(readDataUrl("DATA:,a", "fal").bytes, Buffer.from("a"));
   });
 
   it("keep every byte of a one-byte payload and of multi-byte, combining and right-to-left text", () => {

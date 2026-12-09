@@ -46,6 +46,14 @@ export function imageDataUrl(image: {
 }
 
 /**
+ * Whether a URL is a data URL, read by `readDataUrl` rather than fetched.
+ * A URL's scheme is case-insensitive, so `DATA:` is one too.
+ */
+export function isDataUrl(value: string): boolean {
+  return /^data:/i.test(value);
+}
+
+/**
  * The bytes and type a `data:` URL carries, base64 or percent-encoded.
  * They are in the URL itself, so nothing is fetched: media a provider
  * answers inline, or a caller passes inline, is read here, never through
@@ -64,7 +72,7 @@ export function readDataUrl(
   subject: string,
 ): { bytes: Buffer<ArrayBuffer>; mimeType: string } {
   const comma = value.indexOf(",");
-  if (!value.startsWith("data:") || comma < 0)
+  if (!isDataUrl(value) || comma < 0)
     throw new Error(`${subject}: malformed data URL`);
   const [mimeType, ...params] = value.slice(5, comma).split(";");
   const payload = percentDecoded(value.slice(comma + 1));

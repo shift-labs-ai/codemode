@@ -20,6 +20,7 @@ import {
   downloadResource,
   IMAGE_EXTENSIONS,
   imageFacts,
+  isDataUrl,
   keyedProviders,
   namedProvider,
   networkFetch,
@@ -264,7 +265,7 @@ export function imagegen(
     produced: ProducedImage,
   ): Promise<Uint8Array> {
     if ("base64" in produced) return Buffer.from(produced.base64, "base64");
-    if (produced.url.startsWith("data:"))
+    if (isDataUrl(produced.url))
       return readDataUrl(produced.url, `${NAME}.${provider.name}`).bytes;
     const url = new URL(produced.url);
     if (

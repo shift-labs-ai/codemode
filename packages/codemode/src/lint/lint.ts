@@ -513,7 +513,7 @@ function checkSource(
           level: "error",
           file: f.file,
           line: target.line,
-          message: `The credential is declared for ${target.url}; send it over https or wss only`,
+          message: `The credential is declared for ${target.url}; a target written in the source is https or wss. An http one comes only from the connection's config, through configBase, and is sent only to this machine or through a network that secures it`,
         });
 
   const env = facts.flatMap((f) =>
