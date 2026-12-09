@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An API key, sent as a bearer to the connection's own TheHive instance
@@ -12,7 +12,7 @@ export const thehiveProjectCredential = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/"),
+      baseUrl: configBase(config.url, "api/"),
       methods: ["GET", "POST", "PATCH", "DELETE"],
     },
   }),

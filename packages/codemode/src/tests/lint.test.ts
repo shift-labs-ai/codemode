@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { httpsBase, lintPackage as lintFromIndex } from "../index.js";
+import { configBase, lintPackage as lintFromIndex } from "../index.js";
 import { type LintReport, lintPackage } from "../lint/lint.js";
 import {
   CODEMODE_ACTION_BUILDERS,
@@ -236,6 +236,9 @@ describe("lintPackage", () => {
       "function a(ctx) { { const fetch = networkFetch(ctx); } return fetch('x'); }",
       // Another function's parameter does not either.
       "function a(fetch) { return fetch; }\nconst b = (u) => fetch(u);",
+      // Nor a nested function's var, which belongs to that function.
+      "function a(ctx) { function b() { var fetch = networkFetch(ctx); } return fetch('x'); }",
+      "function a(ctx) { const b = () => { if (ctx) { var fetch = networkFetch(ctx); } }; return fetch('x'); }",
       // The global reached through the window or self, or called optionally.
       "const b = (u) => window.fetch(u);",
       "const b = (u) => self.fetch(u);",
@@ -248,6 +251,10 @@ describe("lintPackage", () => {
     // arrow, an object's method or a class's: its own.
     for (const source of [
       "function a(ctx) { const fetch = networkFetch(ctx); { return fetch('x'); } }",
+      // A var belongs to its whole function, or the module, not its block.
+      "function a(ctx, x) { if (x) { var fetch = networkFetch(ctx); } return fetch('x'); }",
+      "function a(ctx, xs) { for (const x of xs) { var fetch = networkFetch(ctx); } return fetch('x'); }",
+      "if (globalThis.ready) { var fetch = (u) => u; }\nconst b = fetch('x');",
       "export const fetch = (u) => u;\nconst b = fetch('x');",
       "const b = (fetch, u) => fetch(u);",
       "const b = { async ping({ fetch }, u) { return fetch(u); } };",
@@ -325,14 +332,14 @@ describe("lintPackage", () => {
   });
 
   it("reads every base URL a credential's targets can be, a function of the config included", async () => {
-    assert.ok(httpsBase("https://x.example/", "a").startsWith("https://"));
+    assert.ok(configBase("https://x.example/", "a").startsWith("https://"));
     // An http URL only ever comes from a connection's config, never from
     // the plugin's source, and the transport refuses to send it unless the
     // connection's network secures the hop: the builder adds no http.
-    assert.equal(httpsBase("http://x.example/", "a"), "http://x.example/a");
-    assert.deepEqual(CODEMODE_URL_BUILDERS, { httpsBase: "https://*" });
+    assert.equal(configBase("http://x.example/", "a"), "http://x.example/a");
+    assert.deepEqual(CODEMODE_URL_BUILDERS, { configBase: "https://*" });
     const credential = (targets: string, before = "") =>
-      `import { staticCredential, httpsBase, credentialJson } from "@shiftlabs/codemode";\n${before}\nconst credential = staticCredential({ id: "orders", auth: { kind: "bearer" }, local: { secret: "apiKey" }, targets: ${targets} });\nexport default function orders(rl) { rl.setName("orders"); rl.setCredential(credential); rl.registerAction("order.list", { access: "read", description: "List.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: (i, ctx) => credentialJson(ctx, credential, "orders", { target: "api", path: "o" }) }); }\n`;
+      `import { staticCredential, configBase, credentialJson } from "@shiftlabs/codemode";\n${before}\nconst credential = staticCredential({ id: "orders", auth: { kind: "bearer" }, local: { secret: "apiKey" }, targets: ${targets} });\nexport default function orders(rl) { rl.setName("orders"); rl.setCredential(credential); rl.registerAction("order.list", { access: "read", description: "List.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: (i, ctx) => credentialJson(ctx, credential, "orders", { target: "api", path: "o" }) }); }\n`;
     const read = async (targets: string, before?: string) =>
       lint({ "index.ts": credential(targets, before) });
     const HOST_TARGET =
@@ -341,10 +348,10 @@ describe("lintPackage", () => {
     const REGIONS =
       'const REGIONS = { us: { api: "https://us.example/" }, eu: { api: "https://eu.example/" } };';
     const helper =
-      'function api(config) { const prefix = config.v4 ? "api/" : ""; return { baseUrl: httpsBase(config.url, prefix) }; }';
+      'function api(config) { const prefix = config.v4 ? "api/" : ""; return { baseUrl: configBase(config.url, prefix) }; }';
     for (const [targets, before] of [
       [HOST_TARGET, ""],
-      ['(config) => ({ api: { baseUrl: httpsBase(config.url, "v1/") } })', ""],
+      ['(config) => ({ api: { baseUrl: configBase(config.url, "v1/") } })', ""],
       [
         "(config) => ({ api: { baseUrl: REGIONS[config.region].api } })",
         REGIONS,

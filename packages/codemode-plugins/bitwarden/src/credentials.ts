@@ -3,7 +3,7 @@ import {
   type CredentialTarget,
   configChoice,
   grantSchema,
-  httpsBase,
+  configBase,
 } from "@shiftlabs/codemode";
 
 /**
@@ -25,7 +25,7 @@ export const bitwardenCredential: CredentialDeclaration = (config) => {
     ) === "selfHosted";
   const api: CredentialTarget = {
     baseUrl: selfHosted
-      ? httpsBase(config.domain, "api/public/")
+      ? configBase(config.domain, "api/public/")
       : "https://api.bitwarden.com/public/",
     methods: ["GET", "POST", "PUT", "DELETE"],
   };
@@ -43,7 +43,7 @@ export const bitwardenCredential: CredentialDeclaration = (config) => {
               provider: "bitwarden",
               clientCredentials: {
                 url: selfHosted
-                  ? httpsBase(config.domain, "identity/connect/token")
+                  ? configBase(config.domain, "identity/connect/token")
                   : "https://identity.bitwarden.com/connect/token",
                 clientAuthentication: "client_secret_post",
                 parameters: {

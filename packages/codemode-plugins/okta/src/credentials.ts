@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An SSWS API token, sent as `Authorization: SSWS {token}` to the
@@ -11,7 +11,7 @@ export const oktaCredential = staticCredential({
   local: { secret: "apiToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/v1/"),
+      baseUrl: configBase(config.url, "api/v1/"),
       methods: ["GET", "POST", "DELETE"],
     },
   }),

@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The service-role key, sent twice as Supabase requires: as the apikey
@@ -25,7 +25,7 @@ export const supabaseCredential = staticCredential({
   local: { serviceRole: "serviceRole" },
   targets: (config) => ({
     rest: {
-      baseUrl: httpsBase(config.host, "rest/v1/"),
+      baseUrl: configBase(config.host, "rest/v1/"),
       methods: ["GET", "POST", "PATCH", "DELETE"],
       allowedHeaders: ["Prefer", "Accept-Profile", "Content-Profile"],
     },

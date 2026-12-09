@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An optional access token, sent as a bearer to the registry; without one,
@@ -12,7 +12,7 @@ export const npmCredential = staticCredential({
   optional: true,
   targets: (config) => ({
     registry: {
-      baseUrl: httpsBase(
+      baseUrl: configBase(
         config.registryUrl ?? "https://registry.npmjs.org",
         "",
       ),

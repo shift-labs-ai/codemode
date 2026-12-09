@@ -4,7 +4,7 @@ import {
   type CredentialType,
   configChoice,
   grantSchema,
-  httpsBase,
+  configBase,
   staticCredential,
 } from "@shiftlabs/codemode";
 
@@ -24,7 +24,7 @@ function apiBase(config: Readonly<Record<string, unknown>>): {
   return {
     prefix,
     target: {
-      baseUrl: httpsBase(config.url, prefix),
+      baseUrl: configBase(config.url, prefix),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   };
@@ -69,7 +69,7 @@ export const strapiCredential: CredentialDeclaration = (config) => {
             id: "strapi.login",
             provider: "strapi",
             password: {
-              url: httpsBase(config.url, `${prefix}auth/local`),
+              url: configBase(config.url, `${prefix}auth/local`),
               clientAuthentication: "none",
               encoding: "json",
               grantType: null,

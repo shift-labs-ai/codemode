@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An Admin API key (`<id>:<hex secret>`), from which the transport signs a
@@ -25,7 +25,7 @@ export const ghostCredential = staticCredential({
   local: { adminKey: "adminApiKey" },
   targets: (config) => ({
     admin: {
-      baseUrl: httpsBase(config.url, "ghost/api/admin/"),
+      baseUrl: configBase(config.url, "ghost/api/admin/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

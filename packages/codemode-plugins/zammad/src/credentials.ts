@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /** An access token, sent as `Authorization: Token token={token}` to the
  *  connection's own Zammad instance beneath /api/v1/. The instance URL is
@@ -10,7 +10,7 @@ export const zammadCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/v1/"),
+      baseUrl: configBase(config.url, "api/v1/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

@@ -122,6 +122,7 @@ export type {
 } from "./credentials/plugin.js";
 export {
   answerFailed,
+  configBase,
   configChoice,
   configFlag,
   cookieSessionSchema,
@@ -134,7 +135,6 @@ export {
   grantSchema,
   graphqlFailed,
   hostLabel,
-  httpsBase,
   jsonAnswer,
   jsonOrAcknowledged,
   multipartBody,

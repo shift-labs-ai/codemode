@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The user's password or API key, which Odoo's JSON-RPC takes as the third
@@ -19,6 +19,6 @@ export const odooCredential = staticCredential({
   },
   local: { password: "password" },
   targets: (config) => ({
-    rpc: { baseUrl: httpsBase(config.url, ""), methods: ["POST"] },
+    rpc: { baseUrl: configBase(config.url, ""), methods: ["POST"] },
   }),
 });

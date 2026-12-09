@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An OAuth2 access token, sent as `Authorization: Zoho-oauthtoken …` to the
@@ -10,7 +10,7 @@ export const zohoCredential = staticCredential({
   local: { secret: "accessToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(
+      baseUrl: configBase(
         (typeof config.apiDomain === "string" && config.apiDomain) ||
           "https://www.zohoapis.com",
         "crm/v2/",

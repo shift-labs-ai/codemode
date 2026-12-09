@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A database token, sent as `Authorization: Token {token}` to the
@@ -12,7 +12,7 @@ export const baserowCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.host ?? "https://api.baserow.io", "api/"),
+      baseUrl: configBase(config.host ?? "https://api.baserow.io", "api/"),
       methods: ["GET", "POST", "PATCH", "DELETE"],
     },
   }),

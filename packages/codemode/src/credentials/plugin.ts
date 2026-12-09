@@ -204,7 +204,7 @@ export function staticCredential(
  * embedded credentials, a query or fragment — is invalid_credentials: the
  * connection cannot be signed as configured.
  */
-export function httpsBase(value: unknown, path: string): string {
+export function configBase(value: unknown, path: string): string {
   try {
     if (typeof value !== "string") throw new Error();
     const url = new URL(value);

@@ -1,4 +1,4 @@
-import { configChoice, hostLabel, httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configChoice, hostLabel, configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A Data API token, sent as a bearer to the app's own base: the app's
@@ -24,7 +24,7 @@ export const bubbleCredential = staticCredential({
         ["bubbleHosted", "selfHosted"],
         "bubbleHosted",
       ) === "selfHosted"
-        ? httpsBase(config.domain, path)
+        ? configBase(config.domain, path)
         : `https://${hostLabel(config.appName)}.bubbleapps.io/${path}`;
     return {
       api: {

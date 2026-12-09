@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The bot token, which Telegram takes as the path segment bot<token> on the
@@ -14,7 +14,7 @@ export const telegramCredential = staticCredential({
   local: { token: "accessToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl || "https://api.telegram.org", ""),
+      baseUrl: configBase(config.baseUrl || "https://api.telegram.org", ""),
       methods: ["POST"],
     },
   }),

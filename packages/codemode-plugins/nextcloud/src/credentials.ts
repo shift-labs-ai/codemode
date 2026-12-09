@@ -1,4 +1,4 @@
-import { AuthError, httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { AuthError, configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A username and password (or app token) as HTTP Basic, on two targets of
@@ -11,13 +11,13 @@ export const nextcloudCredential = staticCredential({
   auth: { kind: "basic" },
   local: { username: "username", password: "password" },
   targets: (config) => {
-    const dav = httpsBase(config.webDavUrl, "");
+    const dav = configBase(config.webDavUrl, "");
     const root = dav.indexOf("/remote.php/");
     if (root < 0) throw new AuthError("invalid_credentials");
     return {
       dav: { baseUrl: dav, methods: ["DELETE", "MKCOL", "COPY", "MOVE"] },
       ocs: {
-        baseUrl: httpsBase(dav.slice(0, root), "ocs/"),
+        baseUrl: configBase(dav.slice(0, root), "ocs/"),
         methods: ["GET", "POST", "PUT", "DELETE"],
         allowedHeaders: ["OCS-APIRequest"],
       },

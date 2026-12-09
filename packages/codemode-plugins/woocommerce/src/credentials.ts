@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The store's consumer key and secret as a Basic pair, beneath the
@@ -12,7 +12,7 @@ export const woocommerceCredential = staticCredential({
   local: { username: "consumerKey", password: "consumerSecret" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "wp-json/wc/v3/"),
+      baseUrl: configBase(config.url, "wp-json/wc/v3/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

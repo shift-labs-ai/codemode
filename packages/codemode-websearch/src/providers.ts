@@ -4,7 +4,7 @@
  * pure functions; the plugin sends the request.
  */
 
-import { httpsBase, type RoutedProvider } from "@shiftlabs/codemode";
+import { configBase, type RoutedProvider } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
   BRAVE_COUNTRIES,
@@ -343,7 +343,7 @@ export const firecrawl: SearchProvider = {
   name: "firecrawl",
   env: "FIRECRAWL_API_KEY",
   key: { header: "Authorization", prefix: "Bearer " },
-  baseUrl: (config) => httpsBase(config.firecrawlUrl ?? FIRECRAWL, "v2/"),
+  baseUrl: (config) => configBase(config.firecrawlUrl ?? FIRECRAWL, "v2/"),
   method: "POST",
   fields: {
     firecrawlUrl: t.Optional(

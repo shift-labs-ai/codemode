@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An auth token, sent as a bearer beneath /api/0/ of sentry.io or the
@@ -10,7 +10,7 @@ export const sentryCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url ?? "https://sentry.io", "api/0/"),
+      baseUrl: configBase(config.url ?? "https://sentry.io", "api/0/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

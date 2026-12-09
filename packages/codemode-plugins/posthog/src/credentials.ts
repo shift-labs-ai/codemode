@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A project API key, added by the transport as the api_key field of every
@@ -15,6 +15,6 @@ export const posthogCredential = staticCredential({
   },
   local: { key: "apiKey" },
   targets: (config) => ({
-    api: { baseUrl: httpsBase(config.url, ""), methods: ["POST"] },
+    api: { baseUrl: configBase(config.url, ""), methods: ["POST"] },
   }),
 });

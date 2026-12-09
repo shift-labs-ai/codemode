@@ -10,13 +10,13 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
   answerFailed,
+  configBase,
   credentialJson,
   credentialOk,
   credentialRequest,
   credentialSocketUrl,
   graphqlFailed,
   hostLabel,
-  httpsBase,
   jsonOrAcknowledged,
   multipartBody,
   pathSegment,
@@ -43,7 +43,7 @@ const example = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/v1/"),
+      baseUrl: configBase(config.url, "api/v1/"),
       methods: ["GET", "POST"],
     },
   }),
@@ -247,22 +247,22 @@ describe("staticCredential", () => {
 });
 
 describe("config-derived hosts", () => {
-  it("httpsBase keeps an HTTPS origin and path, and appends the API path", () => {
+  it("configBase keeps an HTTPS origin and path, and appends the API path", () => {
     assert.equal(
-      httpsBase("https://jira.example.com", ""),
+      configBase("https://jira.example.com", ""),
       "https://jira.example.com/",
     );
     assert.equal(
-      httpsBase("https://example.com/sub/", "api/"),
+      configBase("https://example.com/sub/", "api/"),
       "https://example.com/sub/api/",
     );
     assert.equal(
-      httpsBase("https://example.com:8443", "api/"),
+      configBase("https://example.com:8443", "api/"),
       "https://example.com:8443/api/",
     );
   });
 
-  it("httpsBase refuses anything but a plain http(s) URL, as invalid_credentials", () => {
+  it("configBase refuses anything but a plain http(s) URL, as invalid_credentials", () => {
     for (const value of [
       undefined,
       "",
@@ -273,16 +273,16 @@ describe("config-derived hosts", () => {
       "ftp://example.com",
       7,
     ])
-      assert.throws(() => httpsBase(value, "api/"), {
+      assert.throws(() => configBase(value, "api/"), {
         code: "invalid_credentials",
       });
   });
 
-  it("httpsBase keeps an http URL from config: the transport decides whether it is sent", () => {
+  it("configBase keeps an http URL from config: the transport decides whether it is sent", () => {
     // Plain http is refused when sent, unless the request stays on this
     // machine or the connection's network secures the hop (networks.test.ts).
     assert.equal(
-      httpsBase("http://grafana.tailnet.ts.net:3000", "api/"),
+      configBase("http://grafana.tailnet.ts.net:3000", "api/"),
       "http://grafana.tailnet.ts.net:3000/api/",
     );
   });

@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An optional username and password, sent as HTTP Basic to the cluster;
@@ -13,7 +13,7 @@ export const elasticsearchCredential = staticCredential({
   optional: true,
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl, ""),
+      baseUrl: configBase(config.baseUrl, ""),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

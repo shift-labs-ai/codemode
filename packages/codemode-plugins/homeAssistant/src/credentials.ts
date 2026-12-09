@@ -1,4 +1,4 @@
-import { configFlag, httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configFlag, configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A long-lived access token, sent as a bearer to the instance's own /api/
@@ -14,7 +14,7 @@ export const homeAssistantCredential = staticCredential({
     const scheme = configFlag(config.ssl) ? "https" : "http";
     return {
       api: {
-        baseUrl: httpsBase(
+        baseUrl: configBase(
           `${scheme}://${String(config.host)}:${config.port ?? 8123}`,
           "api/",
         ),

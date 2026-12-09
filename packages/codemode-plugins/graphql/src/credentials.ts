@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The configured endpoint as a target base and the path beneath it:
@@ -11,11 +11,11 @@ export function endpoint(config: Readonly<Record<string, unknown>>): {
   base: string;
   path: string;
 } {
-  httpsBase(config.endpoint, "");
+  configBase(config.endpoint, "");
   const url = new URL(String(config.endpoint));
   const cut = url.pathname.lastIndexOf("/") + 1;
   return {
-    base: httpsBase(`${url.origin}${url.pathname.slice(0, cut)}`, ""),
+    base: configBase(`${url.origin}${url.pathname.slice(0, cut)}`, ""),
     path: url.pathname.slice(cut),
   };
 }

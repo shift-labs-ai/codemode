@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The API key and secret joined as `token {apiKey}:{apiSecret}` in the
@@ -16,7 +16,7 @@ export const erpnextCredential = staticCredential({
   },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.host, "api/"),
+      baseUrl: configBase(config.host, "api/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

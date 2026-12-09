@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A signature token, appended by the transport as the signature query
@@ -12,7 +12,7 @@ export const yourlsCredential = staticCredential({
   local: { secret: "signature" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, ""),
+      baseUrl: configBase(config.url, ""),
       methods: ["GET"],
     },
   }),

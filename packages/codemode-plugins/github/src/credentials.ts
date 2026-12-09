@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 export const GITHUB_API_VERSION = "2022-11-28";
 
@@ -12,7 +12,7 @@ export const githubCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl ?? "https://api.github.com", ""),
+      baseUrl: configBase(config.baseUrl ?? "https://api.github.com", ""),
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
       allowedHeaders: ["X-GitHub-Api-Version"],
     },

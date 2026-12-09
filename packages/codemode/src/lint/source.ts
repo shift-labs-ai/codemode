@@ -112,12 +112,12 @@ export const CODEMODE_ACTION_BUILDERS: Readonly<
 /**
  * Codemode's own base-URL builders, by name, with the URL every call
  * makes, `*` standing for what the call is given. A test holds each entry
- * to the builder's behavior. `httpsBase` passes an http URL from config
+ * to the builder's behavior. `configBase` passes an http URL from config
  * through as it is: that is the transport's to refuse
  * (`insecure_transport`), not the source's.
  */
 export const CODEMODE_URL_BUILDERS: Readonly<Record<string, string>> = {
-  httpsBase: "https://*",
+  configBase: "https://*",
 };
 /** The modules codemode's building blocks are imported from, `runline` being its earlier name. */
 const CODEMODE_MODULES = new Set([
@@ -363,28 +363,31 @@ function collect(program: B.Program): B.Node[] {
   while (stack.length) {
     const node = stack.pop() as B.Node;
     out.push(node);
-    const parent = node;
-    for (const key of Object.keys(node)) {
-      if (
-        key === "loc" ||
-        key === "extra" ||
-        key === "leadingComments" ||
-        key === "trailingComments" ||
-        key === "innerComments"
-      )
-        continue;
-      const value = (node as unknown as Record<string, unknown>)[key];
-      if (Array.isArray(value)) {
-        for (let i = value.length - 1; i >= 0; i--)
-          if (isNode(value[i])) {
-            parents.set(value[i] as B.Node, parent);
-            stack.push(value[i] as B.Node);
-          }
-      } else if (isNode(value)) {
-        parents.set(value as B.Node, parent);
-        stack.push(value as B.Node);
-      }
+    const children = childrenOf(node);
+    for (let i = children.length - 1; i >= 0; i--) {
+      parents.set(children[i], node);
+      stack.push(children[i]);
     }
+  }
+  return out;
+}
+
+/** A node's child nodes, in source order. */
+function childrenOf(node: B.Node): B.Node[] {
+  const out: B.Node[] = [];
+  for (const key of Object.keys(node)) {
+    if (
+      key === "loc" ||
+      key === "extra" ||
+      key === "leadingComments" ||
+      key === "trailingComments" ||
+      key === "innerComments"
+    )
+      continue;
+    const value = (node as unknown as Record<string, unknown>)[key];
+    if (Array.isArray(value)) {
+      for (const item of value) if (isNode(item)) out.push(item as B.Node);
+    } else if (isNode(value)) out.push(value as B.Node);
   }
   return out;
 }
@@ -564,15 +567,18 @@ function boundAt(id: B.Identifier): boolean {
 
 /**
  * Whether a node binds `name` for the code inside it: a function's
- * parameters, a function or class expression's own name, a catch clause's
- * parameter, a loop's declaration, or a declaration among a block's
- * statements or a switch's cases.
+ * parameters or a `var` anywhere in its body, a function or class
+ * expression's own name, a catch clause's parameter, a loop's
+ * declaration, or a declaration among a block's statements or a
+ * switch's cases.
  */
 function scopeBinds(node: B.Node, name: string): boolean {
   if (
     "params" in node &&
     node.params.some((param) => namesIn(param).includes(name))
   )
+    return true;
+  if (("params" in node || node.type === "Program") && hoistsVar(node, name))
     return true;
   switch (node.type) {
     case "FunctionExpression":
@@ -595,6 +601,29 @@ function scopeBinds(node: B.Node, name: string): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Whether a function or the module holds a `var` binding `name` anywhere
+ * in its body outside a nested function: a `var` belongs to the whole
+ * function it is written in, not to its block.
+ */
+function hoistsVar(scope: B.Node, name: string): boolean {
+  const stack = childrenOf(scope);
+  while (stack.length) {
+    const node = stack.pop() as B.Node;
+    if ("params" in node) continue;
+    if (
+      node.type === "VariableDeclaration" &&
+      node.kind === "var" &&
+      node.declarations.some((declarator) =>
+        namesIn(declarator.id).includes(name),
+      )
+    )
+      return true;
+    stack.push(...childrenOf(node));
+  }
+  return false;
 }
 
 /**
@@ -1171,7 +1200,7 @@ function choicesOf(
 
 /**
  * Every URL a base URL can be, `*` standing for a part the config fills:
- * a fixed string, a template, codemode's `httpsBase`, or a helper that
+ * a fixed string, a template, codemode's `configBase`, or a helper that
  * returns one, for each value `choicesOf` finds. `undefined` when one of
  * them cannot be read.
  */

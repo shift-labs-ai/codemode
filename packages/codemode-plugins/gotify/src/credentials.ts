@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An application token that sends messages and a client token that reads
@@ -27,7 +27,7 @@ export const gotifyCredential = staticCredential({
   },
   local: { appToken: "appApiToken", clientToken: "clientApiToken" },
   targets: (config) => ({
-    app: { baseUrl: httpsBase(config.url, ""), methods: ["POST"] },
-    client: { baseUrl: httpsBase(config.url, ""), methods: ["GET", "DELETE"] },
+    app: { baseUrl: configBase(config.url, ""), methods: ["POST"] },
+    client: { baseUrl: configBase(config.url, ""), methods: ["GET", "DELETE"] },
   }),
 });

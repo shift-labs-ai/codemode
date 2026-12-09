@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An integration access token, sent as a bearer to the connection's own
@@ -10,7 +10,7 @@ export const magentoCredential = staticCredential({
   local: { secret: "accessToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.host, "rest/"),
+      baseUrl: configBase(config.host, "rest/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

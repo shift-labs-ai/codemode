@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /** An access token, sent as a bearer to the configured homeserver's client API. */
 export const matrixCredential = staticCredential({
@@ -7,7 +7,7 @@ export const matrixCredential = staticCredential({
   local: { secret: "accessToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.homeserverUrl, "_matrix/client/r0/"),
+      baseUrl: configBase(config.homeserverUrl, "_matrix/client/r0/"),
       methods: ["GET", "POST", "PUT"],
     },
   }),

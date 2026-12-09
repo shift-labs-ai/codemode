@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The Nitro admin password, sent as the X-NITRO-PASS header to the
@@ -13,7 +13,7 @@ export const netscalerAdcCredential = staticCredential({
   local: { secret: "password" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "nitro/v1/"),
+      baseUrl: configBase(config.url, "nitro/v1/"),
       methods: ["POST", "DELETE"],
       allowedHeaders: ["X-NITRO-USER"],
     },

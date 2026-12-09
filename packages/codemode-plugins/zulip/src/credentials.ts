@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The bot's email and API key as a Basic pair, beneath the connection's own
@@ -11,7 +11,7 @@ export const zulipCredential = staticCredential({
   local: { username: "email", password: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/v1/"),
+      baseUrl: configBase(config.url, "api/v1/"),
       methods: ["GET", "POST", "PATCH", "DELETE"],
     },
   }),

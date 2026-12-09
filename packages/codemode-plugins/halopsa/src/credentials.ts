@@ -4,7 +4,7 @@ import {
   type CredentialType,
   configChoice,
   grantSchema,
-  httpsBase,
+  configBase,
 } from "@shiftlabs/codemode";
 
 /**
@@ -19,8 +19,8 @@ export const halopsaCredential: CredentialDeclaration = (config) => {
   let tokenUrl =
     configChoice(config.hostingType, ["cloud", "on-premise"], "cloud") ===
     "on-premise"
-      ? httpsBase(config.appUrl, "auth/token")
-      : httpsBase(config.authUrl, "token");
+      ? configBase(config.appUrl, "auth/token")
+      : configBase(config.authUrl, "token");
   if (config.tenant !== undefined) {
     if (typeof config.tenant !== "string" || !config.tenant)
       throw new AuthError("invalid_credentials");
@@ -49,7 +49,7 @@ export const halopsaCredential: CredentialDeclaration = (config) => {
         },
         targets: {
           api: {
-            baseUrl: httpsBase(config.resourceApiUrl, ""),
+            baseUrl: configBase(config.resourceApiUrl, ""),
             methods: ["GET", "POST", "PUT", "DELETE"],
           },
         },

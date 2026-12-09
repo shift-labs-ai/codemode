@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An API key, sent as the Api-Key header beneath /api/ of the configured
@@ -12,7 +12,7 @@ export const iterableCredential = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.region ?? "https://api.iterable.com", "api/"),
+      baseUrl: configBase(config.region ?? "https://api.iterable.com", "api/"),
       methods: ["GET", "POST", "DELETE"],
     },
   }),

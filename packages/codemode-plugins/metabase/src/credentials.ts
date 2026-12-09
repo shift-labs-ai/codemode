@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /** A session token, sent as X-Metabase-Session, to the instance's own /api/. */
 export const metabaseCredential = staticCredential({
@@ -7,7 +7,7 @@ export const metabaseCredential = staticCredential({
   local: { secret: "sessionToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/"),
+      baseUrl: configBase(config.url, "api/"),
       methods: ["GET", "POST"],
     },
   }),

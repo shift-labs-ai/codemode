@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 const DEFAULT_BASE = "https://api.typesafe.ai";
 
@@ -18,7 +18,7 @@ export const typesafeCredential = staticCredential({
       typeof raw === "string" && raw.trim() ? raw.trim() : DEFAULT_BASE;
     return {
       api: {
-        baseUrl: httpsBase(base, "v1/"),
+        baseUrl: configBase(base, "v1/"),
         methods: ["GET", "POST"],
       },
     };

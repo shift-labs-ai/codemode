@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An account API key, sent as the Api-Token header to the connection's own
@@ -10,7 +10,7 @@ export const activeCampaignCredential = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.apiUrl, "api/3/"),
+      baseUrl: configBase(config.apiUrl, "api/3/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),
