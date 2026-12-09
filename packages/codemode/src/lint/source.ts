@@ -311,8 +311,8 @@ export function readSource(module: SourceModule): SourceFacts {
       case "OptionalMemberExpression":
         // globalThis.fetch, (globalThis as any).fetch
         if (
-          isGlobalObject(node.object) &&
           propertyName(node) === "fetch" &&
+          isGlobalObject(node.object) &&
           !presenceOnly(node)
         )
           facts.rawFetch.push(line(node));
@@ -578,7 +578,7 @@ function scopeBinds(node: B.Node, name: string): boolean {
     node.params.some((param) => namesIn(param).includes(name))
   )
     return true;
-  if (("params" in node || node.type === "Program") && hoistsVar(node, name))
+  if (("params" in node || node.type === "Program") && varsOf(node).has(name))
     return true;
   switch (node.type) {
     case "FunctionExpression":
@@ -603,27 +603,29 @@ function scopeBinds(node: B.Node, name: string): boolean {
   }
 }
 
+/** The names each function or module binds with `var`, read once per scope. */
+const hoisted = new WeakMap<B.Node, Set<string>>();
+
 /**
- * Whether a function or the module holds a `var` binding `name` anywhere
- * in its body outside a nested function: a `var` belongs to the whole
- * function it is written in, not to its block.
+ * The names a function or the module binds with `var` anywhere in its
+ * body outside a nested function: a `var` belongs to the whole function
+ * it is written in, not to its block.
  */
-function hoistsVar(scope: B.Node, name: string): boolean {
+function varsOf(scope: B.Node): Set<string> {
+  const known = hoisted.get(scope);
+  if (known) return known;
+  const names = new Set<string>();
   const stack = childrenOf(scope);
   while (stack.length) {
     const node = stack.pop() as B.Node;
     if ("params" in node) continue;
-    if (
-      node.type === "VariableDeclaration" &&
-      node.kind === "var" &&
-      node.declarations.some((declarator) =>
-        namesIn(declarator.id).includes(name),
-      )
-    )
-      return true;
+    if (node.type === "VariableDeclaration" && node.kind === "var")
+      for (const declarator of node.declarations)
+        for (const bound of namesIn(declarator.id)) names.add(bound);
     stack.push(...childrenOf(node));
   }
-  return false;
+  hoisted.set(scope, names);
+  return names;
 }
 
 /**
