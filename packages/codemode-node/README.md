@@ -88,6 +88,7 @@ codemode connection add node --plugin node --set cwd=/srv/app
 
 - A script sees the whole environment of the codemode process, unless the host's [`spawnHook`](../../docs/sdk.md#shape-how-commands-start) gives it another.
 - The action is labelled `write`, whatever the script does.
+- A script reaches the network through this machine's own connection, never the [network](../../docs/sdk.md#send-traffic-through-a-network) a host chose for a connection.
 - The script arrives on stdin, so it cannot read stdin itself.
 - A script resolves packages from its working directory, not from codemode.
 - Windows is untested.

@@ -3,6 +3,7 @@ import {
   type ActionContext,
   credentialJson,
   type HttpMethod,
+  isDataUrl,
   networkFetch,
   pathSegment,
   readDataUrl,
@@ -288,7 +289,7 @@ async function download(
   ctx: Ctx,
   value: string,
 ): Promise<{ bytes: Uint8Array; mimeType: string }> {
-  if (value.startsWith("data:")) return readDataUrl(value, "fal");
+  if (isDataUrl(value)) return readDataUrl(value, "fal");
   const signal = AbortSignal.timeout(60_000);
   let url = value;
   let response: Response | undefined;
@@ -363,7 +364,7 @@ export async function savedResult(
         );
       } catch (error) {
         failures.push({
-          url: ref.url.startsWith("data:") ? "inline media" : ref.url,
+          url: isDataUrl(ref.url) ? "inline media" : ref.url,
           reason: error instanceof Error ? error.message : String(error),
         });
       }

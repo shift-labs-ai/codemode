@@ -185,7 +185,7 @@ describe("shiftOcr plugin", () => {
     assert.equal("model" in (bodies[1] ?? {}), false);
   });
 
-  it("infers PDFs from URL extensions and honors kind overrides", async () => {
+  it("infers PDFs from URL extensions and data: media types in any case, and honors kind overrides", async () => {
     const action = getAction(makeShiftOcr(), "ocr.extract");
     const documents: unknown[] = [];
 
@@ -206,11 +206,16 @@ describe("shiftOcr plugin", () => {
       ctx(),
     );
     await action.execute({ url: "data:image/png;base64,iVBORw0=" }, ctx());
+    await action.execute(
+      { url: "DATA:Application/PDF;base64,JVBERi0=" },
+      ctx(),
+    );
     assert.deepEqual(documents, [
       { type: "document", url: "https://cdn.invalid/scan.pdf" },
       { type: "document", url: "https://cdn.invalid/no-extension" },
       { type: "document", url: "data:application/pdf;base64,JVBERi0=" },
       { type: "image", url: "data:image/png;base64,iVBORw0=" },
+      { type: "document", url: "DATA:Application/PDF;base64,JVBERi0=" },
     ]);
   });
 

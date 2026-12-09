@@ -299,7 +299,7 @@ import { tailscale, installTailscale } from "@shiftlabs/codemode-tailscale";
 
 const ops = tailscale({
   dir: "/var/lib/agent/tailnet", // mode 0700, owned by this user
-  authKey: process.env.TAILSCALE_AUTH_KEY,
+  authKey: secrets.tailscaleAuthKey, // an OAuth client's secret or an auth key
   tags: ["tag:agent-ops"],
   programs: () => installTailscale(binaries),
 });

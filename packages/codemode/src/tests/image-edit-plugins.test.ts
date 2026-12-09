@@ -614,14 +614,14 @@ describe("replicate image.edit", () => {
     assert.equal(result.images.length, 1);
   });
 
-  it("writes an output answered inline as a data: URL from the URL itself, fetching nothing for it", async () => {
+  it("writes an output answered inline as a data: URL, its scheme in any case, from the URL itself, fetching nothing for it", async () => {
     const action = getAction(makePlugin("replicate", replicate), "image.edit");
     const fetched: string[] = [];
     stubFetch(async (input: RequestInfo | URL) => {
       fetched.push(String(input));
       return Response.json({
         status: "succeeded",
-        output: `data:image/png;base64,${B64_RESULT}`,
+        output: `DATA:image/png;base64,${B64_RESULT}`,
         urls: { get: "https://api.replicate.com/v1/predictions/p1" },
       });
     });

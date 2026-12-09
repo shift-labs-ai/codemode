@@ -24,6 +24,7 @@ import {
   type CodemodePluginAPI,
   credentialJson,
   imageDataUrl,
+  isDataUrl,
   networkFetch,
   pathSegments,
   pathWithin,
@@ -154,7 +155,7 @@ async function runPrediction(opts: {
       continue;
     }
     let media: { bytes: Buffer; mimeType: string };
-    if (url.startsWith("data:")) {
+    if (isDataUrl(url)) {
       try {
         media = readDataUrl(url, "replicate");
       } catch (error) {

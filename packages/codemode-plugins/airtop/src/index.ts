@@ -2,6 +2,7 @@ import {
   type ActionContext,
   credentialJson,
   type HttpMethod,
+  isDataUrl,
   networkFetch,
   pathSegment,
   readDataUrl,
@@ -39,7 +40,7 @@ function apiRequest(
  * credential-free download of the URL through the call's network.
  */
 async function fileBase64(ctx: ActionContext, url: string): Promise<string> {
-  if (url.startsWith("data:"))
+  if (isDataUrl(url))
     return readDataUrl(url, "airtop").bytes.toString("base64");
   const fileRes = await networkFetch(ctx)(url);
   if (!fileRes.ok)

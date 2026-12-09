@@ -675,13 +675,14 @@ describe("fal failure reporting", () => {
     assert.equal(calls, 1);
   });
 
-  it("saves inline data URI output from the URI itself, fetching nothing for it", async () => {
+  it("saves inline data URI output from the URI itself, its scheme in any case, fetching nothing for it", async () => {
     // A network such as a tailnet fetches http and https only, so inline
     // media is decoded here, base64 or percent-encoded.
     const calls = mockQueue({
       images: [
         { url: `data:image/png;base64,${PNG_1X1.toString("base64")}` },
         { url: "data:text/plain,hello%20fal" },
+        { url: "DATA:text/plain,upper%20fal" },
       ],
     });
     const output = (await action("image.create").execute(
@@ -690,8 +691,9 @@ describe("fal failure reporting", () => {
     )) as { images: { path: string }[] };
     assert.deepEqual(readFileSync(output.images[0].path), PNG_1X1);
     assert.equal(readFileSync(output.images[1].path, "utf8"), "hello fal");
+    assert.equal(readFileSync(output.images[2].path, "utf8"), "upper fal");
     assert.deepEqual(
-      calls.filter((call) => call.url.startsWith("data:")),
+      calls.filter((call) => /^data:/i.test(call.url)),
       [],
     );
   });
@@ -702,6 +704,7 @@ describe("fal failure reporting", () => {
         { url: `data:image/png;base64,${PNG_1X1.toString("base64")}` },
         { url: "data:image/png;base64," },
         { url: "data:no-comma-here" },
+        { url: "Data:image/png;base64," },
       ],
     });
     const output = (await action("image.create").execute(
@@ -712,6 +715,7 @@ describe("fal failure reporting", () => {
     assert.deepEqual(output.failures, [
       { url: "inline media", reason: "fal: empty inline media" },
       { url: "inline media", reason: "fal: malformed data URL" },
+      { url: "inline media", reason: "fal: empty inline media" },
     ]);
   });
 

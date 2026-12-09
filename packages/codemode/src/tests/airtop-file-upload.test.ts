@@ -54,18 +54,26 @@ const input = (url: string) => ({
 });
 
 describe("airtop file.upload", () => {
-  it("uploads a data: URL's own bytes, fetching nothing for them", async () => {
-    const sent = airtopApi();
-    await upload().execute(input("data:text/plain,inline%20file"), ctx);
-    assert.deepEqual(sent[0], {
-      url: "https://api.airtop.ai/api/v1/files",
-      body: {
-        fileName: "a.txt",
-        fileType: "customer_upload",
-        content: Buffer.from("inline file").toString("base64"),
-      },
-    });
-    assert.ok(sent.every(({ url }) => url.startsWith("https://api.airtop.ai")));
+  it("uploads a data: URL's own bytes, its scheme in any case, fetching nothing for them", async () => {
+    for (const dataUrl of [
+      "data:text/plain,inline%20file",
+      "DATA:text/plain,inline%20file",
+    ]) {
+      const sent = airtopApi();
+      await upload().execute(input(dataUrl), ctx);
+      assert.deepEqual(sent[0], {
+        url: "https://api.airtop.ai/api/v1/files",
+        body: {
+          fileName: "a.txt",
+          fileType: "customer_upload",
+          content: Buffer.from("inline file").toString("base64"),
+        },
+      });
+      assert.ok(
+        sent.every(({ url }) => url.startsWith("https://api.airtop.ai")),
+        dataUrl,
+      );
+    }
   });
 
   it("refuses a data: URL it cannot read, sending nothing anywhere", async () => {
