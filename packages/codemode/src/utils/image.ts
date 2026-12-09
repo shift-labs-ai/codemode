@@ -59,7 +59,8 @@ export function isDataUrl(value: string): boolean {
  * answers inline, or a caller passes inline, is read here, never through
  * the call's network, which takes http and https. Its size was bounded by
  * the answer or input that carried it. The payload is read as the Fetch
- * standard reads it: percent-decoded byte by byte, so any byte can be
+ * standard reads it: up to the fragment, which a `#` starts and which is
+ * no part of it, percent-decoded byte by byte, so any byte can be
  * written as `%XX` and a `%` that starts no escape is itself, then
  * base64-decoded when the last parameter is `base64`, in any case, by
  * the forgiving-base64 rules: ASCII whitespace is skipped, padding is
@@ -71,11 +72,12 @@ export function readDataUrl(
   value: string,
   subject: string,
 ): { bytes: Buffer<ArrayBuffer>; mimeType: string } {
-  const comma = value.indexOf(",");
-  if (!isDataUrl(value) || comma < 0)
+  const [url] = value.split("#", 1);
+  const comma = url.indexOf(",");
+  if (!isDataUrl(url) || comma < 0)
     throw new Error(`${subject}: malformed data URL`);
-  const [mimeType, ...params] = value.slice(5, comma).split(";");
-  const payload = percentDecoded(value.slice(comma + 1));
+  const [mimeType, ...params] = url.slice(5, comma).split(";");
+  const payload = percentDecoded(url.slice(comma + 1));
   const bytes =
     params.at(-1)?.trim().toLowerCase() === "base64"
       ? base64Decoded(payload.toString("latin1"), subject)

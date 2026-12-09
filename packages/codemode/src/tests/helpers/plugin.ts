@@ -42,8 +42,11 @@ export function typedSchema(plugin: PluginDef, name: string): SchemaKeywords {
   return inputSchema as SchemaKeywords;
 }
 
-/** Outside any engine call: no network, so this process's own fetch (stubbed here). */
-export const outsideCall = {};
+/**
+ * A call outside any engine call: it names no network, so its requests go
+ * through this process's own fetch, which a test stubs.
+ */
+export const outsideCall: Pick<ActionContext, "network"> = {};
 
 /**
  * Replace the global fetch for a test. Bun types `fetch` with a

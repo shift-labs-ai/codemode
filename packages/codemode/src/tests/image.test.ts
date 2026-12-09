@@ -83,12 +83,17 @@ describe("an image's bytes for an API", () => {
       "data:image/png;base64",
       "data:image/png;base64,",
       "data:,",
+      // A comma after the fragment is no part of the URL.
+      "data:image/png#frag,AA==",
+      "data:,#hello",
     ])
       assert.throws(() => readDataUrl(bad, "fal"), /^Error: fal: /, bad);
   });
 
-  it("percent-decode byte by byte: any byte as %XX, and a % that starts no escape as itself", () => {
+  it("percent-decode byte by byte, up to the fragment: any byte as %XX, and a % that starts no escape as itself", () => {
     for (const [value, bytes] of [
+      ["data:,a%23b#c", [...Buffer.from("a#b")]],
+      ["data:image/png;base64,AA==#frag", [0x00]],
       ["data:application/octet-stream,%FF%00%e0", [0xff, 0x00, 0xe0]],
       ["data:,%E0%A4%A", [0xe0, 0xa4, 0x25, 0x41]],
       ["data:,100%", [...Buffer.from("100%")]],
