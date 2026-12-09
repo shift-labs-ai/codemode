@@ -1518,6 +1518,58 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.equal(once.events().filter((e) => e === "logout").length, 1);
   });
 
+  it("describes the device it joined as: name, addresses and tags, starting the node to look", async () => {
+    const { network } = node(
+      {},
+      {
+        status: {
+          ...STATUS,
+          Self: { ...STATUS.Self, Tags: ["tag:vex-orders"] },
+        },
+      },
+    );
+    assert.equal(network.running, false);
+    assert.deepEqual(await network.describe(), {
+      name: "vex-orders.tail1234.ts.net",
+      addresses: ["100.101.1.1", "fd7a:115c:a1e0::1"],
+      tags: ["tag:vex-orders"],
+    });
+    assert.equal(network.running, true);
+  });
+
+  it("describes its exit node: ready to carry a call, or why not", async () => {
+    const ready = node({ exitNode: "phone" }, { status: EXIT_LIVE });
+    assert.deepEqual((await ready.network.describe()).exitNode, {
+      name: "phone",
+    });
+    const offline = node(
+      { exitNode: "phone" },
+      {
+        status: {
+          ...EXIT_LIVE,
+          ExitNodeStatus: { ID: "nPhone", Online: false },
+        },
+      },
+    );
+    assert.deepEqual((await offline.network.describe()).exitNode, {
+      name: "phone",
+      unready: "the exit node is offline",
+    });
+  });
+
+  it("describes nothing when the node cannot sign in: the refusal names why", async () => {
+    const { network } = node(
+      {},
+      { up: { code: 1, output: "invalid key: unable to validate API key" } },
+    );
+    await assert.rejects(network.describe(), (error: Error) => {
+      assert.equal(error.name, "NetworkRefused");
+      assert.match(error.message, /could not sign in: invalid key/);
+      return true;
+    });
+    assert.equal(network.running, false);
+  });
+
   it("logs the device out and stops when closed", async () => {
     const { network, events } = node();
     await (await network.fetch(`http://ops-grafana:${targetPort}/`)).text();

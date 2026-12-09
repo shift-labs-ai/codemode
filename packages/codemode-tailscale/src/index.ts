@@ -96,7 +96,29 @@ export interface TailscaleOptions {
   name?: string;
 }
 
+/** The device a node joined the tailnet as, as `describe` reads it. */
+export interface TailnetDevice {
+  /** Its MagicDNS name. */
+  name: string;
+  /** Its Tailscale addresses. */
+  addresses: string[];
+  /** The tags the tailnet gave it, which its access rules are written against. */
+  tags: string[];
+  /**
+   * The exit node it sends the internet through, when it has one, and
+   * why that exit node cannot carry a call now (`unready`), when it
+   * cannot.
+   */
+  exitNode?: { name: string; unready?: string };
+}
+
 export interface TailscaleNetwork extends Network {
+  /**
+   * The device the node joined as, starting it to look when it is not
+   * running. A node that cannot start refuses with its reason, as a call
+   * would.
+   */
+  describe(signal?: AbortSignal): Promise<TailnetDevice>;
   /** Stop the node now, removing the device from the tailnet. */
   close(): Promise<void>;
   /** Whether a node is running. */
@@ -661,6 +683,27 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       return (
         isTailnetAddress(host) || isTailnetHost(await statusFor(host), host)
       );
+    },
+    describe: async (signal) => {
+      await ensure(signal);
+      lastStatus = await currentStatus(signal);
+      const self = lastStatus.Self ?? {};
+      const unready = options.exitNode
+        ? exitNodeUnready(lastStatus)
+        : undefined;
+      return {
+        name: (self.DNSName ?? self.HostName ?? "").replace(/\.$/, ""),
+        addresses: self.TailscaleIPs ?? [],
+        tags: self.Tags ?? [],
+        ...(options.exitNode
+          ? {
+              exitNode: {
+                name: options.exitNode,
+                ...(unready ? { unready } : {}),
+              },
+            }
+          : {}),
+      };
     },
     close: stop,
     get running() {

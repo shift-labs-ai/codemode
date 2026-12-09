@@ -27,6 +27,8 @@ export interface PeerStatus {
   ExitNodeOption?: boolean;
   /** Whether this node uses this peer as its exit node now. */
   ExitNode?: boolean;
+  /** The tags the tailnet gave the device. */
+  Tags?: string[];
 }
 
 export interface NodeStatus {

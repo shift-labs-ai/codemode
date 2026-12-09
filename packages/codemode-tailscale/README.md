@@ -23,6 +23,8 @@ It needs a codemode newer than 0.48.0.
 
 The node starts the first time a call needs it and stops after `idleMs` (5 minutes) without a call or an open connection. It keeps its state in memory and joins as an ephemeral device, so every start is a fresh device with the same tags, which is what the tailnet's access rules are written against. `close()` stops it now and removes the device; a start in progress ends there, refusing the calls that waited on it.
 
+`describe()` says what device the node joined as: its MagicDNS name, its Tailscale addresses, the tags the tailnet gave it, and, with an exit node, whether that exit node can carry a call now and why not (`unready`). It starts the node to look, so a login that cannot sign in is refused with Tailscale's reason, as a call would be. A host uses it to check a login before an agent relies on it.
+
 Its control socket is a file in `dir`, which must be a folder only this process's user may enter (mode 0700, owned by it). A folder others can enter refuses to start a node. The secret is written to a file there for the sign-in, read once and removed: it is never on a command line. The node signs in with `--shields-up`, so it accepts no connection from the tailnet.
 
 | Option | Purpose |
