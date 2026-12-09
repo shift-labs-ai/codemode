@@ -15,7 +15,7 @@ import { afterEach, describe, it } from "node:test";
 import tailscale from "../../../codemode-plugins/tailscale/src/index.js";
 import { createPluginAPI } from "../plugin/api.js";
 import type { ActionContext } from "../plugin/types.js";
-import { stubFetch } from "./helpers/plugin.js";
+import { getAction, stubFetch } from "./helpers/plugin.js";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -74,11 +74,8 @@ function record() {
   return { seen, tokens };
 }
 
-const run = (name: string, input: unknown, ctx = context()) => {
-  const action = plugin().actions.find((a) => a.name === name);
-  assert.ok(action, name);
-  return action.execute(input, ctx);
-};
+const run = (name: string, input: unknown, ctx = context()) =>
+  getAction(plugin(), name).execute(input, ctx);
 
 describe("tailscale", () => {
   it("signs in as the OAuth client, against api.tailscale.com", async () => {
@@ -143,7 +140,7 @@ describe("tailscale", () => {
   it("refuses a device id that would leave its path", async () => {
     const { seen } = record();
     await assert.rejects(
-      async () => run("device.delete", { deviceId: "../tailnet/-/acl" }),
+      run("device.delete", { deviceId: "../tailnet/-/acl" }),
       { code: "request_not_allowed" },
     );
     assert.deepEqual(seen, []);

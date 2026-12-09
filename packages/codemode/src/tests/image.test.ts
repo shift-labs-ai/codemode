@@ -137,11 +137,20 @@ describe("an image's bytes for an API", () => {
     );
   });
 
-  it("refuse a payload that is no base64 at all as empty, never as bytes", () => {
-    assert.throws(
-      () => readDataUrl("data:image/png;base64,!!!!", "replicate"),
-      { message: "replicate: empty inline media" },
-    );
+  it("refuse a base64 payload with any byte outside the alphabet, never dropping it, and skip whitespace", () => {
+    for (const payload of ["!!!!", "A!AA", "AA-_", "A", "AA=", "AA==="])
+      assert.throws(
+        () => readDataUrl(`data:image/png;base64,${payload}`, "replicate"),
+        { message: "replicate: malformed base64 in data URL" },
+        payload,
+      );
+    for (const payload of ["AA", "A A=%0A=", "AAA", "AAA="])
+      assert.equal(
+        readDataUrl(`data:image/png;base64,${payload}`, "replicate").bytes
+          .byteLength,
+        payload.startsWith("AAA") ? 2 : 1,
+        payload,
+      );
   });
 });
 

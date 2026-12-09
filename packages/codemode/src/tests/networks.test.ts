@@ -40,7 +40,10 @@ import {
 } from "../../../codemode-plugins/_shared/microsoftAuth.js";
 import { putThroughGrant } from "../../../codemode-plugins/_shared/shiftUpload.js";
 import tailscale from "../../../codemode-plugins/tailscale/src/index.js";
-import type { CredentialBrokerCall } from "../credentials/transport.js";
+import type {
+  CredentialBroker,
+  CredentialBrokerCall,
+} from "../credentials/transport.js";
 import {
   awsCredential,
   awsJson,
@@ -750,69 +753,66 @@ describe("this process's own network", () => {
 });
 
 describe("a host that signs requests itself", () => {
-  it("hears the network the call's connection names", async () => {
+  /** A host that signs every request itself, answering `{ via: "broker" }`, and records each call it is asked to sign. */
+  function recordingBroker() {
     const calls: CredentialBrokerCall[] = [];
-    const acme = recordingNetwork();
-    const rl = Codemode.create({
-      plugins: [probe],
-      connections: [connection("https://grafana.acme/", "acme")],
-      networks: { acme: acme.network },
-      credentialBroker: (call) => {
+    return {
+      calls,
+      sign(call: CredentialBrokerCall): CredentialBroker {
         calls.push(call);
         return {
           request: async () => Response.json({ via: "broker" }),
           probe: async () => ({ outcome: "accepted", status: 200 }),
         };
       },
+    };
+  }
+
+  it("hears the network the call's connection names", async () => {
+    const broker = recordingBroker();
+    const acme = recordingNetwork();
+    const rl = Codemode.create({
+      plugins: [probe],
+      connections: [connection("https://grafana.acme/", "acme")],
+      networks: { acme: acme.network },
+      credentialBroker: broker.sign,
     });
     try {
       await rl.execute("return await probe.get()");
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0].network, "acme");
+      assert.equal(broker.calls.length, 1);
+      assert.equal(broker.calls[0].network, "acme");
     } finally {
       rl.dispose();
     }
   });
 
   it("hears no network for a connection that names none", async () => {
-    const calls: CredentialBrokerCall[] = [];
+    const broker = recordingBroker();
     const rl = Codemode.create({
       plugins: [probe],
       connections: [connection("https://grafana.acme/")],
-      credentialBroker: (call) => {
-        calls.push(call);
-        return {
-          request: async () => Response.json({ via: "broker" }),
-          probe: async () => ({ outcome: "accepted", status: 200 }),
-        };
-      },
+      credentialBroker: broker.sign,
     });
     try {
       await rl.execute("return await probe.get()");
-      assert.equal(calls.length, 1);
-      assert.equal(Object.hasOwn(calls[0], "network"), false);
+      assert.equal(broker.calls.length, 1);
+      assert.equal(Object.hasOwn(broker.calls[0], "network"), false);
     } finally {
       rl.dispose();
     }
   });
 
   it("is never asked to sign for a connection whose network the host has not configured", async () => {
-    const calls: CredentialBrokerCall[] = [];
+    const broker = recordingBroker();
     const rl = Codemode.create({
       plugins: [probe],
       connections: [connection("https://grafana.acme/", "acme")],
-      credentialBroker: (call) => {
-        calls.push(call);
-        return {
-          request: async () => Response.json({ via: "broker" }),
-          probe: async () => ({ outcome: "accepted", status: 200 }),
-        };
-      },
+      credentialBroker: broker.sign,
     });
     try {
       const out = await rl.execute("return await probe.get()");
       assert.match(out.error ?? "", /has not configured/);
-      assert.equal(calls.length, 0);
+      assert.equal(broker.calls.length, 0);
     } finally {
       rl.dispose();
     }

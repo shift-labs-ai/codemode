@@ -53,8 +53,11 @@ export function imageDataUrl(image: {
  * the answer or input that carried it. The payload is read as the Fetch
  * standard reads it: percent-decoded byte by byte, so any byte can be
  * written as `%XX` and a `%` that starts no escape is itself, then
- * base64-decoded when the last parameter is `base64`, in any case. Empty
- * media is refused. `subject` names the caller in errors.
+ * base64-decoded when the last parameter is `base64`, in any case, by
+ * the forgiving-base64 rules: ASCII whitespace is skipped, padding is
+ * optional, and any other byte outside the base64 alphabet refuses the
+ * URL rather than being dropped. Empty media is refused. `subject` names
+ * the caller in errors.
  */
 export function readDataUrl(
   value: string,
@@ -67,7 +70,7 @@ export function readDataUrl(
   const payload = percentDecoded(value.slice(comma + 1));
   const bytes =
     params.at(-1)?.trim().toLowerCase() === "base64"
-      ? Buffer.from(payload.toString("latin1"), "base64")
+      ? base64Decoded(payload.toString("latin1"), subject)
       : payload;
   if (!bytes.byteLength) throw new Error(`${subject}: empty inline media`);
   return { bytes, mimeType: mimeType.trim() || "application/octet-stream" };
@@ -87,6 +90,18 @@ function percentDecoded(text: string): Buffer<ArrayBuffer> {
     } else output[length++] = input[at];
   }
   return output.subarray(0, length);
+}
+
+/** Base64 in the forgiving-base64 alphabet, padded or not. */
+const BASE64 =
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}(?:==)?|[A-Za-z0-9+/]{3}=?)?$/;
+
+/** `text` decoded as forgiving-base64, or refused when it is not base64. */
+function base64Decoded(text: string, subject: string): Buffer<ArrayBuffer> {
+  const compact = text.replace(/[\t\n\f\r ]/g, "");
+  if (!BASE64.test(compact))
+    throw new Error(`${subject}: malformed base64 in data URL`);
+  return Buffer.from(compact, "base64");
 }
 
 function ascii(bytes: Uint8Array, start: number, length: number): string {
