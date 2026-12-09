@@ -12,8 +12,9 @@
  *   - every kind of body goes out as the bytes fetch itself would send,
  *     its Content-Length their count, with the Content-Type it carries
  *     (a form's boundary) unless the caller names one;
- *   - fetch over dialed streams sends the request, names the URL's host in
- *     `Host`, returns status, headers and body, and follows no redirect;
+ *   - fetch over dialed streams sends the request, with a Request's headers
+ *     or the call's own in their place, as fetch does, names the URL's host
+ *     in `Host`, returns status, headers and body, and follows no redirect;
  *     it takes a body off the connection only as the caller reads it;
  *     an IPv6 device is dialed without its brackets, and no address is
  *     ever TLS's server name;
@@ -495,7 +496,7 @@ describe("fetch over dialed streams", () => {
     assert.equal(dials.length, before);
   });
 
-  it("sends a Request's method, body and headers, the call's own headers winning", async () => {
+  it("sends a Request's method, body and headers, or the call's own headers in their place, as fetch does", async () => {
     const res = await fetch(
       new Request("http://ops-grafana:3000/from-request", {
         method: "PUT",
@@ -510,6 +511,13 @@ describe("fetch over dialed streams", () => {
       body: "payload",
     });
     assert.equal(seenHeaders.at(-1)?.["x-from"], "call");
+    assert.equal(seenHeaders.at(-1)?.["x-kept"], undefined);
+    const kept = await fetch(
+      new Request("http://ops-grafana:3000/from-request", {
+        headers: { "x-kept": "yes" },
+      }),
+    );
+    await kept.text();
     assert.equal(seenHeaders.at(-1)?.["x-kept"], "yes");
   });
 

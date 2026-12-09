@@ -55,11 +55,13 @@ export function bareHost(url: URL): string {
   return url.hostname.replace(/^\[|\]$/g, "");
 }
 
+/**
+ * The headers a request is sent with, as fetch takes them: the call's
+ * own when it names any, which replace a Request's whole, else the
+ * Request's.
+ */
 function headersOf(init: RequestInit | undefined, request?: Request): Headers {
-  const headers = new Headers(request?.headers);
-  for (const [name, value] of new Headers(init?.headers))
-    headers.set(name, value);
-  return headers;
+  return new Headers(init?.headers ?? request?.headers);
 }
 
 /**

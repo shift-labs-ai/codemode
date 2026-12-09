@@ -14,8 +14,9 @@
  *
  *      - `generatePKCE()` — S256 verifier + challenge
  *      - `buildAuthUrl(config, opts)` — assemble the consent URL
- *      - `exchangeAuthCode(config, opts)` — POST to the token
- *        endpoint, get back tokens
+ *      - `exchangeAuthCode(config, opts, options?)` — POST to the
+ *        token endpoint, through the host's `fetch` when given, get
+ *        back tokens
  *
  *    The caller orchestrates: generates state + PKCE, builds the
  *    URL, shows it to the user, receives the code back however it

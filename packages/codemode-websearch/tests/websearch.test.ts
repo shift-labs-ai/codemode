@@ -934,6 +934,15 @@ describe("a Firecrawl of the host's own", () => {
     assert.equal(sent[0].url, "https://crawl.acme.example/v2/search");
   });
 
+  it("is searched over plain http on this machine, where the key never leaves it", async () => {
+    const sent = provider({ data: { web: [] } });
+    await search(
+      { query: "q" },
+      { firecrawlApiKey: "k", firecrawlUrl: "http://localhost:3002" },
+    );
+    assert.equal(sent[0].url, "http://localhost:3002/v2/search");
+  });
+
   it("is refused over plain HTTP, where the key would travel in the clear", async () => {
     const sent = provider({});
     assert.match(
