@@ -1503,6 +1503,35 @@ describe("a node of its own, run by stand-in Tailscale programs", () => {
     assert.ok(!existsSync(join(folder, "events.log")), "a program started");
   });
 
+  it("closed while the node answers that it joined, refuses the call and dials nothing", async () => {
+    // The node is still logging out, so it answers what was asked before.
+    const { network, events } = node(
+      {},
+      { status: STATUS, statusDelayMs: 300, logoutHangs: true },
+    );
+    const refused = assert.rejects(
+      network.dial("ops-grafana", targetPort),
+      (error) =>
+        error instanceof NetworkRefused &&
+        /stopped while starting/.test(error.message),
+    );
+    // The status asked after signing in is the join's.
+    const joining = () => {
+      const all = events();
+      const up = all.findIndex((e) => e.includes(" up "));
+      return up >= 0 && all.slice(up).includes("status");
+    };
+    while (!joining()) await new Promise((r) => setTimeout(r, 20));
+    const closing = network.close();
+    await refused;
+    await closing;
+    assert.equal(network.running, false);
+    assert.ok(
+      !events().some((e) => e.startsWith("dial ")),
+      events().join("\n"),
+    );
+  });
+
   it("closes a node that never started, and one already closed, doing nothing more", async () => {
     const never = node();
     await never.network.close();

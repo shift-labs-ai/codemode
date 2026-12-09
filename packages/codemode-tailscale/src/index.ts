@@ -421,17 +421,23 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
 
   async function start(): Promise<void> {
     const stopsBefore = stops;
+    /**
+     * A start that a stop overtook starts nothing more and is refused: no
+     * node outlives its close, and no call goes out through one closing.
+     */
+    const refuseIfStopped = () => {
+      if (stops !== stopsBefore)
+        throw new NetworkRefused(
+          `Tailscale (${name}): the node was stopped while starting`,
+        );
+    };
     assertPrivateDir(options.dir);
     const { tailscaled, tailscale: cli } = await programs();
     // One deadline for the whole start, from when the programs are in
     // place: every wait and every `tailscale` run below shares it.
     const deadline = Date.now() + startTimeoutMs;
     await rm(socketPath, { force: true });
-    // Stopped while the programs were found: no node outlives its close.
-    if (stops !== stopsBefore)
-      throw new NetworkRefused(
-        `Tailscale (${name}): the node was stopped while starting`,
-      );
+    refuseIfStopped();
     daemon = spawn(
       tailscaled,
       [
@@ -489,7 +495,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
     } finally {
       await rm(keyFile, { force: true });
     }
-    lastStatus = await waitFor(
+    const joined = await waitFor(
       "joining the tailnet",
       deadline,
       async (signal) => {
@@ -505,6 +511,7 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
       const exit = options.exitNode;
       const lookupEnds = Math.min(Date.now() + EXIT_NODE_LOOKUP_MS, deadline);
       for (;;) {
+        refuseIfStopped();
         const result = await run(
           cli,
           exitNodeArgs(socketPath, exit),
@@ -520,6 +527,9 @@ export function tailscale(options: TailscaleOptions): TailscaleNetwork {
         await new Promise((r) => setTimeout(r, 500));
       }
     }
+    // A node still logging out answers what was asked before its stop.
+    refuseIfStopped();
+    lastStatus = joined;
     watchIdle();
   }
 

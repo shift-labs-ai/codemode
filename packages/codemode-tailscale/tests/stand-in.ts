@@ -17,6 +17,8 @@ export interface StandInConfig {
   status: Record<string, unknown>;
   /** With it, `status` never answers. */
   statusHangs?: boolean;
+  /** With it, `status` is logged and answered this many milliseconds late. */
+  statusDelayMs?: number;
   /** With it, `logout` is logged and never answered. */
   logoutHangs?: boolean;
   /** With it, a dial is logged and never answered. */
@@ -45,8 +47,12 @@ log("tailscaled " + process.argv.slice(2).join(" "));
 const server = createServer((req, res) => {
   if (req.url === "/localapi/v0/status") {
     if (config().statusHangs) return;
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(config().status));
+    const delayMs = config().statusDelayMs ?? 0;
+    if (delayMs) log("status");
+    setTimeout(() => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(config().status));
+    }, delayMs);
     return;
   }
   if (req.url === "/localapi/v0/logout") {
