@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { boundRun } from "../core/run-output.js";
 import { createPluginAPI } from "../plugin/api.js";
 import { Codemode } from "../sdk.js";
-import { countLines } from "../utils/output-limit.js";
+import { countLines, OUTPUT_LIMIT } from "../utils/output-limit.js";
 import { randomText, randomValue, seeded } from "./helpers/fuzz.js";
 
 let tmp: string;
@@ -96,6 +96,25 @@ describe("a result within the output limit", () => {
       JSON.parse(readFileSync(fullResultPath as string, "utf8")),
       whole,
     );
+  });
+
+  it("keeps its shape when a string fits as itself but not as JSON", () => {
+    // Escapes make the JSON larger than the string: a cut that measures
+    // the string alone finds it fits, and must aim below its own size.
+    const whole = { output: 'a"'.repeat(17 * 1024), exitCode: 0 };
+    assert.ok(bytesOf(whole.output) < OUTPUT_LIMIT.bytes);
+    assert.ok(bytesOf(JSON.stringify(whole, null, 2)) > OUTPUT_LIMIT.bytes);
+    const { result, truncated } = boundRun(
+      { result: whole, logs: [] },
+      OUTPUT_LIMIT,
+      tmp,
+    );
+    assert.equal(truncated, true);
+    const cut = result as typeof whole;
+    assert.equal(typeof cut, "object");
+    assert.equal(cut.exitCode, 0);
+    assert.match(cut.output, /Full output: .*codemode-result-[0-9a-f]{16}\.json\]$/);
+    assert.ok(bytesOf(JSON.stringify(cut, null, 2)) <= OUTPUT_LIMIT.bytes);
   });
 
   it("holds a string in a value to the line limit by itself", () => {

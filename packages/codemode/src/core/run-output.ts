@@ -100,16 +100,17 @@ function withStringsCut(
   largest.replace("");
   let room = limit.bytes - size();
   for (let tries = 0; tries < 8 && room >= MIN_OUTPUT_LIMIT.bytes; tries++) {
-    largest.replace(
-      cutText(
-        largest.value,
-        { lines: limit.lines, bytes: room },
-        { keep: "last", path },
-      ).text,
+    const cut = cutText(
+      largest.value,
+      { lines: limit.lines, bytes: room },
+      { keep: "last", path },
     );
+    largest.replace(cut.text);
     const over = size() - limit.bytes;
     if (over <= 0) return copy;
-    room -= over;
+    // A string within its room as itself can be over it as JSON, by its
+    // escapes: the next room is below its own size, so it is cut.
+    room = (cut.truncated ? room : Math.min(room, bytesOf(cut.text))) - over;
   }
   return undefined;
 }
