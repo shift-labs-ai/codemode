@@ -12,7 +12,7 @@
     },
     "packages/codemode": {
       "name": "@shiftlabs/codemode",
-      "version": "0.48.0",
+      "version": "0.48.1",
       "bin": {
         "codemode": "./dist/main.js",
       },
@@ -190,12 +190,12 @@
     },
     "packages/runline": {
       "name": "runline",
-      "version": "0.48.0",
+      "version": "0.48.1",
       "bin": {
         "runline": "./cli.js",
       },
       "dependencies": {
-        "@shiftlabs/codemode": "0.47.0",
+        "@shiftlabs/codemode": "0.48.1",
       },
       "devDependencies": {
         "typescript": "^5.8.0",

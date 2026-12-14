@@ -113,7 +113,10 @@ describe("a result within the output limit", () => {
     const cut = result as typeof whole;
     assert.equal(typeof cut, "object");
     assert.equal(cut.exitCode, 0);
-    assert.match(cut.output, /Full output: .*codemode-result-[0-9a-f]{16}\.json\]$/);
+    assert.match(
+      cut.output,
+      /Full output: .*codemode-result-[0-9a-f]{16}\.json\]$/,
+    );
     assert.ok(bytesOf(JSON.stringify(cut, null, 2)) <= OUTPUT_LIMIT.bytes);
   });
 
