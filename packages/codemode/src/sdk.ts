@@ -45,6 +45,13 @@ export interface CodemodeOptions {
    * absent, plugins sign with their connection.
    */
   credentialBroker?: EngineHooks["credentialBroker"];
+  /**
+   * The networks a connection may name in `network`, by name. A connection
+   * that names none goes through `internet`: this process's own `fetch` and
+   * `net` unless given here. A connection naming one not given is refused.
+   * The host owns them and closes them.
+   */
+  networks?: EngineHooks["networks"];
   timeoutMs?: number;
   memoryLimitBytes?: number;
   /**
@@ -136,6 +143,7 @@ export class Codemode {
   private readonly _onAction: EngineHooks["onAction"];
   private readonly _credentialBroker: EngineHooks["credentialBroker"];
   private readonly _spawnHook: SpawnHook | undefined;
+  private readonly _networks: EngineHooks["networks"];
   /** The MCP manager `fromProject` created, which this instance closes. */
   private _mcp?: McpManager;
   private readonly _binaryManager: BinaryManager;
@@ -151,6 +159,7 @@ export class Codemode {
     this._onAction = options.onAction;
     this._credentialBroker = options.credentialBroker;
     this._spawnHook = options.spawnHook;
+    this._networks = options.networks;
     this._binaryManager =
       options.binaries ??
       // Creating an instance reads nothing: the user's folder is looked
@@ -205,6 +214,7 @@ export class Codemode {
         credentialBroker: this._credentialBroker,
         binaries: this._binaryManager,
         spawnHook: this._spawnHook,
+        networks: this._networks,
       });
     }
     return this._engine;
@@ -360,6 +370,12 @@ export class Codemode {
       binaries?: BinaryManager;
       /** Shapes how every command an action starts is launched. Default: as the action asks. */
       spawnHook?: SpawnHook;
+      /**
+       * The networks the project's connections may name in `network`. A
+       * connection naming one not given is refused. Default: none, so a
+       * connection goes through this process's own `fetch` and `net`.
+       */
+      networks?: EngineHooks["networks"];
     } = {},
   ): Promise<Codemode | null> {
     const configDir = findConfigDir(cwd);
@@ -412,6 +428,7 @@ export class Codemode {
       binaries:
         options.binaries ?? new BinaryManager({ dir: join(userDir, "bin") }),
       spawnHook: options.spawnHook,
+      networks: options.networks,
     });
 
     for (const plugin of plugins) {

@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-duckdb
 ```
 
-It needs a codemode newer than 0.46.0. DuckDB comes with the package, about 65 MB for one platform.
+It needs a codemode newer than 0.48.0. DuckDB comes with the package, about 65 MB for one platform.
 
 ## Query rows
 
@@ -109,6 +109,7 @@ What is written to a file database stays after the run. A relative `path` resolv
 ## Understand the limits
 
 - Every action is labelled `write`, whatever the SQL does.
+- SQL reaches attached databases and remote files through this machine's own connection, never the [network](../../docs/sdk.md#send-traffic-through-a-network) a host chose for a connection.
 - A query that is running when the run ends is stopped, and every database the run opened is closed.
 - A database belongs to the run that opened it. Another run cannot use its id.
 - Rows in `tables` cross from the calling code as JSON. Pass thousands of rows this way, not millions; read larger data from a file or an attached database.

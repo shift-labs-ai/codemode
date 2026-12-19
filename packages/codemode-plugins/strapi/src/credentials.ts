@@ -2,9 +2,9 @@ import {
   type CredentialDeclaration,
   type CredentialTarget,
   type CredentialType,
+  configBase,
   configChoice,
   grantSchema,
-  httpsBase,
   staticCredential,
 } from "@shiftlabs/codemode";
 
@@ -24,7 +24,7 @@ function apiBase(config: Readonly<Record<string, unknown>>): {
   return {
     prefix,
     target: {
-      baseUrl: httpsBase(config.url, prefix),
+      baseUrl: configBase(config.url, prefix),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   };
@@ -42,7 +42,9 @@ const apiToken = staticCredential({
  * the instance's /auth/local for a JWT the transport stores and signs
  * with, logging in again when Strapi rejects it. `authMethod` picks one;
  * without it, a connection holding a token uses the token and one naming
- * an email logs in. The instance URL is public config and must be HTTPS.
+ * an email logs in. The instance URL is public config: https, or plain
+ * http on this machine; an API token's requests may also go over plain
+ * http through a network that secures it.
  */
 export const strapiCredential: CredentialDeclaration = (config) => {
   const token = apiToken(config);
@@ -67,7 +69,7 @@ export const strapiCredential: CredentialDeclaration = (config) => {
             id: "strapi.login",
             provider: "strapi",
             password: {
-              url: httpsBase(config.url, `${prefix}auth/local`),
+              url: configBase(config.url, `${prefix}auth/local`),
               clientAuthentication: "none",
               encoding: "json",
               grantType: null,

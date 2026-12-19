@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A Mautic user's Basic credentials, on the connection's own instance
@@ -10,7 +10,7 @@ export const mauticCredential = staticCredential({
   local: { username: "username", password: "password" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/"),
+      baseUrl: configBase(config.url, "api/"),
       methods: ["GET", "POST", "PATCH", "DELETE"],
     },
   }),

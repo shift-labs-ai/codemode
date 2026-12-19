@@ -2,7 +2,10 @@ import {
   type ActionContext,
   credentialJson,
   type HttpMethod,
+  isDataUrl,
+  networkFetch,
   pathSegment,
+  readDataUrl,
   type CodemodePluginAPI,
 } from "@shiftlabs/codemode";
 import { airtopCredential } from "./credentials.js";
@@ -30,6 +33,19 @@ function apiRequest(
     query: qs,
     ...(json !== undefined ? { json } : {}),
   });
+}
+
+/**
+ * A file a caller names by URL, as base64: read from a data: URL, else a
+ * credential-free download of the URL through the call's network.
+ */
+async function fileBase64(ctx: ActionContext, url: string): Promise<string> {
+  if (isDataUrl(url))
+    return readDataUrl(url, "airtop").bytes.toString("base64");
+  const fileRes = await networkFetch(ctx)(url);
+  if (!fileRes.ok)
+    throw new Error(`Failed to fetch file from ${url}: ${fileRes.status}`);
+  return Buffer.from(await fileRes.arrayBuffer()).toString("base64");
 }
 
 async function pollUntil(
@@ -807,12 +823,7 @@ export default function airtop(rl: CodemodePluginAPI) {
         elementDescription,
       } = input as Record<string, unknown>;
 
-      // Fetch the file: a public, credential-free download of a caller URL
-      const fileRes = await fetch(url as string);
-      if (!fileRes.ok)
-        throw new Error(`Failed to fetch file from ${url}: ${fileRes.status}`);
-      const fileBuffer = await fileRes.arrayBuffer();
-      const base64 = Buffer.from(fileBuffer).toString("base64");
+      const base64 = await fileBase64(ctx, url as string);
 
       // Create file
       const createResponse = (await apiRequest(ctx, "POST", "files", {

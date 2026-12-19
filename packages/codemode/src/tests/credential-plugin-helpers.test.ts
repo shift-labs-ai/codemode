@@ -1,22 +1,22 @@
 /**
  * The public plugin side of the credential broker (`credentials/plugin.ts`,
  * exported from `codemode`): one declaration factory for static keys, one
- * way to turn public config into an HTTPS target, one request path. Every
+ * way to turn public config into a target's base URL, one request path. Every
  * plugin, bundled or custom, uses these, so a plugin cannot sign
  * differently from its siblings.
  */
 
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import {
   answerFailed,
+  configBase,
   credentialJson,
   credentialOk,
   credentialRequest,
   credentialSocketUrl,
   graphqlFailed,
   hostLabel,
-  httpsBase,
   jsonOrAcknowledged,
   multipartBody,
   pathSegment,
@@ -32,18 +32,13 @@ import type {
 } from "../credentials/transport.js";
 import type { ActionContext } from "../plugin/types.js";
 
-const originalFetch = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
-
 const example = staticCredential({
   id: "example",
   auth: { kind: "apiKey", header: "X-Api-Key" },
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/v1/"),
+      baseUrl: configBase(config.url, "api/v1/"),
       methods: ["GET", "POST"],
     },
   }),
@@ -247,26 +242,25 @@ describe("staticCredential", () => {
 });
 
 describe("config-derived hosts", () => {
-  it("httpsBase keeps an HTTPS origin and path, and appends the API path", () => {
+  it("configBase keeps an HTTPS origin and path, and appends the API path", () => {
     assert.equal(
-      httpsBase("https://jira.example.com", ""),
+      configBase("https://jira.example.com", ""),
       "https://jira.example.com/",
     );
     assert.equal(
-      httpsBase("https://example.com/sub/", "api/"),
+      configBase("https://example.com/sub/", "api/"),
       "https://example.com/sub/api/",
     );
     assert.equal(
-      httpsBase("https://example.com:8443", "api/"),
+      configBase("https://example.com:8443", "api/"),
       "https://example.com:8443/api/",
     );
   });
 
-  it("httpsBase refuses anything but a plain HTTPS URL, as invalid_credentials", () => {
+  it("configBase refuses anything but a plain http(s) URL, as invalid_credentials", () => {
     for (const value of [
       undefined,
       "",
-      "http://example.com",
       "example.com",
       "https://user:pass@example.com",
       "https://example.com/?q=1",
@@ -274,9 +268,18 @@ describe("config-derived hosts", () => {
       "ftp://example.com",
       7,
     ])
-      assert.throws(() => httpsBase(value, "api/"), {
+      assert.throws(() => configBase(value, "api/"), {
         code: "invalid_credentials",
       });
+  });
+
+  it("configBase keeps an http URL from config: the transport decides whether it is sent", () => {
+    // Plain http is refused when sent, unless the request stays on this
+    // machine or the connection's network secures the hop (networks.test.ts).
+    assert.equal(
+      configBase("http://grafana.tailnet.ts.net:3000", "api/"),
+      "http://grafana.tailnet.ts.net:3000/api/",
+    );
   });
 
   it("hostLabel accepts one DNS label and nothing that could change the host", () => {

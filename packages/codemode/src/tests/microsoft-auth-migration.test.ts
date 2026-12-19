@@ -16,7 +16,7 @@ import microsoftMail from "../../../codemode-plugins/microsoftMail/src/index.js"
 import { MemoryConnectionProvider } from "../connections/memory.js";
 import { createPluginAPI, type PluginFunction } from "../plugin/api.js";
 import type { ActionContext } from "../plugin/types.js";
-import { rangeResponse, stubFetch } from "./helpers/plugin.js";
+import { outsideCall, rangeResponse, stubFetch } from "./helpers/plugin.js";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -236,7 +236,7 @@ describe("Microsoft credential migration", () => {
       "https://user:password@tenant.sharepoint.com/",
     ])
       await assert.rejects(
-        microsoftDownload("microsoftFiles", url, {
+        microsoftDownload(outsideCall, "microsoftFiles", url, {
           maxBytes: 1,
           oversize: "too large",
         }),

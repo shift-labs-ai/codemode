@@ -1,13 +1,15 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Check } from "typebox/value";
-import { AuthError } from "../auth/errors.js";
+import { AuthError, refusedBeforeSending } from "../auth/errors.js";
 import {
   acquireOAuth2ClientToken,
   acquireOAuth2JwtToken,
   acquireOAuth2PasswordToken,
   refreshOAuth2Token,
 } from "../auth/oauth2.js";
+import { isLoopbackHost } from "../auth/token.js";
 import type { OAuthRuntimeOptions, OAuthTokens } from "../auth/types.js";
+import type { Network } from "../network/network.js";
 import type { ConnectionConfig } from "../plugin/types.js";
 import { assumeAwsRole, awsAccessKey } from "./aws.js";
 import {
@@ -107,11 +109,23 @@ export interface CredentialBrokerCall {
   plugin: string;
   action: string;
   context?: unknown;
+  /**
+   * The network the call's connection names, when it names one: a host
+   * that signs requests itself sends them through that network.
+   */
+  network?: string;
 }
 
 export interface CredentialTransportOptions {
   /** Mandatory trusted transport: enforce DNS/IP egress policy for token AND API requests. */
   fetch: typeof globalThis.fetch;
+  /**
+   * Whether the network `fetch` goes through encrypts and authenticates
+   * the connection to this URL's host itself, so plain http to it is
+   * safe. Absent, or false for a URL: an http request is refused as
+   * `insecure_transport` before it is sent.
+   */
+  secures?: Network["secures"];
   /** Deadline for token requests and for targets that declare none. */
   timeoutMs?: number;
   /** Response ceiling for targets that declare none. */
@@ -489,14 +503,16 @@ function placeStatic(
  * every invocation. Handles own lifecycle fencing; no second lock or token cache.
  */
 export class CredentialTransport {
-  private readonly options: Required<CredentialTransportOptions>;
+  private readonly options: Required<
+    Omit<CredentialTransportOptions, "secures">
+  >;
 
   constructor(
     private readonly registry: CredentialRegistry,
     options: CredentialTransportOptions,
   ) {
     this.options = {
-      fetch: options.fetch,
+      fetch: plainHttpOnlyWhereSecured(options.fetch, options.secures),
       timeoutMs: options.timeoutMs ?? 20_000,
       maxResponseBytes: options.maxResponseBytes ?? 8 * 1024 * 1024,
       maxRequestBytes: options.maxRequestBytes ?? 1024 * 1024,
@@ -571,7 +587,11 @@ export class CredentialTransport {
         }
       });
     } catch (error) {
-      if (error === callbackError && error instanceof AuthError) throw error;
+      if (
+        error === callbackError &&
+        (error instanceof AuthError || refusedBeforeSending(error))
+      )
+        throw error;
       throw new AuthError("credential_store_failed");
     }
     const issued = renewal.read(boundSnapshot(binding, method, committed));
@@ -1146,4 +1166,33 @@ export class CredentialTransport {
     const grant = await this.currentGrant(binding, method, config);
     return { sign: bearer(secret(grant?.tokens.accessToken)), grant };
   }
+}
+
+/**
+ * `fetch`, refusing a plain http request unless it stays on this machine
+ * (a loopback host, as OAuth endpoints are allowed) or the network it
+ * goes through secures the connection to that host. Every request the
+ * transport sends, a token's, a login's or a resource's, goes through
+ * this one function, so no path sends a credential in the clear.
+ */
+function plainHttpOnlyWhereSecured(
+  fetch: typeof globalThis.fetch,
+  secures: Network["secures"],
+): typeof globalThis.fetch {
+  if (typeof fetch !== "function") return fetch;
+  const guarded = async (
+    ...[input, init]: Parameters<typeof globalThis.fetch>
+  ) => {
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+    );
+    if (
+      url.protocol === "http:" &&
+      !isLoopbackHost(url.hostname) &&
+      (await secures?.(url)) !== true
+    )
+      throw new AuthError("insecure_transport");
+    return fetch(input, init);
+  };
+  return Object.assign(guarded, { preconnect: fetch.preconnect });
 }

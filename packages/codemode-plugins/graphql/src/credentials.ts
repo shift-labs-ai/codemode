@@ -1,20 +1,21 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The configured endpoint as a target base and the path beneath it:
  * `https://api.example.com/v1/graphql` is the base
- * `https://api.example.com/v1/` and the path `graphql`. Only a plain HTTPS
- * URL is an endpoint.
+ * `https://api.example.com/v1/` and the path `graphql`. Only an https or
+ * http URL, with no user, query or fragment, is an endpoint; plain http is
+ * sent only to this machine or through a network that secures it.
  */
 export function endpoint(config: Readonly<Record<string, unknown>>): {
   base: string;
   path: string;
 } {
-  httpsBase(config.endpoint, "");
+  configBase(config.endpoint, "");
   const url = new URL(String(config.endpoint));
   const cut = url.pathname.lastIndexOf("/") + 1;
   return {
-    base: httpsBase(`${url.origin}${url.pathname.slice(0, cut)}`, ""),
+    base: configBase(`${url.origin}${url.pathname.slice(0, cut)}`, ""),
     path: url.pathname.slice(cut),
   };
 }

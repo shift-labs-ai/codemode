@@ -28,7 +28,7 @@ A connection names a plugin and holds its configuration. Codemode resolves a con
 
 The command-line interface stores connections in `.codemode/config.json`. The SDK keeps them in memory by default, and a host can supply its own provider to resolve connections per call from its own storage.
 
-A plugin that calls an authenticated API declares its credential: what the secret is, how it is placed in a request, and which HTTPS targets may receive it. Codemode signs each request from that declaration, renews expired tokens, and refuses requests outside the declared targets. A host can sign requests itself, so the process that runs plugin code never holds the secret. See [Credentials](credentials.md).
+A plugin that calls an authenticated API declares its credential: what the secret is, how it is placed in a request, and which targets may receive it. Codemode signs each request from that declaration, renews expired tokens, and refuses requests outside the declared targets. A host can sign requests itself, so the process that runs plugin code never holds the secret. See [Credentials](credentials.md).
 
 ## Discovery
 

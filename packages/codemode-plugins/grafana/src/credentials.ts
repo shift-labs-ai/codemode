@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A service-account token or API key, sent as a bearer to the connection's
@@ -10,7 +10,7 @@ export const grafanaCredential = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl, "api/"),
+      baseUrl: configBase(config.baseUrl, "api/"),
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     },
   }),

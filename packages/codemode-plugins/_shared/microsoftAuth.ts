@@ -6,6 +6,7 @@ import {
   type DownloadTo,
   type HttpMethod,
   jsonAnswer,
+  networkFetch,
   type OAuthConfig,
   presignedRequest,
   rangedDownload,
@@ -109,6 +110,7 @@ export async function graphRequest<T = unknown>(
  * ranges. The URL carries its own authority, never a bearer header.
  */
 export async function microsoftDownload(
+  ctx: Pick<ActionContext, "network">,
   plugin: string,
   value: unknown,
   to: DownloadTo,
@@ -140,7 +142,7 @@ export async function microsoftDownload(
       request: (range) =>
         presignedRequest(value, {
           allowedOrigins: [url.origin],
-          fetch: globalThis.fetch,
+          fetch: networkFetch(ctx),
           headers: { Range: range },
         }),
       // No status on the error: a refused link is the link expiring, not
@@ -161,6 +163,7 @@ const OUTLOOK_UPLOAD_ORIGIN = "https://outlook.office.com";
  * URL on any other origin is refused.
  */
 export function outlookUpload(
+  ctx: Pick<ActionContext, "network">,
   uploadUrl: unknown,
   init: {
     method: "PUT" | "DELETE";
@@ -171,7 +174,7 @@ export function outlookUpload(
   if (typeof uploadUrl !== "string") throw new AuthError("invalid_response");
   return presignedRequest(uploadUrl, {
     allowedOrigins: [OUTLOOK_UPLOAD_ORIGIN],
-    fetch: globalThis.fetch,
+    fetch: networkFetch(ctx),
     ...init,
   });
 }

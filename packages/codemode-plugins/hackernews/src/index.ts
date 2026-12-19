@@ -1,10 +1,24 @@
-import { type CodemodePluginAPI, pathSegment } from "@shiftlabs/codemode";
+import {
+  type ActionContext,
+  type CodemodePluginAPI,
+  networkFetch,
+  pathSegment,
+  requestFailed,
+} from "@shiftlabs/codemode";
 import * as t from "typebox";
 
 const ALGOLIA_URL = "https://hn.algolia.com/api/v1";
 const FIREBASE_URL = "https://hacker-news.firebaseio.com/v0";
 
-async function algoliaRequest(
+/** One unsigned GET through the call's network, failing by status alone. */
+async function getJson(ctx: ActionContext, url: string): Promise<unknown> {
+  const res = await networkFetch(ctx)(url);
+  if (!res.ok) throw requestFailed("hackernews", res.status);
+  return res.json();
+}
+
+function algoliaRequest(
+  ctx: ActionContext,
   endpoint: string,
   qs?: Record<string, unknown>,
 ): Promise<unknown> {
@@ -14,18 +28,33 @@ async function algoliaRequest(
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     }
   }
-  const res = await fetch(url.toString());
-  if (!res.ok)
-    throw new Error(`HN API error ${res.status}: ${await res.text()}`);
-  return res.json();
+  return getJson(ctx, url.toString());
 }
 
-async function firebaseRequest(endpoint: string): Promise<unknown> {
-  const res = await fetch(`${FIREBASE_URL}/${endpoint}.json`);
-  if (!res.ok)
-    throw new Error(`HN Firebase API error ${res.status}: ${await res.text()}`);
-  return res.json();
+function firebaseRequest(
+  ctx: ActionContext,
+  endpoint: string,
+): Promise<unknown> {
+  return getJson(ctx, `${FIREBASE_URL}/${endpoint}.json`);
 }
+
+/** The first `limit` items of one of Hacker News's story lists. */
+async function stories(
+  ctx: ActionContext,
+  list: string,
+  limit: number,
+): Promise<unknown[]> {
+  const ids = (await firebaseRequest(ctx, list)) as number[];
+  return Promise.all(
+    ids.slice(0, limit).map((id) => firebaseRequest(ctx, `item/${id}`)),
+  );
+}
+
+const STORY_LISTS = [
+  ["all.top", "topstories", "Get top stories"],
+  ["all.new", "newstories", "Get newest stories"],
+  ["all.best", "beststories", "Get best stories"],
+] as const;
 
 export default function hackernews(rl: CodemodePluginAPI) {
   rl.setName("hackernews");
@@ -43,8 +72,9 @@ export default function hackernews(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       return firebaseRequest(
+        ctx,
         `item/${pathSegment((input as { articleId: string }).articleId)}`,
       );
     },
@@ -61,12 +91,12 @@ export default function hackernews(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       const { query, tags, limit } = (input ?? {}) as Record<string, unknown>;
       const qs: Record<string, unknown> = { query };
       if (tags) qs.tags = tags;
       if (limit) qs.hitsPerPage = limit;
-      const data = (await algoliaRequest("search", qs)) as Record<
+      const data = (await algoliaRequest(ctx, "search", qs)) as Record<
         string,
         unknown
       >;
@@ -83,67 +113,26 @@ export default function hackernews(rl: CodemodePluginAPI) {
       },
       { additionalProperties: false },
     ),
-    async execute(input) {
+    async execute(input, ctx) {
       return firebaseRequest(
+        ctx,
         `user/${pathSegment((input as { username: string }).username)}`,
       );
     },
   });
 
-  rl.registerAction("all.top", {
-    access: "read",
-    description: "Get top stories",
-    inputSchema: t.Object(
-      {
-        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
-      },
-      { additionalProperties: false },
-    ),
-    async execute(input) {
-      const { limit = 30 } = (input ?? {}) as { limit?: number };
-      const ids = (await firebaseRequest("topstories")) as number[];
-      const items = await Promise.all(
-        ids.slice(0, limit).map((id) => firebaseRequest(`item/${id}`)),
-      );
-      return items;
-    },
-  });
-
-  rl.registerAction("all.new", {
-    access: "read",
-    description: "Get newest stories",
-    inputSchema: t.Object(
-      {
-        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
-      },
-      { additionalProperties: false },
-    ),
-    async execute(input) {
-      const { limit = 30 } = (input ?? {}) as { limit?: number };
-      const ids = (await firebaseRequest("newstories")) as number[];
-      const items = await Promise.all(
-        ids.slice(0, limit).map((id) => firebaseRequest(`item/${id}`)),
-      );
-      return items;
-    },
-  });
-
-  rl.registerAction("all.best", {
-    access: "read",
-    description: "Get best stories",
-    inputSchema: t.Object(
-      {
-        limit: t.Optional(t.Number({ description: "Max results (default: 30)" })),
-      },
-      { additionalProperties: false },
-    ),
-    async execute(input) {
-      const { limit = 30 } = (input ?? {}) as { limit?: number };
-      const ids = (await firebaseRequest("beststories")) as number[];
-      const items = await Promise.all(
-        ids.slice(0, limit).map((id) => firebaseRequest(`item/${id}`)),
-      );
-      return items;
-    },
-  });
+  for (const [action, list, description] of STORY_LISTS)
+    rl.registerAction(action, {
+      access: "read",
+      description,
+      inputSchema: t.Object(
+        {
+          limit: t.Optional(
+            t.Number({ description: "Max results (default: 30)" }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+      execute: (input, ctx) => stories(ctx, list, input.limit ?? 30),
+    });
 }

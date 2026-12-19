@@ -1,9 +1,9 @@
 import {
   type CredentialDeclaration,
   type CredentialTarget,
+  configBase,
   configChoice,
   grantSchema,
-  httpsBase,
 } from "@shiftlabs/codemode";
 
 /**
@@ -11,9 +11,10 @@ import {
  * token via the client-credentials grant against Bitwarden's identity
  * service — the cloud one, or the self-hosted instance's own. Requests go
  * to the matching Public API beneath /public/. A self-hosted connection
- * must name its HTTPS domain; it is never sent to the cloud instead. The
- * device fields are the fixed client registration Bitwarden's token
- * endpoint requires.
+ * must name its domain; it is never sent to the cloud instead. Its token
+ * endpoint must be https, or http on this machine; its API may also be
+ * plain http through a network that secures it. The device fields are the
+ * fixed client registration Bitwarden's token endpoint requires.
  */
 export const bitwardenCredential: CredentialDeclaration = (config) => {
   const selfHosted =
@@ -24,7 +25,7 @@ export const bitwardenCredential: CredentialDeclaration = (config) => {
     ) === "selfHosted";
   const api: CredentialTarget = {
     baseUrl: selfHosted
-      ? httpsBase(config.domain, "api/public/")
+      ? configBase(config.domain, "api/public/")
       : "https://api.bitwarden.com/public/",
     methods: ["GET", "POST", "PUT", "DELETE"],
   };
@@ -42,7 +43,7 @@ export const bitwardenCredential: CredentialDeclaration = (config) => {
               provider: "bitwarden",
               clientCredentials: {
                 url: selfHosted
-                  ? httpsBase(config.domain, "identity/connect/token")
+                  ? configBase(config.domain, "identity/connect/token")
                   : "https://identity.bitwarden.com/connect/token",
                 clientAuthentication: "client_secret_post",
                 parameters: {

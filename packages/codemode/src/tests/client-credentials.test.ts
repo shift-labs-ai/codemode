@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import bitwarden from "../../../codemode-plugins/bitwarden/src/index.js";
 import halopsa from "../../../codemode-plugins/halopsa/src/index.js";
 import paypal from "../../../codemode-plugins/paypal/src/index.js";
+import tailscale from "../../../codemode-plugins/tailscale/src/index.js";
 import { MemoryConnectionProvider } from "../connections/memory.js";
 import { createPluginAPI } from "../plugin/api.js";
 import type { ActionContext } from "../plugin/types.js";
@@ -26,6 +27,13 @@ for (const spec of [
     plugin: bitwarden,
     action: "collection.get",
     input: { collectionId: "item" },
+    config: {},
+  },
+  {
+    name: "tailscale",
+    plugin: tailscale,
+    action: "device.get",
+    input: { deviceId: "item" },
     config: {},
   },
   {

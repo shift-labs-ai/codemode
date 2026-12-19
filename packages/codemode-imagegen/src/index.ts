@@ -20,9 +20,12 @@ import {
   downloadResource,
   IMAGE_EXTENSIONS,
   imageFacts,
+  isDataUrl,
   keyedProviders,
   namedProvider,
+  networkFetch,
   type PluginFunction,
+  readDataUrl,
   readLocalImage,
   routerConnectionFields,
   routerCredential,
@@ -252,12 +255,18 @@ export function imagegen(
     return model;
   }
 
-  /** An image's bytes, fetched without the key from one of the provider's download hosts when it is a link. */
+  /**
+   * An image's bytes: read from a `data:` URL a provider answers inline,
+   * else fetched without the key from one of the provider's download hosts.
+   */
   async function bytesOf(
+    ctx: ActionContext,
     provider: ImageProvider,
     produced: ProducedImage,
   ): Promise<Uint8Array> {
     if ("base64" in produced) return Buffer.from(produced.base64, "base64");
+    if (isDataUrl(produced.url))
+      return readDataUrl(produced.url, `${NAME}.${provider.name}`).bytes;
     const url = new URL(produced.url);
     if (
       !provider.downloads?.some(
@@ -269,7 +278,7 @@ export function imagegen(
       );
     const response = await downloadResource(url.href, {
       allowedOrigins: [url.origin],
-      fetch: globalThis.fetch,
+      fetch: networkFetch(ctx),
     });
     if (!response.ok)
       throw new Error(
@@ -318,7 +327,7 @@ export function imagegen(
       );
     const written = [];
     for (const one of produced) {
-      const bytes = await bytesOf(provider, one);
+      const bytes = await bytesOf(ctx, provider, one);
       const facts = imageFacts(bytes);
       if (!facts)
         throw new Error(

@@ -57,10 +57,11 @@ export interface ResolvedCart {
 }
 
 export async function resolveCart(
+  ctx: ActionContext,
   slug: string,
   cart: CartLine[],
 ): Promise<ResolvedCart> {
-  const a = await assortment(slug);
+  const a = await assortment(ctx, slug);
   const items = itemsById(a);
   const definitions = optionDefinitions(a);
   const categoryOfItem = new Map<string, string>();
@@ -155,6 +156,7 @@ export async function resolveCart(
 }
 
 export async function estimate(
+  ctx: ActionContext,
   venue: VenueDetail,
   cart: CartLine[],
   method: string,
@@ -166,6 +168,7 @@ export async function estimate(
     options: line.options ?? [],
   }));
   const r = await http(
+    ctx,
     CONSUMER,
     "/order-xp/web/v1/pages/venue/pricing-estimates",
     {
@@ -280,7 +283,7 @@ export async function planOrder(
   tip: number,
 ): Promise<Plan> {
   const address = selectAddress(addresses, wantedAddress);
-  const resolved = await resolveCart(slug, cart);
+  const resolved = await resolveCart(ctx, slug, cart);
   const body = await checkout(ctx, venue, address, resolved.menu_items, tip);
   if (body.purchasing_disabled === true) {
     const reason =

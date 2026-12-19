@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A login token, sent as a bearer to the /api surface of the
@@ -10,7 +10,7 @@ export const wekanCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/"),
+      baseUrl: configBase(config.url, "api/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

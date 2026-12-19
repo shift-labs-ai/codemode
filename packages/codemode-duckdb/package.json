@@ -36,7 +36,7 @@
     "@duckdb/node-api": "2.0.1-r.1"
   },
   "peerDependencies": {
-    "@shiftlabs/codemode": ">0.46.0",
+    "@shiftlabs/codemode": ">0.48.0",
     "typebox": "*"
   },
   "devDependencies": {

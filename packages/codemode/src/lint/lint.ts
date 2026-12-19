@@ -16,6 +16,7 @@ import {
 import { isLoginName } from "./names.js";
 import { secretsIn } from "./secrets.js";
 import {
+  allowsAt,
   type LintAllow,
   parseSource,
   readSource,
@@ -93,6 +94,7 @@ const LINKS = {
   actions: `${DOCS}plugins.md#define-actions`,
   connection: `${DOCS}plugins.md#declare-a-connection`,
   packages: `${DOCS}packages.md#declare-dependencies`,
+  network: `${DOCS}sdk.md#send-traffic-through-a-network`,
 } as const;
 /** Fields an OAuth or password login keeps, besides what `local` names. */
 const SIGNER_FIELDS = new Set([
@@ -456,7 +458,7 @@ function credentialFieldsOf(facts: SourceFacts[]): {
   return { declared: false, fields: new Set(names.filter(isLoginName)) };
 }
 
-/** The rules over what the source does with logins, programs and TLS. */
+/** The rules over what the source does with logins, programs, requests and TLS. */
 function checkSource(
   plugin: string | undefined,
   facts: SourceFacts[],
@@ -511,7 +513,7 @@ function checkSource(
           level: "error",
           file: f.file,
           line: target.line,
-          message: `The credential is declared for ${target.url}; send it over https or wss only`,
+          message: `The credential is declared for ${target.url}; a target written in the source is https or wss. An http one comes only from the connection's config, through configBase, and is sent only to this machine or through a network that secures it`,
         });
 
   const env = facts.flatMap((f) =>
@@ -538,6 +540,19 @@ function checkSource(
       ...spawns[0],
       locations: spawns.map(({ file, line }) => ({ file, line })),
       message: `Starts programs through ${[...new Set(spawns.map((s) => s.module))].join(", ")}: use runProgram, runShell or shellRunAction from @shiftlabs/codemode/utils/cli, which bound, abort and clean up the process (${LINKS.shell})`,
+    });
+
+  const fetches = facts.flatMap((f) =>
+    f.rawFetch.map((line) => where(f.file, line)),
+  );
+  if (fetches.length)
+    add({
+      ...at,
+      rule: "network/raw-fetch",
+      level: "error",
+      ...fetches[0],
+      locations: fetches,
+      message: `Calls or hands on the global fetch (${count(fetches.length, "place")}): send every request through the call's network with networkFetch(ctx), so the network the host chose for the connection (the internet, a tailnet) holds for it (${LINKS.network})`,
     });
 
   for (const f of facts)
@@ -703,10 +718,9 @@ function report(
   ) =>
     inline.find(
       (allow) =>
-        allow.rule === finding.rule &&
         allow.file === place.file &&
         place.line !== undefined &&
-        (place.line === allow.line || place.line === allow.line + 1),
+        allowsAt(allow, finding.rule, place.line),
     );
   // An allowance is used when a finding of its rule is at its place, even
   // one it cannot turn into a warning: "unused" means nothing is there.

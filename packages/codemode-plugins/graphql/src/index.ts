@@ -38,7 +38,8 @@ export default function graphql(rl: CodemodePluginAPI) {
     endpoint: {
       type: "string",
       required: true,
-      description: "GraphQL endpoint URL (HTTPS)",
+      description:
+        "GraphQL endpoint URL: https, or http on this machine or through a network that secures it",
       env: "GRAPHQL_ENDPOINT",
     },
     headerAuth: {

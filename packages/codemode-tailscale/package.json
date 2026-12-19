@@ -1,0 +1,53 @@
+{
+  "name": "@shiftlabs/codemode-tailscale",
+  "version": "0.1.0",
+  "description": "A codemode network that reaches a tailnet through its own userspace Tailscale node, with no root, no TUN and no listening port",
+  "type": "module",
+  "keywords": [
+    "codemode-plugin",
+    "codemode",
+    "network",
+    "tailscale"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bun test tests --timeout 30000",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shift-labs-ai/codemode.git",
+    "directory": "packages/codemode-tailscale"
+  },
+  "homepage": "https://github.com/shift-labs-ai/codemode/tree/main/packages/codemode-tailscale#readme",
+  "bugs": {
+    "url": "https://github.com/shift-labs-ai/codemode/issues"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "@shiftlabs/codemode": ">0.48.0"
+  },
+  "devDependencies": {
+    "@shiftlabs/codemode": "workspace:*",
+    "@types/bun": "^1.2.17",
+    "@types/node": "^25.5.0",
+    "typescript": "^5.8.0"
+  },
+  "codemode": {
+    "plugins": [
+      "./src/plugin.ts"
+    ],
+    "lint": {
+      "allow": {
+        "plugin/no-actions": "the tailnet plugin holds the login as a connection; the network the host starts with it carries every call, so it has no actions of its own",
+        "source/subprocess": "the network driver, run by the host and never by an action, starts tailscaled and tailscale; their lifetime is the node's, not one call's"
+      }
+    }
+  }
+}

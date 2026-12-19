@@ -1,9 +1,11 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An optional access token, sent as a bearer to the registry; without one,
  * public reads go unsigned. The registry URL is public config and must be
- * HTTPS. A scoped package name travels as one encoded segment.
+ * https, or plain http, which the transport sends only to this machine or
+ * through a network that secures it. A scoped package name travels as one
+ * encoded segment.
  */
 export const npmCredential = staticCredential({
   id: "npm",
@@ -12,7 +14,7 @@ export const npmCredential = staticCredential({
   optional: true,
   targets: (config) => ({
     registry: {
-      baseUrl: httpsBase(
+      baseUrl: configBase(
         config.registryUrl ?? "https://registry.npmjs.org",
         "",
       ),

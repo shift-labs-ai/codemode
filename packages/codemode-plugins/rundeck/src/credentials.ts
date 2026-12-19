@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An API token, appended by the transport as the authtoken query parameter
@@ -10,7 +10,7 @@ export const rundeckCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url, "api/"),
+      baseUrl: configBase(config.url, "api/"),
       methods: ["GET", "POST"],
     },
   }),

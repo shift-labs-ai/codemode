@@ -80,6 +80,6 @@ The command-line interface stores connections in the `config.json` of the neares
 
 - Keep `.codemode/config.json` out of version control when it holds secrets, or keep the secrets in environment variables.
 - Prefer narrowly scoped, short-lived credentials.
-- A plugin that declares its credential can send it only to the HTTPS targets it declared. See [Credentials](credentials.md).
+- A plugin that declares its credential can send it only to the targets it declared, over HTTPS, or plain HTTP only to this machine or through a network that secures the hop. See [Credentials](credentials.md).
 
 Code run with `codemode exec` does not receive connections or the host environment, but it is not sandboxed. See [Security](security.md).

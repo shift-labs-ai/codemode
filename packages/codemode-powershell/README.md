@@ -12,7 +12,7 @@ Install the package. It needs no connection:
 codemode install npm:@shiftlabs/codemode-powershell
 ```
 
-It needs a codemode newer than 0.46.0, and a PowerShell: `pwsh` on any system, or Windows PowerShell 5.1.
+It needs a codemode newer than 0.48.0, and a PowerShell: `pwsh` on any system, or Windows PowerShell 5.1.
 
 ## Run a command
 
@@ -89,6 +89,7 @@ codemode connection add powershell --plugin powershell --set cwd=/srv/app
 
 - A command sees the whole environment of the codemode process, unless the host's [`spawnHook`](../../docs/sdk.md#shape-how-commands-start) gives it another.
 - The action is labelled `write`, whatever the command does.
+- A command reaches the network through this machine's own connection, never the [network](../../docs/sdk.md#send-traffic-through-a-network) a host chose for a connection.
 - A command cannot start with a `using` statement or a `param` block. PowerShell allows them only at the start of a script, and the line that sets the output encoding comes first. Write the full type name instead.
 - In Windows PowerShell 5.1, a program that writes to a redirected stderr and exits 0 counts as a success.
 - Windows and Windows PowerShell 5.1 are untested.

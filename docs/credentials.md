@@ -1,6 +1,6 @@
 # Credentials
 
-A plugin that calls an authenticated API declares its credential. The declaration states what the secret is, how it is placed in a request, and which HTTPS targets may receive it. Codemode signs every request from that declaration, so the plugin never builds an `Authorization` header, reads a token, or refreshes one.
+A plugin that calls an authenticated API declares its credential. The declaration states what the secret is, how it is placed in a request, and which targets may receive it. Codemode signs every request from that declaration, so the plugin never builds an `Authorization` header, reads a token, or refreshes one.
 
 Use this page when you write a plugin, bundled or your own, that needs a key, a token, an OAuth login, AWS credentials, or a cookie session. To embed codemode with credentials kept outside the process that runs plugins, see [Sign requests in the host](sdk.md#sign-requests-in-the-host).
 
@@ -68,12 +68,12 @@ Find what the API requires in the first column:
 | Several values (a key and a secret, a token per API), or a secret in the path, the body, a signed JWT, an HMAC of the query | `staticCredential` with `kind: "static"` | [Several parts](#several-parts-or-an-unusual-placement) |
 | A key that is optional: the API answers without one, with lower limits | `staticCredential({ …, optional: true })` | [An optional key](#an-optional-key) |
 | Several providers behind one plugin, each with a key of its own | `routerCredential`, with `routerConnectionFields`, `namedProvider` and `keyedProviders` | [A key per provider](#a-key-per-provider) |
-| A host the user configures (self-hosted, a subdomain, a region) | `targets` as a function of config, with `httpsBase`, `hostLabel`, `configChoice` | [A host from config](#a-host-from-config) |
+| A host the user configures (self-hosted, a subdomain, a region) | `targets` as a function of config, with `configBase`, `hostLabel`, `configChoice` | [A host from config](#a-host-from-config) |
 | OAuth where a person consents in a browser, then a refresh token | an `oauth2` declaration, `renewal: "refresh"`, plus `setOAuth` | [OAuth with consent](#oauth-with-a-persons-consent) |
 | OAuth with no person: client credentials, a username and password, a service account's JWT | an `oauth2` declaration, `renewal: "clientCredentials"`, `"password"` or `"jwtBearer"` | [OAuth without a person](#oauth-without-a-person) |
 | AWS: an access key, a role it assumes, or an AWS CLI profile | `awsCredential` and `awsTarget` | [AWS](#aws) |
 | A web app with no API, whose session is a login cookie | a `cookie` declaration | [A cookie session](#a-web-apps-cookie-session) |
-| No secret at all | nothing: call the API with `fetch` | |
+| No secret at all | nothing: call the API with `networkFetch(ctx)`, the call's network | |
 
 ## Recipes
 
@@ -238,14 +238,14 @@ staticCredential({
   auth: { kind: "bearer" },
   local: { secret: "apiKey" },
   targets: (config) => ({
-    api: { baseUrl: httpsBase(config.url, "api/"), methods: ["GET", "POST"] },
+    api: { baseUrl: configBase(config.url, "api/"), methods: ["GET", "POST"] },
   }),
 });
 ```
 
 | Helper | Accepts | Refuses with `invalid_credentials` |
 |---|---|---|
-| `httpsBase(value, path)` | an HTTPS URL; returns it with a trailing `/` and `path` appended | plain HTTP, embedded user or password, a query or fragment |
+| `configBase(value, path)` | an HTTPS URL, or an HTTP one that is sent only to this machine or through a network that secures it ([Networks](sdk.md#send-traffic-through-a-network)); returns it with a trailing `/` and `path` appended | another scheme, embedded user or password, a query or fragment |
 | `hostLabel(value)` | one DNS label, for `https://{label}.provider.com/` | dots, slashes, anything that is not a label |
 | `configChoice(value, choices, fallback)` | one of `choices`, or `fallback` when absent | any other value: a mistyped region never falls back to the default host |
 | `configFlag(value)` | `true`, `false`, `"true"`, `"false"`; false when absent | anything else |

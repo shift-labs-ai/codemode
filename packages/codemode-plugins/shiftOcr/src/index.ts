@@ -1,6 +1,7 @@
 import { basename, extname } from "node:path";
 import {
   type CodemodePluginAPI,
+  isDataUrl,
   pathSegment,
   readLocalFile,
 } from "@shiftlabs/codemode";
@@ -99,7 +100,7 @@ async function documentFromPath(
       filename: basename(path),
     }),
   });
-  await putThroughGrant(created.upload, path, mediaType);
+  await putThroughGrant(ctx, created.upload, path, mediaType);
   await request(
     ctx,
     `/v1/services/objects/objects/${pathSegment(created.object.id)}/complete`,
@@ -114,8 +115,8 @@ function documentFromUrl(
 ): OcrDocumentRef {
   if (kind) return { type: kind, url };
   // Data URLs carry their media type, not an extension.
-  if (url.startsWith("data:")) {
-    return url.startsWith("data:application/pdf")
+  if (isDataUrl(url)) {
+    return /^data:application\/pdf[;,]/i.test(url)
       ? { type: "document", url }
       : { type: "image", url };
   }

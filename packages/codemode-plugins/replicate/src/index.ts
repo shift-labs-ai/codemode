@@ -24,8 +24,11 @@ import {
   type CodemodePluginAPI,
   credentialJson,
   imageDataUrl,
+  isDataUrl,
+  networkFetch,
   pathSegments,
   pathWithin,
+  readDataUrl,
 } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import {
@@ -131,11 +134,12 @@ async function runPrediction(opts: {
     );
   }
 
-  // Output is either a single URL or an array of them. Download
-  // each to disk so the caller gets file paths, not
-  // pre-signed URLs that expire. Track per-URL failures and
-  // surface them: silent partial success would let an agent
-  // think it got 3 images when one 404'd.
+  // Output is either a single URL or an array of them: an HTTPS link,
+  // or with `Prefer: wait` a small file inline as a data: URL, which is
+  // read from the URL itself. Each is written to disk so the caller gets
+  // file paths, not links that expire. Per-URL failures are surfaced:
+  // silent partial success would let an agent think it got 3 images
+  // when one 404'd.
   const outputs = Array.isArray(prediction.output)
     ? prediction.output
     : prediction.output
@@ -150,22 +154,37 @@ async function runPrediction(opts: {
       failures.push({ url: String(url), reason: "non-string output" });
       continue;
     }
-    const imgRes = await fetch(url);
-    if (!imgRes.ok) {
-      failures.push({
-        url,
-        reason: `download failed (${imgRes.status})`,
-      });
-      continue;
+    let media: { bytes: Buffer; mimeType: string };
+    if (isDataUrl(url)) {
+      try {
+        media = readDataUrl(url, "replicate");
+      } catch (error) {
+        failures.push({
+          url: "inline media",
+          reason: (error as Error).message,
+        });
+        continue;
+      }
+    } else {
+      const imgRes = await networkFetch(ctx)(url);
+      if (!imgRes.ok) {
+        failures.push({
+          url,
+          reason: `download failed (${imgRes.status})`,
+        });
+        continue;
+      }
+      media = {
+        bytes: Buffer.from(await imgRes.arrayBuffer()),
+        mimeType: (imgRes.headers.get("content-type") ?? "image/webp")
+          .split(";")[0]
+          .trim(),
+      };
     }
-    const buf = Buffer.from(await imgRes.arrayBuffer());
-    const contentType = (imgRes.headers.get("content-type") ?? "image/webp")
-      .split(";")[0]
-      .trim();
     images.push(
       writeMediaFile({
-        bytes: buf,
-        mimeType: contentType,
+        bytes: media.bytes,
+        mimeType: media.mimeType,
         provider: "replicate",
         index: images.length,
         saveDir,
@@ -177,7 +196,7 @@ async function runPrediction(opts: {
   if (images.length === 0 && outputs.length > 0) {
     const detail = failures.map((f) => `${f.url}: ${f.reason}`).join("; ");
     throw new Error(
-      `Replicate succeeded but all ${outputs.length} output URLs failed to download — ${detail}`,
+      `Replicate succeeded but none of its ${outputs.length} outputs could be saved — ${detail}`,
     );
   }
 

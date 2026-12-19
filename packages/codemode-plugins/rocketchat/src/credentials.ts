@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A personal auth token in the X-Auth-Token header. Its public companion,
@@ -10,7 +10,7 @@ export const rocketchatCredential = staticCredential({
   local: { secret: "authToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.domain, "api/v1/"),
+      baseUrl: configBase(config.domain, "api/v1/"),
       methods: ["POST"],
       allowedHeaders: ["X-User-Id"],
     },

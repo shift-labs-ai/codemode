@@ -1,4 +1,9 @@
-import { configChoice, hostLabel, httpsBase, staticCredential } from "@shiftlabs/codemode";
+import {
+  configBase,
+  configChoice,
+  hostLabel,
+  staticCredential,
+} from "@shiftlabs/codemode";
 
 /**
  * An API key, sent as a bearer to the plan's one API origin: docs.getgrist.com
@@ -16,7 +21,7 @@ export const gristCredential = staticCredential({
     );
     const baseUrl =
       planType === "selfHosted"
-        ? httpsBase(config.selfHostedUrl, "api/")
+        ? configBase(config.selfHostedUrl, "api/")
         : planType === "paid"
           ? `https://${hostLabel(config.subdomain)}.getgrist.com/api/`
           : "https://docs.getgrist.com/api/";

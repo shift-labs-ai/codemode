@@ -675,21 +675,48 @@ describe("fal failure reporting", () => {
     assert.equal(calls, 1);
   });
 
-  it("saves inline data URI output", async () => {
-    mockQueue({
-      images: [{ url: `data:image/png;base64,${PNG_1X1.toString("base64")}` }],
+  it("saves inline data URI output from the URI itself, its scheme in any case, fetching nothing for it", async () => {
+    // A network such as a tailnet fetches http and https only, so inline
+    // media is decoded here, base64 or percent-encoded.
+    const calls = mockQueue({
+      images: [
+        { url: `data:image/png;base64,${PNG_1X1.toString("base64")}` },
+        { url: "data:text/plain,hello%20fal" },
+        { url: "DATA:text/plain,upper%20fal" },
+      ],
     });
-    const queueFetch = globalThis.fetch;
-    stubFetch(async (url: RequestInfo | URL, init?: RequestInit) =>
-      String(url).startsWith("data:")
-        ? originalFetch(url, init)
-        : queueFetch(url, init),
-    );
     const output = (await action("image.create").execute(
       { prompt: "x", saveDir: dir },
       ctx(),
     )) as { images: { path: string }[] };
     assert.deepEqual(readFileSync(output.images[0].path), PNG_1X1);
+    assert.equal(readFileSync(output.images[1].path, "utf8"), "hello fal");
+    assert.equal(readFileSync(output.images[2].path, "utf8"), "upper fal");
+    assert.deepEqual(
+      calls.filter((call) => /^data:/i.test(call.url)),
+      [],
+    );
+  });
+
+  it("names inline output it cannot read as inline media, never by its URL, and saves the rest", async () => {
+    mockQueue({
+      images: [
+        { url: `data:image/png;base64,${PNG_1X1.toString("base64")}` },
+        { url: "data:image/png;base64," },
+        { url: "data:no-comma-here" },
+        { url: "Data:image/png;base64," },
+      ],
+    });
+    const output = (await action("image.create").execute(
+      { prompt: "x", saveDir: dir },
+      ctx(),
+    )) as { images: unknown[]; failures: unknown[] };
+    assert.equal(output.images.length, 1);
+    assert.deepEqual(output.failures, [
+      { url: "inline media", reason: "fal: empty inline media" },
+      { url: "inline media", reason: "fal: malformed data URL" },
+      { url: "inline media", reason: "fal: empty inline media" },
+    ]);
   });
 
   it("aborts a stalled status request and retains its request id", async () => {
@@ -713,6 +740,7 @@ describe("fal failure reporting", () => {
       /timed out.*requestId stalled/,
     );
   });
+
   it("surfaces a COMPLETED-but-failed request instead of returning its body as output", async () => {
     mockQueue(IMAGE_OUTPUT, {
       statusError: { error: "out of credits", error_type: "internal_error" },

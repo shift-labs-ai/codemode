@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /** An API token, sent as a bearer to the instance's own /api/ (hosted Monica by default). */
 export const monicaCrmCredential = staticCredential({
@@ -7,7 +7,7 @@ export const monicaCrmCredential = staticCredential({
   local: { secret: "apiToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.url || "https://app.monicahq.com", "api/"),
+      baseUrl: configBase(config.url || "https://app.monicahq.com", "api/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
     },
   }),

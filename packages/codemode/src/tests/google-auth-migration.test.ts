@@ -23,7 +23,7 @@ import googleTasks from "../../../codemode-plugins/googleTasks/src/index.js";
 import { MemoryConnectionProvider } from "../connections/memory.js";
 import { createPluginAPI, type PluginFunction } from "../plugin/api.js";
 import type { ActionContext } from "../plugin/types.js";
-import { rangeResponse, stubFetch } from "./helpers/plugin.js";
+import { outsideCall, rangeResponse, stubFetch } from "./helpers/plugin.js";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -344,7 +344,9 @@ it("Slides downloads signed thumbnails without bearer tokens and rejects hostile
     "http://lh3.googleusercontent.com/",
     "https://user:pass@lh3.googleusercontent.com/",
   ])
-    await assert.rejects(googleDownload(url), { code: "request_not_allowed" });
+    await assert.rejects(googleDownload(outsideCall, url), {
+      code: "request_not_allowed",
+    });
 });
 
 it("Drive binary downloads, exports, revision restores, and multipart uploads use shared transport", async () => {

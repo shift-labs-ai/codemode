@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An admin API key, sent as the Api-Key header to the connection's own
@@ -11,7 +11,7 @@ export const discourseCredential = staticCredential({
   local: { secret: "apiKey" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.host, ""),
+      baseUrl: configBase(config.host, ""),
       methods: ["GET", "POST", "PUT", "DELETE"],
       allowedHeaders: ["Api-Username"],
     },

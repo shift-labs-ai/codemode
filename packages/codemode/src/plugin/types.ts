@@ -4,6 +4,7 @@ import type { BinaryDeclarations } from "../binaries/declaration.js";
 import type { ConnectionUpdate } from "../connections/types.js";
 import type { CredentialBroker } from "../credentials/transport.js";
 import type { CredentialDeclaration } from "../credentials/types.js";
+import type { Network } from "../network/network.js";
 
 export interface InputField {
   type: "string" | "number" | "boolean" | "object" | "array";
@@ -96,6 +97,12 @@ export interface ConnectionConfig {
    * no owner.
    */
   owner?: string;
+  /**
+   * The network this connection's traffic goes through, by the name the
+   * host configured it under (`networks`). The host sets it, never the
+   * plugin. Absent: the host's `internet` network.
+   */
+  network?: string;
 }
 
 /**
@@ -136,6 +143,13 @@ export interface ActionContext {
    * itself: its connection config then carries public settings only.
    */
   credentials?: CredentialBroker;
+  /**
+   * The way out for this call: the network its connection names. An
+   * action that makes a request or opens a connection itself does it
+   * through this, never through the global `fetch` or `net`. Present on
+   * every call the engine dispatches.
+   */
+  network?: Network;
   /**
    * Aborted when the run that made this call ends: it returned, timed out
    * or was stopped. An action that waits on something remote passes it on,
@@ -194,7 +208,10 @@ export interface ActionContext {
  */
 export type DispatchedContext = ActionContext &
   Required<
-    Pick<ActionContext, "signal" | "maxOutputBytes" | "output" | "binary">
+    Pick<
+      ActionContext,
+      "signal" | "maxOutputBytes" | "output" | "binary" | "network"
+    >
   >;
 
 /**

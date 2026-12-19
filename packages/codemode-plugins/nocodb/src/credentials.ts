@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An API token, sent as the xc-token header to the connection's own NocoDB
@@ -10,7 +10,7 @@ export const nocodbCredential = staticCredential({
   local: { secret: "apiToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.host, "api/v2/"),
+      baseUrl: configBase(config.host, "api/v2/"),
       methods: ["GET", "POST", "PATCH", "DELETE"],
     },
   }),

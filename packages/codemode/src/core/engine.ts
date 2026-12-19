@@ -13,6 +13,7 @@ import type {
   CredentialBroker,
   CredentialBrokerCall,
 } from "../credentials/transport.js";
+import { connectionNetwork, type Network } from "../network/network.js";
 import { RUNTIME_GLOBALS } from "../plugin/api.js";
 import type { PluginRegistry } from "../plugin/registry.js";
 import {
@@ -106,6 +107,13 @@ export interface EngineHooks {
    * plugins sign with their own connection.
    */
   credentialBroker?: (call: CredentialBrokerCall) => CredentialBroker;
+  /**
+   * The networks a connection may name in `network`, by name. A
+   * connection that names none goes through `internet`, which is this
+   * process's own `fetch` and `net` unless given here. A name not here
+   * refuses the call.
+   */
+  networks?: Readonly<Record<string, Network>>;
   /**
    * Observer for every action invocation. Must not throw — but if it
    * does, the engine swallows it: observability never breaks a run.
@@ -671,10 +679,12 @@ export class ExecutionEngine {
     }
     assertConnectionOwner(connection, plugin);
     const connectionName = connection.name;
+    const network = connectionNetwork(this.hooks.networks, connection);
     const ctx: DispatchedContext = {
       connection,
       context,
       signal,
+      network,
       ...(output.outputDir === undefined
         ? {}
         : { outputDir: output.outputDir }),
@@ -695,6 +705,9 @@ export class ExecutionEngine {
               plugin: plugin.name,
               action: action.name,
               context,
+              ...(connection.network === undefined
+                ? {}
+                : { network: connection.network }),
             }),
           }
         : {}),

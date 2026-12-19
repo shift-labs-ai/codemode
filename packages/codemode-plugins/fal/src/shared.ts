@@ -3,7 +3,10 @@ import {
   type ActionContext,
   credentialJson,
   type HttpMethod,
+  isDataUrl,
+  networkFetch,
   pathSegment,
+  readDataUrl,
 } from "@shiftlabs/codemode";
 import * as t from "typebox";
 import { Check } from "typebox/value";
@@ -92,7 +95,7 @@ async function request(
 }
 
 /** The queue deadline stops the wait; the transport bounds the request itself. */
-function raceSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   // The transport settles the abandoned request on its own; its rejection is handled here.
   promise.catch(() => {});
   return new Promise<T>((resolve, reject) => {
@@ -185,11 +188,11 @@ export async function runModel(
   const signal = AbortSignal.timeout(timeoutMs);
   let requestId: string | undefined;
   try {
-    requestId = (await raceSignal(submit(ctx, model, input), signal))
+    requestId = (await untilAborted(submit(ctx, model, input), signal))
       .request_id;
     for (;;) {
       signal.throwIfAborted();
-      const current = await raceSignal(
+      const current = await untilAborted(
         status(ctx, model, requestId, false),
         signal,
       );
@@ -199,7 +202,7 @@ export async function runModel(
             `fal: ${current.error ?? "generation failed"}${current.error_type ? ` [${current.error_type}]` : ""}`,
           );
         return {
-          output: await raceSignal(result(ctx, model, requestId), signal),
+          output: await untilAborted(result(ctx, model, requestId), signal),
           requestId,
         };
       }
@@ -283,16 +286,17 @@ function mediaUrl(value: string): URL {
 }
 
 async function download(
+  ctx: Ctx,
   value: string,
-): Promise<{ bytes: Uint8Array; mime: string }> {
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  if (isDataUrl(value)) return readDataUrl(value, "fal");
   const signal = AbortSignal.timeout(60_000);
   let url = value;
   let response: Response | undefined;
   for (let hops = 0; hops <= 5; hops++) {
-    const inline = url.startsWith("data:");
-    if (!inline) url = mediaUrl(url).href;
-    // No API credential is attached to either CDN or inline media reads.
-    response = await fetch(url, {
+    url = mediaUrl(url).href;
+    // No API credential is attached to CDN media reads.
+    response = await networkFetch(ctx)(url, {
       signal,
       redirect: "manual",
       credentials: "omit",
@@ -324,7 +328,9 @@ async function download(
   if (!bytes.byteLength) throw new Error("fal: empty artifact body");
   return {
     bytes,
-    mime: (response.headers.get("content-type") ?? "application/octet-stream")
+    mimeType: (
+      response.headers.get("content-type") ?? "application/octet-stream"
+    )
       .split(";")[0]
       .trim(),
   };
@@ -332,6 +338,7 @@ async function download(
 
 /** Shared by generation and queue.result so file handling and partial-failure reporting agree. */
 export async function savedResult(
+  ctx: Ctx,
   output: Record<string, unknown>,
   model: string,
   requestId: string,
@@ -345,11 +352,11 @@ export async function savedResult(
     if (kind && !media.length) throw new Error("fal: model returned no media");
     for (const ref of media) {
       try {
-        const { bytes, mime } = await download(ref.url);
+        const { bytes, mimeType } = await download(ctx, ref.url);
         files.push(
           writeMediaFile({
             bytes,
-            mimeType: ref.contentType ?? mime,
+            mimeType: ref.contentType ?? mimeType,
             provider: "fal",
             index: files.length,
             saveDir,
@@ -357,7 +364,7 @@ export async function savedResult(
         );
       } catch (error) {
         failures.push({
-          url: ref.url.startsWith("data:") ? "inline media" : ref.url,
+          url: isDataUrl(ref.url) ? "inline media" : ref.url,
           reason: error instanceof Error ? error.message : String(error),
         });
       }

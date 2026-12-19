@@ -1,10 +1,10 @@
-import { configFlag, httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, configFlag, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A long-lived access token, sent as a bearer to the instance's own /api/
- * base. The target carries the scheme `ssl` selects, and config-derived
- * hosts are HTTPS-only: httpsBase refuses the plain-http base that
- * `ssl: false` (the default) selects, as invalid_credentials.
+ * base, over the scheme `ssl` selects. The plain http that `ssl: false`
+ * (the default) selects is sent only to this machine or through a network
+ * that secures it, and refused as insecure_transport otherwise.
  */
 export const homeAssistantCredential = staticCredential({
   id: "homeAssistant",
@@ -14,7 +14,7 @@ export const homeAssistantCredential = staticCredential({
     const scheme = configFlag(config.ssl) ? "https" : "http";
     return {
       api: {
-        baseUrl: httpsBase(
+        baseUrl: configBase(
           `${scheme}://${String(config.host)}:${config.port ?? 8123}`,
           "api/",
         ),

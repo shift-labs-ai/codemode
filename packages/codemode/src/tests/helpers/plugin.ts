@@ -43,6 +43,12 @@ export function typedSchema(plugin: PluginDef, name: string): SchemaKeywords {
 }
 
 /**
+ * A call outside any engine call: it names no network, so its requests go
+ * through this process's own fetch, which a test stubs.
+ */
+export const outsideCall: Pick<ActionContext, "network"> = {};
+
+/**
  * Replace the global fetch for a test. Bun types `fetch` with a
  * `preconnect` member no stub has, so the call signature is what a stub
  * answers to; tests restore the original themselves.

@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /** An auth token, sent as a bearer to the configured management origin. */
 export const splunkCredential = staticCredential({
@@ -7,7 +7,7 @@ export const splunkCredential = staticCredential({
   local: { secret: "authToken" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl, "services/"),
+      baseUrl: configBase(config.baseUrl, "services/"),
       methods: ["GET", "POST", "DELETE"],
     },
   }),

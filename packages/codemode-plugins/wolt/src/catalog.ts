@@ -1,3 +1,4 @@
+import type { ActionContext } from "@shiftlabs/codemode";
 import {
   arr,
   CONSUMER,
@@ -94,12 +95,13 @@ function collectVenues(page: Record<string, unknown>): Venue[] {
 }
 
 export async function search(
+  ctx: ActionContext,
   query: string,
   lat: number,
   lon: number,
   limit: number,
 ) {
-  const page = await http(RESTAURANT, "/v1/pages/search", {
+  const page = await http(ctx, RESTAURANT, "/v1/pages/search", {
     method: "POST",
     body: { q: query, target: "venues", lat, lon },
   });
@@ -108,13 +110,14 @@ export async function search(
 }
 
 export async function nearby(
+  ctx: ActionContext,
   lat: number,
   lon: number,
   limit: number,
   openOnly: boolean,
 ) {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lon) });
-  const page = await http(RESTAURANT, `/v1/pages/restaurants?${params}`);
+  const page = await http(ctx, RESTAURANT, `/v1/pages/restaurants?${params}`);
   const all = collectVenues(page);
   const venues = openOnly ? all.filter((v) => v.online) : all;
   return {
@@ -125,15 +128,22 @@ export async function nearby(
 }
 
 /** A venue's static page plus its live status; the live half is best-effort. */
-export async function venue(slug: string, lat: number, lon: number) {
+export async function venue(
+  ctx: ActionContext,
+  slug: string,
+  lat: number,
+  lon: number,
+) {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lon) });
   const name = seg(slug);
   const [staticPage, dynamic] = await Promise.all([
     http(
+      ctx,
       CONSUMER,
       `/order-xp/web/v1/pages/venue/slug/${name}/static?${params}`,
     ),
     http(
+      ctx,
       CONSUMER,
       `/order-xp/web/v1/venue/slug/${name}/dynamic/?selected_delivery_method=homedelivery`,
     ).catch(() => null),
@@ -162,11 +172,13 @@ export async function venue(slug: string, lat: number, lon: number) {
 export type VenueDetail = Awaited<ReturnType<typeof venue>>;
 
 export async function assortment(
+  ctx: ActionContext,
   slug: string,
   language = "en",
 ): Promise<Record<string, unknown>> {
   const params = new URLSearchParams({ language });
   return http(
+    ctx,
     CONSUMER,
     `/consumer-api/consumer-assortment/v1/venues/slug/${seg(slug)}/assortment?${params}`,
   );
@@ -234,12 +246,13 @@ export function itemsById(
 }
 
 export async function menu(
+  ctx: ActionContext,
   slug: string,
   filter: string,
   perCategory: number,
   language: string,
 ) {
-  const a = await assortment(slug, language);
+  const a = await assortment(ctx, slug, language);
   const items = itemsById(a);
   const definitions = optionDefinitions(a);
   const needle = filter.toLowerCase();
@@ -277,8 +290,12 @@ export async function menu(
   };
 }
 
-export async function item(slug: string, itemId: string): Promise<MenuItem> {
-  const a = await assortment(slug);
+export async function item(
+  ctx: ActionContext,
+  slug: string,
+  itemId: string,
+): Promise<MenuItem> {
+  const a = await assortment(ctx, slug);
   const found = itemsById(a).get(itemId);
   if (!found) throw new Error(`wolt: item ${itemId} is not on venue ${slug}`);
   return menuItemOf(found, optionDefinitions(a));

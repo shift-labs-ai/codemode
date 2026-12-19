@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * The longest report wait analyzer.execute accepts. The waiting target
@@ -17,7 +17,7 @@ export const cortexCredential = staticCredential({
   auth: { kind: "bearer" },
   local: { secret: "apiKey" },
   targets: (config) => {
-    const baseUrl = httpsBase(config.host, "api/");
+    const baseUrl = configBase(config.host, "api/");
     return {
       api: { baseUrl, methods: ["GET", "POST"] },
       wait: {

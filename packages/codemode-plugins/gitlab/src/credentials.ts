@@ -1,9 +1,11 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * A personal access token, sent as the PRIVATE-TOKEN header to the
- * server's /api/v4/ base: gitlab.com, or the connection's own HTTPS
- * server. Project, file and tag paths travel as one encoded segment.
+ * server's /api/v4/ base: gitlab.com, or the connection's own server, by
+ * https or by plain http, which the transport sends only to this machine
+ * or through a network that secures it. Project, file and tag paths
+ * travel as one encoded segment.
  */
 export const gitlabCredential = staticCredential({
   id: "gitlab",
@@ -11,7 +13,7 @@ export const gitlabCredential = staticCredential({
   local: { secret: "token" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.server ?? "https://gitlab.com", "api/v4/"),
+      baseUrl: configBase(config.server ?? "https://gitlab.com", "api/v4/"),
       methods: ["GET", "POST", "PUT", "DELETE"],
       encodedSlashes: true,
     },

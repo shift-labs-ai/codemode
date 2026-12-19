@@ -23,8 +23,10 @@ export type HttpMethod =
 /** Host-approved resource boundary. No wildcards, templates, or agent-selected origins. */
 export interface CredentialTarget {
   /**
-   * HTTPS URL ending in /, or wss:// for a socket target. Requests stay
-   * beneath this exact origin and path.
+   * An https URL ending in /, or wss:// for a socket target. An http
+   * one is allowed and sent only to this machine or through a network
+   * that secures the hop to its host (`insecure_transport` otherwise).
+   * Requests stay beneath this exact origin and path.
    */
   baseUrl: string;
   /**

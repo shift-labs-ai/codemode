@@ -1,7 +1,8 @@
 /**
  * What an image is, read from its first bytes: its type, and its size in
- * pixels where the format states one. And an image file an action input
- * names, read as what its bytes say it is.
+ * pixels where the format states one. An image file an action input
+ * names, read as what its bytes say it is. And media as a `data:` URL,
+ * written and read.
  */
 
 import { basename } from "node:path";
@@ -42,6 +43,75 @@ export function imageDataUrl(image: {
   mimeType: string;
 }): string {
   return `data:${image.mimeType};base64,${imageBase64(image)}`;
+}
+
+/**
+ * Whether a URL is a data URL, read by `readDataUrl` rather than fetched.
+ * A URL's scheme is case-insensitive, so `DATA:` is one too.
+ */
+export function isDataUrl(value: string): boolean {
+  return /^data:/i.test(value);
+}
+
+/**
+ * The bytes and type a `data:` URL carries, base64 or percent-encoded.
+ * They are in the URL itself, so nothing is fetched: media a provider
+ * answers inline, or a caller passes inline, is read here, never through
+ * the call's network, which takes http and https. Its size was bounded by
+ * the answer or input that carried it. The payload is read as the Fetch
+ * standard reads it: up to the fragment, which a `#` starts and which is
+ * no part of it, percent-decoded byte by byte, so any byte can be
+ * written as `%XX` and a `%` that starts no escape is itself, then
+ * base64-decoded when the last parameter is `base64`, in any case, by
+ * the forgiving-base64 rules: ASCII whitespace is skipped, padding is
+ * optional, and any other byte outside the base64 alphabet refuses the
+ * URL rather than being dropped. Empty media is refused. `subject` names
+ * the caller in errors.
+ */
+export function readDataUrl(
+  value: string,
+  subject: string,
+): { bytes: Buffer<ArrayBuffer>; mimeType: string } {
+  const [url] = value.split("#", 1);
+  const comma = url.indexOf(",");
+  if (!isDataUrl(url) || comma < 0)
+    throw new Error(`${subject}: malformed data URL`);
+  const [mimeType, ...params] = url.slice(5, comma).split(";");
+  const payload = percentDecoded(url.slice(comma + 1));
+  const bytes =
+    params.at(-1)?.trim().toLowerCase() === "base64"
+      ? base64Decoded(payload.toString("latin1"), subject)
+      : payload;
+  if (!bytes.byteLength) throw new Error(`${subject}: empty inline media`);
+  return { bytes, mimeType: mimeType.trim() || "application/octet-stream" };
+}
+
+/** Text's UTF-8 bytes with each `%XX` turned into the byte it names. */
+function percentDecoded(text: string): Buffer<ArrayBuffer> {
+  const input = Buffer.from(text);
+  const output = Buffer.alloc(input.length);
+  let length = 0;
+  for (let at = 0; at < input.length; at++) {
+    const hex =
+      input[at] === 0x25 ? input.toString("latin1", at + 1, at + 3) : "";
+    if (/^[0-9a-f]{2}$/i.test(hex)) {
+      output[length++] = Number.parseInt(hex, 16);
+      at += 2;
+    } else output[length++] = input[at];
+  }
+  return output.subarray(0, length);
+}
+
+/** Base64 in the forgiving-base64 alphabet, padded or not. */
+const BASE64 =
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}(?:==)?|[A-Za-z0-9+/]{3}=?)?$/;
+
+/** `text` decoded as forgiving-base64, or refused when it is not base64. */
+function base64Decoded(text: string, subject: string): Buffer<ArrayBuffer> {
+  const compact = text.replace(/[\t\n\f\r ]/g, "");
+  if (!BASE64.test(compact))
+    throw new Error(`${subject}: malformed base64 in data URL`);
+  return Buffer.from(compact, "base64");
 }
 
 function ascii(bytes: Uint8Array, start: number, length: number): string {

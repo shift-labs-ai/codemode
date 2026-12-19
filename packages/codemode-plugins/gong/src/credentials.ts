@@ -1,4 +1,4 @@
-import { httpsBase, staticCredential } from "@shiftlabs/codemode";
+import { configBase, staticCredential } from "@shiftlabs/codemode";
 
 /**
  * An access key and secret as the Basic pair, on the connection's Gong
@@ -10,7 +10,7 @@ export const gongCredential = staticCredential({
   local: { username: "accessKey", password: "accessKeySecret" },
   targets: (config) => ({
     api: {
-      baseUrl: httpsBase(config.baseUrl ?? "https://api.gong.io", "v2/"),
+      baseUrl: configBase(config.baseUrl ?? "https://api.gong.io", "v2/"),
       methods: ["POST"],
     },
   }),

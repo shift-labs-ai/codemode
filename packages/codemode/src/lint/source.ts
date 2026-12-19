@@ -52,6 +52,13 @@ export interface SourceFacts {
   envLogins: Array<{ name: string; line: number }>;
   /** Imports of a module that starts programs, and `Bun.spawn` calls. */
   subprocess: Array<{ module: string; line: number }>;
+  /**
+   * The global `fetch` called or handed on, by its name, through the
+   * global object, or taken out of it (`const { fetch } = globalThis`):
+   * requests past the call's network. A read that only asks whether it
+   * is there (`presenceOnly`) is none.
+   */
+  rawFetch: number[];
   /** TLS certificate verification turned off. */
   tlsDisabled: number[];
   /** A login-named variable or field given a literal that reads as a secret. */
@@ -70,6 +77,17 @@ export interface LintAllow {
 
 /** `codemode-lint-allow credential/by-hand: Wolt's step-up login`. */
 const ALLOW_COMMENT = /^\s*codemode-lint-allow\s+([\w/-]+)\s*:\s*(.*?)\s*$/;
+
+/** Whether an allowance covers a finding of `rule` on `line`: its own line or the next. */
+export function allowsAt(
+  allow: LintAllow,
+  rule: string,
+  line: number,
+): boolean {
+  return (
+    allow.rule === rule && (line === allow.line || line === allow.line + 1)
+  );
+}
 
 export interface ActionFact {
   name: string;
@@ -94,10 +112,12 @@ export const CODEMODE_ACTION_BUILDERS: Readonly<
 /**
  * Codemode's own base-URL builders, by name, with the URL every call
  * makes, `*` standing for what the call is given. A test holds each entry
- * to the builder's behavior.
+ * to the builder's behavior. `configBase` passes an http URL from config
+ * through as it is: that is the transport's to refuse
+ * (`insecure_transport`), not the source's.
  */
 export const CODEMODE_URL_BUILDERS: Readonly<Record<string, string>> = {
-  httpsBase: "https://*",
+  configBase: "https://*",
 };
 /** The modules codemode's building blocks are imported from, `runline` being its earlier name. */
 const CODEMODE_MODULES = new Set([
@@ -217,6 +237,7 @@ export function readSource(module: SourceModule): SourceFacts {
     authHeaders: [],
     envLogins: [],
     subprocess: [],
+    rawFetch: [],
     tlsDisabled: [],
     secretLiterals: [],
     capabilities: new Set(),
@@ -274,17 +295,45 @@ export function readSource(module: SourceModule): SourceFacts {
       case "OptionalCallExpression":
         callOf(facts, node);
         break;
+      case "Identifier":
+        // The global fetch, called or handed on by its name: `fetch(u)`,
+        // `const f = fetch`, `{ fetch }`, `fetch.bind(…)`. Asking whether
+        // it is there (`typeof fetch`) sends nothing.
+        if (
+          node.name === "fetch" &&
+          refersToValue(node) &&
+          !boundAt(node) &&
+          !presenceOnly(node)
+        )
+          facts.rawFetch.push(line(node));
+        break;
       case "MemberExpression":
       case "OptionalMemberExpression":
+        // globalThis.fetch, (globalThis as any).fetch
+        if (
+          propertyName(node) === "fetch" &&
+          isGlobalObject(node.object) &&
+          !presenceOnly(node)
+        )
+          facts.rawFetch.push(line(node));
         memberOf(facts, node, configAliases);
         break;
       case "VariableDeclarator":
+        if (fetchTakenFromGlobal(node.id, node.init))
+          facts.rawFetch.push(line(node));
         declaratorOf(facts, node, configAliases);
+        break;
+      case "AssignmentPattern":
+        // function send({ fetch } = globalThis)
+        if (fetchTakenFromGlobal(node.left, node.right))
+          facts.rawFetch.push(line(node));
         break;
       case "ObjectProperty":
         propertyOf(facts, node);
         break;
       case "AssignmentExpression":
+        if (fetchTakenFromGlobal(node.left, node.right))
+          facts.rawFetch.push(line(node));
         assignmentOf(facts, node);
         break;
       case "NewExpression":
@@ -296,6 +345,8 @@ export function readSource(module: SourceModule): SourceFacts {
         break;
     }
   }
+  // A place is a line: `fetch(fetch)` or `({ fetch } = globalThis)` is one.
+  facts.rawFetch = [...new Set(facts.rawFetch)];
   return facts;
 }
 
@@ -312,28 +363,31 @@ function collect(program: B.Program): B.Node[] {
   while (stack.length) {
     const node = stack.pop() as B.Node;
     out.push(node);
-    const parent = node;
-    for (const key of Object.keys(node)) {
-      if (
-        key === "loc" ||
-        key === "extra" ||
-        key === "leadingComments" ||
-        key === "trailingComments" ||
-        key === "innerComments"
-      )
-        continue;
-      const value = (node as unknown as Record<string, unknown>)[key];
-      if (Array.isArray(value)) {
-        for (let i = value.length - 1; i >= 0; i--)
-          if (isNode(value[i])) {
-            parents.set(value[i] as B.Node, parent);
-            stack.push(value[i] as B.Node);
-          }
-      } else if (isNode(value)) {
-        parents.set(value as B.Node, parent);
-        stack.push(value as B.Node);
-      }
+    const children = childrenOf(node);
+    for (let i = children.length - 1; i >= 0; i--) {
+      parents.set(children[i], node);
+      stack.push(children[i]);
     }
+  }
+  return out;
+}
+
+/** A node's child nodes, in source order. */
+function childrenOf(node: B.Node): B.Node[] {
+  const out: B.Node[] = [];
+  for (const key of Object.keys(node)) {
+    if (
+      key === "loc" ||
+      key === "extra" ||
+      key === "leadingComments" ||
+      key === "trailingComments" ||
+      key === "innerComments"
+    )
+      continue;
+    const value = (node as unknown as Record<string, unknown>)[key];
+    if (Array.isArray(value)) {
+      for (const item of value) if (isNode(item)) out.push(item as B.Node);
+    } else if (isNode(value)) out.push(value as B.Node);
   }
   return out;
 }
@@ -344,7 +398,8 @@ const parents = new WeakMap<B.Node, B.Node>();
 /**
  * A read that only asks whether a value is there: `!x`, `Boolean(x)`,
  * `typeof x`, `x ? a : b`, `if (x)`, `x == null`. It does not handle the
- * value, so a health check that reports `hasApiKey` handles no login.
+ * value, so a health check that reports `hasApiKey` handles no login,
+ * and `typeof fetch === "function"` sends no request.
  */
 function presenceOnly(node: B.Node): boolean {
   const parent = parents.get(node);
@@ -460,6 +515,172 @@ function loopOf(
     }
   }
   return undefined;
+}
+
+/** The names the global object goes by. */
+const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
+
+/**
+ * Whether a value is the global object, through casts: one of its names,
+ * not bound by the code itself (`const self = this` is no global).
+ */
+function isGlobalObject(node: B.Node): boolean {
+  const value = unwrap(node);
+  return (
+    value.type === "Identifier" &&
+    GLOBAL_OBJECTS.has(value.name) &&
+    !boundAt(value)
+  );
+}
+
+/**
+ * Whether a destructuring takes `fetch` out of the global object:
+ * `const { fetch } = globalThis`, `({ fetch: f } = window)`. The name it
+ * binds is the code's own from then on, so the global is caught here.
+ */
+function fetchTakenFromGlobal(
+  pattern: B.Node,
+  value: B.Node | null | undefined,
+): boolean {
+  return (
+    pattern.type === "ObjectPattern" &&
+    !!value &&
+    isGlobalObject(value) &&
+    pattern.properties.some(
+      (property) =>
+        property.type === "ObjectProperty" && keyName(property) === "fetch",
+    )
+  );
+}
+
+/**
+ * Whether a name is bound where it is used: imported, or bound by a scope
+ * around it (`scopeBinds`). A `fetch` bound so is the code's own, such as
+ * `const fetch = networkFetch(ctx)`, not the global one.
+ */
+function boundAt(id: B.Identifier): boolean {
+  if (moduleOf.get(id)?.imports.has(id.name)) return true;
+  for (let node = parents.get(id); node; node = parents.get(node))
+    if (scopeBinds(node, id.name)) return true;
+  return false;
+}
+
+/**
+ * Whether a node binds `name` for the code inside it: a function's
+ * parameters or a `var` anywhere in its body, a function or class
+ * expression's own name, a catch clause's parameter, a loop's
+ * declaration, or a declaration among a block's statements or a
+ * switch's cases.
+ */
+function scopeBinds(node: B.Node, name: string): boolean {
+  if (
+    "params" in node &&
+    node.params.some((param) => namesIn(param).includes(name))
+  )
+    return true;
+  if (("params" in node || node.type === "Program") && varsOf(node).has(name))
+    return true;
+  switch (node.type) {
+    case "FunctionExpression":
+    case "ClassExpression":
+      return node.id?.name === name;
+    case "CatchClause":
+      return namesIn(node.param).includes(name);
+    case "ForStatement":
+      return !!node.init && declares(node.init, name);
+    case "ForInStatement":
+    case "ForOfStatement":
+      return declares(node.left, name);
+    case "SwitchStatement":
+      return node.cases.some((branch) =>
+        branch.consequent.some((statement) => declares(statement, name)),
+      );
+    case "BlockStatement":
+    case "Program":
+      return node.body.some((statement) => declares(statement, name));
+    default:
+      return false;
+  }
+}
+
+/** The names each function or module binds with `var`, read once per scope. */
+const hoisted = new WeakMap<B.Node, Set<string>>();
+
+/**
+ * The names a function or the module binds with `var` anywhere in its
+ * body outside a nested function: a `var` belongs to the whole function
+ * it is written in, not to its block.
+ */
+function varsOf(scope: B.Node): Set<string> {
+  const known = hoisted.get(scope);
+  if (known) return known;
+  const names = new Set<string>();
+  const stack = childrenOf(scope);
+  while (stack.length) {
+    const node = stack.pop() as B.Node;
+    if ("params" in node) continue;
+    if (node.type === "VariableDeclaration" && node.kind === "var")
+      for (const declarator of node.declarations)
+        for (const bound of namesIn(declarator.id)) names.add(bound);
+    stack.push(...childrenOf(node));
+  }
+  hoisted.set(scope, names);
+  return names;
+}
+
+/**
+ * Whether an identifier reads the value a name is bound to, as opposed to
+ * naming a property, a member, a method, a label, or a type: `o.fetch`,
+ * `{ fetch() {} }` and `typeof fetch` in a type read no global. A value
+ * under a cast or an assertion (`fetch as F`, `fetch!`) is still read.
+ */
+function refersToValue(id: B.Identifier): boolean {
+  const parent = parents.get(id);
+  if (!parent) return true;
+  if (parent.type.startsWith("TS"))
+    return "expression" in parent && parent.expression === id;
+  switch (parent.type) {
+    case "MemberExpression":
+    case "OptionalMemberExpression":
+      return parent.object === id || parent.computed;
+    case "ObjectProperty":
+      return parent.value === id || parent.computed;
+    case "ObjectMethod":
+    case "ClassMethod":
+    case "ClassPrivateMethod":
+    case "ClassProperty":
+    case "ClassAccessorProperty":
+      // A private method's key is never computed.
+      return parent.key !== id || parent.computed === true;
+    case "ExportSpecifier":
+      return parent.local === id;
+    case "ImportSpecifier":
+    case "ImportDefaultSpecifier":
+    case "ImportNamespaceSpecifier":
+    case "LabeledStatement":
+    case "BreakStatement":
+    case "ContinueStatement":
+      return false;
+    default:
+      return true;
+  }
+}
+
+/** Whether a statement declares `name`: a variable, a function, or a class. */
+function declares(statement: B.Node, name: string): boolean {
+  const declaration =
+    statement.type === "ExportNamedDeclaration"
+      ? statement.declaration
+      : statement;
+  if (declaration?.type === "VariableDeclaration")
+    return declaration.declarations.some((declarator) =>
+      namesIn(declarator.id).includes(name),
+    );
+  return (
+    (declaration?.type === "FunctionDeclaration" ||
+      declaration?.type === "ClassDeclaration") &&
+    declaration.id?.name === name
+  );
 }
 
 /** The names a module imports and exports. */
@@ -981,7 +1202,7 @@ function choicesOf(
 
 /**
  * Every URL a base URL can be, `*` standing for a part the config fills:
- * a fixed string, a template, codemode's `httpsBase`, or a helper that
+ * a fixed string, a template, codemode's `configBase`, or a helper that
  * returns one, for each value `choicesOf` finds. `undefined` when one of
  * them cannot be read.
  */
@@ -1297,9 +1518,10 @@ function memberOf(
   node: Member,
   aliases: Set<string>,
 ): void {
+  // Asking whether a field or variable is set reads no login.
   const name = propertyName(node);
-  if (!name) return;
-  if (isConfigValue(node.object, aliases) && !presenceOnly(node))
+  if (!name || presenceOnly(node)) return;
+  if (isConfigValue(node.object, aliases))
     facts.configReads.push({ field: name, line: line(node) });
   if (isProcessEnv(node.object) && isLoginName(name))
     facts.envLogins.push({ name, line: line(node) });
