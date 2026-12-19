@@ -147,7 +147,12 @@ function writeBack(
   return (patch, current) => {
     const grant = patch[auth.field] as OAuthGrant | undefined;
     if (!grant?.tokens.accessToken) throw new AuthError("invalid_credentials");
+    // Metadata first: the fields a definition kept from the token
+    // response (Salesforce's `instance_url` as `instanceUrl`) land as
+    // the connection fields they are named for, and can never shadow
+    // the grant's own.
     return {
+      ...grant.tokens.metadata,
       accessToken: grant.tokens.accessToken,
       accessTokenExpiresAt: grant.tokens.expiresAt,
       refreshToken: grant.tokens.refreshToken ?? current.refreshToken,
