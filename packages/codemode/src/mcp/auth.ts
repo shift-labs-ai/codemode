@@ -33,6 +33,8 @@ const CREDENTIAL_METHOD = "oauth";
  * the way back. A bundled OAuth plugin declares the same values in code.
  */
 export interface McpOAuthSetup {
+  /** The server's address. The sign-in serves this one and no other. */
+  serverUrl: string;
   definition: OAuth2Definition;
   application: OAuthApplication;
   scopes: string[];
@@ -49,6 +51,8 @@ export interface McpOAuthSetup {
 
 /** What `MCP_OAUTH_FIELD` holds. */
 interface StoredOAuth {
+  /** The address signed in to, as `addressOf` writes it. */
+  serverUrl: string;
   definition: OAuth2Definition;
   clientId: string;
   clientSecret?: string;
@@ -68,12 +72,28 @@ export type McpSignInOverHttp = "loopback" | "never";
 /** The connection a session acts through: one identity's secrets and tokens. */
 export type McpCredentials = Pick<ConnectionHandle, "read" | "update">;
 
+/** A server's URL written one way, so that two can be compared. */
+function addressOf(url: string): string {
+  const address = new URL(url);
+  address.hash = "";
+  return address.href;
+}
+
+/**
+ * The sign-in a connection holds for the server, at the address the server
+ * has now. A connection is found by the server's name, and an entry can be
+ * edited, or replaced by a project's, to name another address: a token sent
+ * there would be given away.
+ */
 function storedOAuth(
+  server: McpServer,
   config: Readonly<Record<string, unknown>>,
 ): StoredOAuth | undefined {
   const stored = config[MCP_OAUTH_FIELD];
   if (
+    !("url" in server.config) ||
     !isRecord(stored) ||
+    stored.serverUrl !== addressOf(server.config.url) ||
     !isRecord(stored.definition) ||
     typeof stored.clientId !== "string"
   )
@@ -81,9 +101,12 @@ function storedOAuth(
   return stored as unknown as StoredOAuth;
 }
 
-/** Whether a connection holds a sign-in to an MCP server. */
-export function signedIn(config: Readonly<Record<string, unknown>>): boolean {
-  return !!storedOAuth(config) && config[MCP_GRANT_FIELD] !== undefined;
+/** Whether a connection holds a sign-in to the server at its address. */
+export function signedIn(
+  server: McpServer,
+  config: Readonly<Record<string, unknown>>,
+): boolean {
+  return !!storedOAuth(server, config) && config[MCP_GRANT_FIELD] !== undefined;
 }
 
 /** HTTP servers authenticate with OAuth unless the entry sends an `Authorization` header. */
@@ -104,6 +127,7 @@ export function mcpOAuthConnection(
   tokens: OAuthTokens,
 ): Record<string, unknown> {
   const stored: StoredOAuth = {
+    serverUrl: setup.serverUrl,
     definition: setup.definition,
     clientId: setup.application.clientId,
     ...(setup.application.clientSecret === undefined
@@ -180,10 +204,8 @@ function clientDocument(
     return undefined;
   if (metadata.authorization_response_iss_parameter_supported)
     return { url: `${baseUrl}/client.json`, redirectUri };
-  const server = new URL(serverUrl);
-  server.hash = "";
   const callbackId = createHash("sha256")
-    .update(server.href)
+    .update(addressOf(serverUrl))
     .digest()
     .subarray(0, 9)
     .toString("base64url");
@@ -401,6 +423,7 @@ export async function discoverMcpOAuth(options: {
     );
   }
   return {
+    serverUrl: addressOf(server.config.url),
     definition,
     application,
     scopes,
@@ -489,11 +512,11 @@ export function createMcpAuthProvider(options: {
     return renewer.transport;
   };
 
-  /** The current token, or undefined for a connection that is not signed in. */
+  /** The current token, or undefined for a connection not signed in to this address. */
   const token = async (rejected?: string): Promise<string | undefined> => {
     const credentials = options.credentials();
     const snapshot = await credentials.read();
-    const stored = storedOAuth(snapshot.config);
+    const stored = storedOAuth(server, snapshot.config);
     if (!stored || snapshot.config[MCP_GRANT_FIELD] === undefined)
       return undefined;
     try {
@@ -536,7 +559,13 @@ export function createMcpAuthProvider(options: {
       // A 403 here is `insufficient_scope`: a refresh keeps the scope it has.
       if (context.response.status === 403)
         throw required("needs more access than the sign-in granted");
-      if ((await token(context.token)) === undefined) throw required();
+      if ((await token(context.token)) !== undefined) return;
+      const { config } = await options.credentials().read();
+      throw required(
+        config[MCP_GRANT_FIELD] === undefined
+          ? undefined
+          : `needs you to sign in again: the saved sign-in is not for ${context.serverUrl}`,
+      );
     },
   };
 }

@@ -998,7 +998,7 @@ export class McpManager {
       entryKey(server),
       identity ?? connection.name,
       resolved,
-      signedIn(connection.config),
+      signedIn(server, connection.config),
     ]);
     let session = this.sessions.get(key);
     if (session && session.state === "closed") session = undefined;

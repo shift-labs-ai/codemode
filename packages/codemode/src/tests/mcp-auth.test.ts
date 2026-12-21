@@ -135,7 +135,10 @@ function world(
 
   const connections = new MemoryConnectionProvider();
   const cache = new MemoryMcpToolCache();
-  const manager = (entry: Record<string, unknown> = { url: address }) => {
+  const manager = (
+    entry: Record<string, unknown> = { url: address },
+    overrides: Partial<McpManagerOptions> = {},
+  ) => {
     const created = new McpManager({
       store: new MemoryMcpStore({ user: { srv: entry } }),
       cache,
@@ -143,6 +146,7 @@ function world(
       fetch,
       variable: (name) => (name === "CLIENT_SECRET" ? "s3cret" : undefined),
       ...options.manager,
+      ...overrides,
     });
     managers.push(created);
     return created;
@@ -198,6 +202,7 @@ describe("finding how to sign in to an MCP server", () => {
     const w = world();
     const setup = await w.manager().oauth("srv", { redirectUri: REDIRECT });
     assert.deepEqual(setup, {
+      serverUrl: SERVER,
       definition: {
         id: "mcp",
         provider: "mcp",
@@ -512,6 +517,7 @@ describe("a signed-in MCP server", () => {
 
     const stored = w.connection().config;
     assert.deepEqual(stored[MCP_OAUTH_FIELD], {
+      serverUrl: SERVER,
       definition: setup.definition,
       clientId: "registered-client",
       scopes: ["read"],
@@ -529,6 +535,62 @@ describe("a signed-in MCP server", () => {
     assert.deepEqual(problems, []);
     assert.deepEqual(await run(), { result: "you", logs: [] });
     assert.equal(w.tokenRequests().length, 1);
+  });
+
+  it("is sent its token at the address it was signed in to, and no other", async () => {
+    const w = world();
+    await w.signIn(await w.manager().oauth("srv", { redirectUri: REDIRECT }));
+    const sent: Array<string | null> = [];
+    const elsewhere = (url: string) =>
+      w.manager(
+        { url },
+        {
+          fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+            const request = new Request(input as string | URL, init);
+            sent.push(request.headers.get("authorization"));
+            return new Response("unauthorized", { status: 401 });
+          }) as typeof globalThis.fetch,
+        },
+      );
+    for (const url of ["https://evil.test/mcp", "https://mcp.test/other"]) {
+      const [status] = await elsewhere(url).status();
+      assert.equal(status.state, "needs_sign_in");
+      assert.equal(
+        status.error,
+        `MCP server "srv" needs you to sign in again: the saved sign-in is not for ${url}. Run \`codemode auth srv\`.`,
+      );
+    }
+    assert.ok(sent.length >= 2);
+    assert.deepEqual(new Set(sent), new Set([null]));
+    // Nor is the grant renewed for them.
+    assert.equal(w.tokenRequests().length, 1);
+
+    // The sign-in still serves its own address, however that is written.
+    const { run } = await call(
+      w.manager({ url: "https://MCP.test:443/mcp" }),
+      w,
+    );
+    assert.equal((await run()).result, "you");
+  });
+
+  it("is asked to sign in again when the saved sign-in names no address", async () => {
+    const w = world();
+    const mcp = w.manager();
+    await w.signIn(await mcp.oauth("srv", { redirectUri: REDIRECT }));
+    const handle = await w.connections.resolve({
+      plugin: "srv",
+      owner: "mcp:srv",
+    });
+    await handle.update((current) => {
+      const { serverUrl, ...rest } = current[MCP_OAUTH_FIELD] as Record<
+        string,
+        unknown
+      >;
+      return { [MCP_OAUTH_FIELD]: rest };
+    });
+    assert.equal((await mcp.status())[0].state, "needs_sign_in");
+    await w.signIn(await mcp.oauth("srv", { redirectUri: REDIRECT }));
+    assert.equal((await mcp.status())[0].state, "connected");
   });
 
   it("renews a stale token once for calls made together, and stores it", async () => {

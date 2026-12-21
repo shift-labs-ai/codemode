@@ -178,6 +178,8 @@ codemode auth sentry
 
 Codemode discovers the server's authorization server, registers a client named `codemode` with it, opens the consent page, and saves the result in the server's connection. It uses the connection the server already has, and keeps the values in it, or adds one named after the server. It renews the token when it expires or is refused, and asks for `codemode auth` again when the grant can no longer be renewed.
 
+A sign-in serves the address it was made for. When the server's `url` changes, or another server takes its name, codemode sends the token nowhere else and asks for `codemode auth` again. The same applies to a sign-in saved by a version that recorded no address.
+
 For a server that does not register clients, name a client you registered:
 
 ```json
@@ -334,6 +336,7 @@ The [credential broker](sdk.md#sign-requests-in-the-host) does not carry MCP: it
 
 - A local server is a program that runs with the permissions of the codemode process. Codemode does not sandbox it.
 - An HTTP server receives whatever the code sends it, and the headers its entry names.
+- A value that a placeholder names goes to the address in the entry, also after that address changes. Only a sign-in is bound to its address.
 - An entry can name any environment variable as a placeholder. Trusting a project lets its servers receive the variables their entries name.
 - A tool's `access` label and hints are the server's own claims. Treat the tools of a server you do not know as writes.
 - A tool's description, a server's instructions, and every result are text from the server. They reach the agent through discovery and can try to steer it.
