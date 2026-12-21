@@ -69,9 +69,9 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Why a connect failed. A server that rejects the handshake and then asks
- * for sign-in on the stateless revision has its refusal inside the error of
- * the handshake.
+ * Why a connect failed. When a server rejects the handshake, how it then
+ * failed on the stateless revision, by asking for sign-in or being busy, is
+ * inside the error of the handshake.
  */
 export function connectCause(mcp: McpModule, error: unknown): unknown {
   return error instanceof mcp.McpInitializeRejectedError
@@ -350,7 +350,11 @@ export class McpSession {
         return await this.connectEitherWay();
       } catch (error) {
         const delay = retries[attempt];
-        if (this.closed || delay === undefined || !this.transient(error))
+        if (
+          this.closed ||
+          delay === undefined ||
+          !this.transient(connectCause(this.options.mcp, error))
+        )
           throw this.connectFailed(error);
         await sleep(delay, undefined, { signal: this.shutdown.signal }).catch(
           () => undefined,
@@ -361,22 +365,30 @@ export class McpSession {
   }
 
   /**
-   * Connect, starting a local server a second time when it rejected the
-   * handshake: some that speak only the stateless revision exit then, or
-   * answer nothing more on that process. A second failure is not reported:
-   * the server's own reason for the rejection is.
+   * Whether a failed connect is one to make again on a new process: a local
+   * server rejected the handshake, and some that speak only the stateless
+   * revision exit then, or answer nothing more on that process.
+   */
+  private startsAgain(error: unknown): boolean {
+    const { mcp, resolved } = this.options;
+    return (
+      resolved.kind === "stdio" &&
+      !this.closed &&
+      error instanceof mcp.McpInitializeRejectedError
+    );
+  }
+
+  /**
+   * Connect, starting a local server a second time when it may need that. A
+   * second failure is not reported: the server's own reason for rejecting
+   * the handshake is.
    */
   private async connectEitherWay(): Promise<McpClient> {
-    const { mcp, resolved } = this.options;
+    const { mcp } = this.options;
     try {
       return await this.connectOnce(this.protocol);
     } catch (error) {
-      if (
-        resolved.kind !== "stdio" ||
-        this.closed ||
-        !(error instanceof mcp.McpInitializeRejectedError)
-      )
-        throw error;
+      if (!this.startsAgain(error)) throw error;
       const tail = this.stderrTail;
       this.stderrTail = "";
       try {
@@ -404,7 +416,8 @@ export class McpSession {
       options.onLog(params),
     );
     // The client drops an error nobody listens for. Those of a connect are
-    // held until it settles: a rejected handshake explains its own.
+    // held until it settles: a server that is started again on a new process
+    // leaves faults of the old one, such as a write to it after it exited.
     let held: Error[] | undefined = [];
     client.onError((error) => {
       if (held) held.push(error);
@@ -458,14 +471,14 @@ export class McpSession {
       releaseFaults();
       return client;
     } catch (error) {
-      if (!(error instanceof options.mcp.McpInitializeRejectedError))
-        releaseFaults();
-      await closeClient();
-      throw timedOut
+      const failure = timedOut
         ? new Error(
             `no answer within ${Math.round(options.connectTimeoutMs / 1000)} s`,
           )
         : error;
+      if (!this.startsAgain(failure)) releaseFaults();
+      await closeClient();
+      throw failure;
     } finally {
       clearTimeout(timer);
       this.shutdown.signal.removeEventListener("abort", closeClient);
@@ -486,8 +499,9 @@ export class McpSession {
       !client.serverCapabilities?.tools?.listChanged
     )
       return;
+    let opened = false;
     let wait = LISTEN_RETRY_MS.first;
-    for (let opened = false; ; ) {
+    while (!this.closed && client.connectionState === "connected") {
       const since = Date.now();
       try {
         const stream = await client.listen({ toolsListChanged: true });
@@ -498,14 +512,15 @@ export class McpSession {
         }
         if (opened) void this.describe(client).catch(() => undefined);
         opened = true;
-        await stream.closed;
+        // However an open stream ends, it is opened again.
+        await stream.closed.catch(() => undefined);
       } catch (error) {
-        if (
-          error instanceof mcp.McpError ||
-          this.refusal(error) ||
-          (error instanceof mcp.McpHttpError && !this.transient(error))
-        )
-          return;
+        // Over HTTP, a stream that breaks before it is accepted is reported
+        // as an internal error of the server.
+        const broken =
+          error instanceof mcp.McpError &&
+          error.code === mcp.JSON_RPC_ERROR_CODES.internalError;
+        if (!broken && !this.transient(error)) return;
       }
       if (Date.now() - since > LISTEN_RETRY_MS.last)
         wait = LISTEN_RETRY_MS.first;
@@ -513,7 +528,6 @@ export class McpSession {
         ref: false,
         signal: this.shutdown.signal,
       }).catch(() => undefined);
-      if (this.closed || client.connectionState !== "connected") return;
       wait = Math.min(wait * 2, LISTEN_RETRY_MS.last);
     }
   }

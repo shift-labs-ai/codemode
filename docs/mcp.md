@@ -38,7 +38,7 @@ A server is a global in the code, under its name with `-` written as `_`. A tool
 codemode exec 'return await sentry.search_issues({ query: "is:unresolved" })'
 ```
 
-A call returns the tool's whole result, as MCP defines it:
+A call returns the tool's whole result, as MCP defines it, without the fields meant for the client, such as `_meta`:
 
 ```js
 const found = await sentry.search_issues({ query: "is:unresolved" });
@@ -250,7 +250,7 @@ Codemode speaks MCP `2025-11-25` and the earlier versions back to `2024-11-05`, 
 
 A local server that ends when it rejects the handshake is started a second time without one. Set `"protocol": "2026-07-28"` in its entry to skip the first start.
 
-Of what `2026-07-28` adds, a tool that asks the person for input during a call is not supported, and the call rejects. A server on that version sends its log messages only on request, which codemode does not make. Extensions, such as Tasks, Events, Skills, and Apps, are not supported.
+Prompts, sampling, elicitation, and extensions, such as Tasks, Events, Skills, and Apps, are not supported in any version. A call to a tool that asks the person for input rejects. A server on `2026-07-28` sends log messages only on request, and codemode does not request them.
 
 ## Use resources
 
@@ -262,7 +262,7 @@ A server that offers resources gets three more actions:
 | `<server>.resources.templates({ cursor? })` | One page of `resourceTemplates` |
 | `<server>.resources.read({ uri })` | The resource's `contents` |
 
-A resource link in a tool's result is read with `resources.read` of the same server. Prompts, sampling, elicitation, and tasks are not supported.
+A resource link in a tool's result is read with `resources.read` of the same server.
 
 ## Embed the MCP manager
 

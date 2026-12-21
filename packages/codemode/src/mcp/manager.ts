@@ -1092,17 +1092,14 @@ export class McpManager {
             tool,
           ),
         ),
-      resources: async (input, ctx) =>
-        withoutProtocolFields(
-          await run(ctx, (session, options) =>
-            session.resourcesPage(cursor(input), options),
-          ),
+      // The client builds both pages itself, of their items and the cursor.
+      resources: (input, ctx) =>
+        run(ctx, (session, options) =>
+          session.resourcesPage(cursor(input), options),
         ),
-      resourceTemplates: async (input, ctx) =>
-        withoutProtocolFields(
-          await run(ctx, (session, options) =>
-            session.resourceTemplatesPage(cursor(input), options),
-          ),
+      resourceTemplates: (input, ctx) =>
+        run(ctx, (session, options) =>
+          session.resourceTemplatesPage(cursor(input), options),
         ),
       readResource: async (input, ctx) =>
         withoutProtocolFields(
