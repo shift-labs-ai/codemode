@@ -1108,6 +1108,128 @@ describe("an HTTP server's session", () => {
   });
 });
 
+describe("a server that speaks only the stateless revision", () => {
+  const NOTE = { uri: "note://1", name: "First", text: "hello" };
+  const count = (server: FakeServer, method: string) =>
+    server.received.filter((r) => r.method === method).length;
+  const until = async (done: () => boolean) => {
+    for (let waited = 0; !done() && waited < 5_000; waited += 20)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(done(), "it happened in time");
+  };
+
+  it("is connected to and called, without the protocol's fields in results", async () => {
+    const server = fakeServer({
+      tools: [SEARCH],
+      resources: [NOTE],
+      stateless: true,
+    });
+    const mcp = manager({ a: { command: "x" } }, { a: server });
+    const { plugins, problems } = await mcp.load();
+    assert.deepEqual(problems, []);
+    const { result, error } = await codemodeWith({ plugins }).execute(`
+      return [
+        await a.search_issues({ query: "x" }),
+        await a.resources.read({ uri: "note://1" }),
+      ];
+    `);
+    assert.equal(error, undefined);
+    assert.deepEqual(result, [
+      { content: [{ type: "text", text: "ok" }] },
+      { contents: [{ uri: "note://1", text: "hello" }] },
+    ]);
+    assert.equal(server.connections, 1);
+  });
+
+  it("is started again when it ends on the handshake, and once only after that", async () => {
+    const server = fakeServer({ tools: [SEARCH], stateless: "exits" });
+    const events: McpEvent[] = [];
+    const opened: Array<ReturnType<FakeServer["transport"]>> = [];
+    const transport = () => {
+      const created = server.transport();
+      // What writing to the process that ended reports.
+      if (!opened.length)
+        created.onClose(() =>
+          (created as unknown as { emitError(e: Error): void }).emitError(
+            new Error("write EPIPE"),
+          ),
+        );
+      opened.push(created);
+      return created;
+    };
+    const mcp = manager(
+      { a: { command: "x" } },
+      { a: { ...server, transport } },
+      { onEvent: (event) => events.push(event) },
+    );
+    const { plugins, problems } = await mcp.load();
+    assert.deepEqual(problems, []);
+    assert.equal(opened.length, 2);
+    assert.deepEqual(
+      events.filter((event) => event.type === "fault"),
+      [],
+    );
+
+    // The connection is lost: the session remembers what worked.
+    await opened[1].close();
+    const { error } = await codemodeWith({ plugins }).execute(
+      `return await a.search_issues({ query: "x" })`,
+    );
+    assert.equal(error, undefined);
+    assert.equal(opened.length, 3);
+    assert.equal(count(server, "initialize"), 1);
+  });
+
+  it("gets no handshake when its entry names the revision", async () => {
+    const server = fakeServer({ tools: [SEARCH], stateless: "exits" });
+    const mcp = manager(
+      { a: { command: "x", protocol: "2026-07-28" } },
+      { a: server },
+    );
+    assert.deepEqual((await mcp.load()).problems, []);
+    assert.equal(server.connections, 1);
+    assert.equal(count(server, "initialize"), 0);
+  });
+
+  it("has its tool-list changes heard, also after its stream dropped", async () => {
+    const server = fakeServer({ tools: [SEARCH], stateless: true });
+    const mcp = manager({ a: { command: "x" } }, { a: server });
+    const changed: string[] = [];
+    mcp.onToolsChanged((name) => changed.push(name));
+    await mcp.load();
+    await until(() => count(server, "subscriptions/listen") === 1);
+
+    server.options.tools = [SEARCH, DELETE];
+    await server.notify("notifications/tools/list_changed");
+    await until(() => changed.length === 1);
+
+    // A change nobody announced, because the stream was down.
+    await server.dropListeners();
+    server.options.tools = [DELETE];
+    await until(() => changed.length === 2);
+    assert.equal(count(server, "subscriptions/listen"), 2);
+
+    await mcp.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(count(server, "subscriptions/listen"), 2);
+  });
+
+  it("is reported as needing sign-in when it says so after the handshake", async () => {
+    const address = "https://tools.test/mcp";
+    const server = fakeServer({ tools: [SEARCH] });
+    const mcp = new McpManager({
+      store: new MemoryMcpStore({ user: { a: { url: address } } }),
+      fetch: fakeHttp(server, address, (request) =>
+        request.headers.get("mcp-protocol-version") === "2026-07-28"
+          ? new Response("sign in", { status: 401 })
+          : new Response("no handshake here", { status: 400 }),
+      ) as typeof globalThis.fetch,
+    });
+    managers.push(mcp);
+    assert.equal((await mcp.status("a"))[0].state, "needs_sign_in");
+  });
+});
+
 describe("faults no call answers for", () => {
   it("reports what the client would drop, with the server's name", async () => {
     const server = fakeServer({ tools: [SEARCH] });

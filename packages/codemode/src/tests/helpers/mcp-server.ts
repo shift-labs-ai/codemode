@@ -15,10 +15,18 @@ import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
 /** `${name}` as an entry writes it, built so no linter reads it as a template slip. */
 export const placeholder = (name: string) => ["$", "{", name, "}"].join("");
 
+const VERSION = "io.modelcontextprotocol/protocolVersion";
+const SUBSCRIPTION = "io.modelcontextprotocol/subscriptionId";
+
 export interface FakeServerOptions {
   tools?: Tool[];
   instructions?: string;
   version?: string;
+  /**
+   * Speak only the stateless revision (2026-07-28). `exits` also ends the
+   * connection on a rejected handshake, as some local servers do.
+   */
+  stateless?: true | "exits";
   /** Offer resources: what `resources/list` and `resources/read` answer from. */
   resources?: Array<{ uri: string; name: string; text: string }>;
   /** Answers `tools/call`. A promise that never settles holds the call open. */
@@ -38,12 +46,16 @@ export interface FakeServer {
   transport(): McpTransport;
   /** Send a notification to every open connection. */
   notify(method: string, params?: Record<string, unknown>): Promise<void>;
+  /** End every open `subscriptions/listen` stream, as a restarting server does. */
+  dropListeners(): Promise<void>;
   /** Answer one message; undefined for a notification. */
   handle(message: JsonRpcMessage): Promise<JsonRpcMessage | undefined>;
 }
 
 export function fakeServer(options: FakeServerOptions = {}): FakeServer {
   const open = new Set<McpTransport>();
+  /** The `subscriptions/listen` request each connection has open. */
+  const listening = new Map<McpTransport, unknown>();
   const server: FakeServer = {
     options,
     received: [],
@@ -54,16 +66,51 @@ export function fakeServer(options: FakeServerOptions = {}): FakeServer {
       open.add(pair.server);
       pair.server.onClose(() => open.delete(pair.server));
       pair.server.onMessage((message) => {
-        void server.handle(message).then((answer) => {
-          if (answer) void pair.server.send(answer).catch(() => undefined);
+        const { method, id } = message as { method?: string; id?: unknown };
+        void server.handle(message).then(async (answered) => {
+          let answer = answered;
+          if (method === "subscriptions/listen" && options.stateless) {
+            listening.set(pair.server, id);
+            answer = {
+              jsonrpc: "2.0",
+              method: "notifications/subscriptions/acknowledged",
+              params: {
+                notifications: { toolsListChanged: true },
+                _meta: { [SUBSCRIPTION]: id },
+              },
+            } as JsonRpcMessage;
+          }
+          if (answer) await pair.server.send(answer).catch(() => undefined);
+          if (method === "initialize" && options.stateless === "exits")
+            await pair.server.close();
         });
       });
       void pair.server.start();
       return pair.client;
     },
     async notify(method, params) {
-      for (const transport of open)
-        await transport.send({ jsonrpc: "2.0", method, params });
+      for (const transport of open) {
+        // The stateless revision sends news only to a client that asked.
+        const id = listening.get(transport);
+        if (options.stateless && id === undefined) continue;
+        await transport.send({
+          jsonrpc: "2.0",
+          method,
+          params: options.stateless
+            ? { ...params, _meta: { [SUBSCRIPTION]: id } }
+            : params,
+        });
+      }
+    },
+    async dropListeners() {
+      for (const [transport, id] of [...listening]) {
+        listening.delete(transport);
+        await transport.send({
+          jsonrpc: "2.0",
+          id,
+          result: { resultType: "complete" },
+        } as JsonRpcMessage);
+      }
     },
     async handle(message) {
       if (!("method" in message)) return undefined;
@@ -75,8 +122,37 @@ export function fakeServer(options: FakeServerOptions = {}): FakeServer {
       if (!("id" in message) || message.id === undefined) return undefined;
       const id = message.id;
       const result = (value: unknown): JsonRpcMessage =>
-        ({ jsonrpc: "2.0", id, result: value }) as JsonRpcMessage;
+        ({
+          jsonrpc: "2.0",
+          id,
+          result: server.options.stateless
+            ? { resultType: "complete", ...(value as object) }
+            : value,
+        }) as JsonRpcMessage;
       const current = server.options;
+      const meta = params?._meta as Record<string, unknown> | undefined;
+      if (current.stateless && meta?.[VERSION] !== "2026-07-28")
+        return {
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32022,
+            message: "Unsupported protocol version",
+            data: { supported: ["2026-07-28"] },
+          },
+        } as JsonRpcMessage;
+      if (current.stateless && method === "server/discover")
+        return result({
+          supportedVersions: ["2026-07-28"],
+          capabilities: {
+            ...(current.tools ? { tools: { listChanged: true } } : {}),
+            ...(current.resources ? { resources: {} } : {}),
+          },
+          ttlMs: 0,
+          cacheScope: "private",
+        });
+      if (current.stateless && method === "subscriptions/listen")
+        return undefined;
       switch (method) {
         case "initialize":
           return result({
@@ -120,7 +196,10 @@ export function fakeServer(options: FakeServerOptions = {}): FakeServer {
               id,
               error: { code: -32002, message: "Resource not found" },
             } as JsonRpcMessage;
-          return result({ contents: [{ uri: found.uri, text: found.text }] });
+          return result({
+            contents: [{ uri: found.uri, text: found.text }],
+            ...(current.stateless ? { ttlMs: 0, cacheScope: "private" } : {}),
+          });
         }
         default:
           return {

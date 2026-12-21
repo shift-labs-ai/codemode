@@ -41,8 +41,10 @@ import {
   mcpOwner,
   serverPlugin,
   toolResult,
+  withoutProtocolFields,
 } from "./plugin.js";
 import {
+  connectCause,
   type McpModule,
   type McpServerReport,
   McpSession,
@@ -217,15 +219,18 @@ function digest(value: unknown): string {
 /** Identifies the entry a snapshot was taken through: what selects and starts the server. */
 function entryKey(server: McpServer): string {
   const { config } = server;
+  // Added only when set, so the snapshots of other entries stay valid.
+  const protocol = config.protocol ? [config.protocol] : [];
   return digest(
     "url" in config
-      ? [config.url, config.headers ?? {}]
+      ? [config.url, config.headers ?? {}, ...protocol]
       : [
           config.command,
           config.args ?? [],
           config.env ?? {},
           config.cwd,
           server.base,
+          ...protocol,
         ],
   ).slice(0, 32);
 }
@@ -538,6 +543,7 @@ export class McpManager {
       const client = new mcp.McpClient({
         ...this.clientInfo(),
         requestTimeoutMs: this.connectTimeoutMs,
+        protocol: server.config.protocol,
       });
       const stop = () => void client.close().catch(() => undefined);
       options.signal?.addEventListener("abort", stop, { once: true });
@@ -549,8 +555,9 @@ export class McpManager {
           }),
         );
       } catch (error) {
-        if (error instanceof mcp.McpAuthRequiredError)
-          challenge = parseWwwAuthenticate(error.wwwAuthenticate);
+        const cause = connectCause(mcp, error);
+        if (cause instanceof mcp.McpAuthRequiredError)
+          challenge = parseWwwAuthenticate(cause.wwwAuthenticate);
       } finally {
         options.signal?.removeEventListener("abort", stop);
         await client.close().catch(() => undefined);
@@ -1072,10 +1079,6 @@ export class McpManager {
             }),
       });
     };
-    const withoutMeta = <T extends { _meta?: unknown }>(result: T) => {
-      const { _meta, ...rest } = result;
-      return rest;
-    };
     const cursor = (input: unknown) => (input as { cursor?: string }).cursor;
     return {
       tool: async (tool, input, ctx) =>
@@ -1090,19 +1093,19 @@ export class McpManager {
           ),
         ),
       resources: async (input, ctx) =>
-        withoutMeta(
+        withoutProtocolFields(
           await run(ctx, (session, options) =>
             session.resourcesPage(cursor(input), options),
           ),
         ),
       resourceTemplates: async (input, ctx) =>
-        withoutMeta(
+        withoutProtocolFields(
           await run(ctx, (session, options) =>
             session.resourceTemplatesPage(cursor(input), options),
           ),
         ),
       readResource: async (input, ctx) =>
-        withoutMeta(
+        withoutProtocolFields(
           await run(ctx, (session, options) =>
             session.readResource((input as { uri: string }).uri, options),
           ),

@@ -74,8 +74,20 @@ function hints(tool: Tool): ActionHints | undefined {
 }
 
 /**
+ * A result without what the protocol adds for the client: `_meta`, and from
+ * servers on the stateless revision its type and how long it may be cached.
+ */
+export function withoutProtocolFields<T extends object>(
+  result: T,
+): Omit<T, "_meta" | "resultType" | "ttlMs" | "cacheScope"> {
+  const { _meta, resultType, ttlMs, cacheScope, ...rest } = result as T &
+    Record<"_meta" | "resultType" | "ttlMs" | "cacheScope", unknown>;
+  return rest;
+}
+
+/**
  * What a tool call returns to code: the whole result without the
- * protocol's `_meta`. A tool that reports its own failure (`isError`)
+ * protocol's own fields. A tool that reports its own failure (`isError`)
  * throws instead, with its text as the message: in codemode a call that
  * resolves has worked.
  */
@@ -84,8 +96,7 @@ export function toolResult(
   tool: string,
   result: CallToolResult,
 ): unknown {
-  const { _meta, ...rest } = result;
-  if (!result.isError) return rest;
+  if (!result.isError) return withoutProtocolFields(result);
   // The client checks that `content` is an array, not what it holds.
   const text =
     (result.content as unknown[])

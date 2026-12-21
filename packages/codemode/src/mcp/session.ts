@@ -61,9 +61,22 @@ const DEFAULT_TIMEOUT_SECONDS = 60;
 const STDERR_TAIL_CHARS = 2_000;
 /** Delays between attempts to connect to an HTTP server that failed transiently. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
+/** Waits before a dropped change stream is opened again: doubled from the first up to the last. */
+const LISTEN_RETRY_MS = { first: 1_000, last: 60_000 };
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Why a connect failed. A server that rejects the handshake and then asks
+ * for sign-in on the stateless revision has its refusal inside the error of
+ * the handshake.
+ */
+export function connectCause(mcp: McpModule, error: unknown): unknown {
+  return error instanceof mcp.McpInitializeRejectedError
+    ? error.discoverError
+    : error;
 }
 
 /**
@@ -88,6 +101,8 @@ export class McpSession {
   /** Aborted by `close()`; cancels a connect in progress, including its waits. */
   private readonly shutdown = new AbortController();
   private stderrTail = "";
+  /** The entry's protocol, or the stateless revision once only that has worked. */
+  private protocol: McpServer["config"]["protocol"];
   private credentials: McpCredentials;
   private readonly authProvider: AuthProvider | undefined;
 
@@ -117,6 +132,7 @@ export class McpSession {
   ) {
     this.server = options.server;
     this.credentials = options.credentials;
+    this.protocol = options.server.config.protocol;
     this.authProvider = usesOAuth(options.server)
       ? createMcpAuthProvider({
           server: options.server,
@@ -281,10 +297,11 @@ export class McpSession {
 
   /** The sign-in error a credential refusal becomes, or undefined for any other failure. */
   private refusal(error: unknown): McpServerError | undefined {
-    if (isMcpServerError(error) && error.code === "reconnect_required")
-      return error;
-    if (!(error instanceof this.options.mcp.McpAuthRequiredError))
-      return undefined;
+    const { mcp } = this.options;
+    const cause = connectCause(mcp, error);
+    if (isMcpServerError(cause) && cause.code === "reconnect_required")
+      return cause;
+    if (!(cause instanceof mcp.McpAuthRequiredError)) return undefined;
     return this.authProvider
       ? signInRequired(this.server.name, this.options.signInHint)
       : new McpServerError(
@@ -330,7 +347,7 @@ export class McpSession {
     for (let attempt = 0; ; attempt++) {
       this.stderrTail = "";
       try {
-        return await this.connectOnce();
+        return await this.connectEitherWay();
       } catch (error) {
         const delay = retries[attempt];
         if (this.closed || delay === undefined || !this.transient(error))
@@ -343,18 +360,61 @@ export class McpSession {
     }
   }
 
-  private async connectOnce(): Promise<McpClient> {
+  /**
+   * Connect, starting a local server a second time when it rejected the
+   * handshake: some that speak only the stateless revision exit then, or
+   * answer nothing more on that process. A second failure is not reported:
+   * the server's own reason for the rejection is.
+   */
+  private async connectEitherWay(): Promise<McpClient> {
+    const { mcp, resolved } = this.options;
+    try {
+      return await this.connectOnce(this.protocol);
+    } catch (error) {
+      if (
+        resolved.kind !== "stdio" ||
+        this.closed ||
+        !(error instanceof mcp.McpInitializeRejectedError)
+      )
+        throw error;
+      const tail = this.stderrTail;
+      this.stderrTail = "";
+      try {
+        const client = await this.connectOnce(mcp.STATELESS_PROTOCOL_VERSION);
+        this.protocol = mcp.STATELESS_PROTOCOL_VERSION;
+        return client;
+      } catch {
+        this.stderrTail = tail;
+        throw error;
+      }
+    }
+  }
+
+  private async connectOnce(
+    protocol: McpServer["config"]["protocol"],
+  ): Promise<McpClient> {
     const { options } = this;
     const client = new options.mcp.McpClient({
       name: options.client.name,
       version: options.client.version,
       requestTimeoutMs: this.timeoutMs,
+      protocol,
     });
     client.onNotification("notifications/message", (params) =>
       options.onLog(params),
     );
-    // The client drops an error nobody listens for.
-    client.onError((error) => options.onFault(error));
+    // The client drops an error nobody listens for. Those of a connect are
+    // held until it settles: a rejected handshake explains its own.
+    let held: Error[] | undefined = [];
+    client.onError((error) => {
+      if (held) held.push(error);
+      else options.onFault(error);
+    });
+    const releaseFaults = () => {
+      const faults = held ?? [];
+      held = undefined;
+      for (const fault of faults) options.onFault(fault);
+    };
     // Closing the client fails its pending requests and closes the transport.
     // Kept once: a second `close()` returns before the first has finished.
     let closing: Promise<void> | undefined;
@@ -387,14 +447,19 @@ export class McpSession {
         this.client = undefined;
         if (!this.closed) this.setState("disconnected");
       });
+      // Asked for before the list is read, so a change in between is heard.
+      void this.listenForChanges(client);
       await this.describe(client);
       if (this.closed) throw new Error("shut down while connecting");
       if (client.connectionState !== "connected")
         throw new Error("connection closed during setup");
       this.client = client;
       this.setState("connected");
+      releaseFaults();
       return client;
     } catch (error) {
+      if (!(error instanceof options.mcp.McpInitializeRejectedError))
+        releaseFaults();
       await closeClient();
       throw timedOut
         ? new Error(
@@ -404,6 +469,52 @@ export class McpSession {
     } finally {
       clearTimeout(timer);
       this.shutdown.signal.removeEventListener("abort", closeClient);
+    }
+  }
+
+  /**
+   * Keep a stream open for tool-list changes on the stateless revision,
+   * where a server announces them only to a client that asked. A stream that
+   * drops is opened again and the list read once more, for what was missed.
+   * A server that refuses it costs nothing but news: the list is read on
+   * every connect. Never rejects.
+   */
+  private async listenForChanges(client: McpClient): Promise<void> {
+    const { mcp } = this.options;
+    if (
+      client.protocolVersion !== mcp.STATELESS_PROTOCOL_VERSION ||
+      !client.serverCapabilities?.tools?.listChanged
+    )
+      return;
+    let wait = LISTEN_RETRY_MS.first;
+    for (let opened = false; ; ) {
+      const since = Date.now();
+      try {
+        const stream = await client.listen({ toolsListChanged: true });
+        if (!stream.notifications.toolsListChanged) {
+          stream.close();
+          await stream.closed;
+          return;
+        }
+        if (opened) void this.describe(client).catch(() => undefined);
+        opened = true;
+        await stream.closed;
+      } catch (error) {
+        if (
+          error instanceof mcp.McpError ||
+          this.refusal(error) ||
+          (error instanceof mcp.McpHttpError && !this.transient(error))
+        )
+          return;
+      }
+      if (Date.now() - since > LISTEN_RETRY_MS.last)
+        wait = LISTEN_RETRY_MS.first;
+      await sleep(wait, undefined, {
+        ref: false,
+        signal: this.shutdown.signal,
+      }).catch(() => undefined);
+      if (this.closed || client.connectionState !== "connected") return;
+      wait = Math.min(wait * 2, LISTEN_RETRY_MS.last);
     }
   }
 

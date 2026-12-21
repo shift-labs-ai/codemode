@@ -121,6 +121,7 @@ Codemode reads that object from two files in each codemode folder:
 | `url` | HTTP | A Streamable HTTP endpoint. The legacy HTTP+SSE transport is refused |
 | `headers` | HTTP | Sent with every request |
 | `oauth` | HTTP | A pre-registered client. See [Sign in with OAuth](#sign-in-with-oauth) |
+| `protocol` | Both | `auto` or `2026-07-28`. See [Protocol versions](#protocol-versions). The default is `auto` |
 | `timeout` | Both | Seconds per request. The default is 60, and each progress notification restarts it |
 | `enabled` | Both | `false` keeps the entry without loading it |
 | `description` | Both | One sentence about the server. Without it, the server's own instructions are used |
@@ -237,11 +238,19 @@ Codemode keeps each server's tool list in the `mcp` folder beside the configurat
 - A server with no cached list is connected to once when plugins load, with a limit of 10 seconds.
 - A server that cannot be reached is reported, loads with no actions, and is left alone for one minute before codemode tries again. `codemode mcp list` always tries.
 - A server that asks for sign-in or lacks a value is tried again on every run, so a fix takes effect at once.
-- An edited `command`, `args`, `env`, `cwd`, `url`, or `headers` discards the cached list.
+- An edited `command`, `args`, `env`, `cwd`, `url`, `headers`, or `protocol` discards the cached list.
 - A server that announces a changed tool list has its list read again. The next run sees the new tools.
 - A server that sends what is not JSON-RPC, such as a log line on stdout, is reported as a warning on stderr.
 - A local server gets a short list of environment variables, such as `PATH`, `HOME`, and the proxy and certificate variables, and its entry's `env`. It does not inherit the rest of the environment.
 - When a command ends, codemode closes each local server's input and then terminates its process group, so a server started through `npx` or `uvx` ends too.
+
+## Protocol versions
+
+Codemode speaks MCP `2025-11-25` and the earlier versions back to `2024-11-05`, and the stateless version `2026-07-28`. With `auto` it starts with the handshake of the earlier versions, and moves to `2026-07-28` when the server rejects that. A server that speaks both stays on the earlier one.
+
+A local server that ends when it rejects the handshake is started a second time without one. Set `"protocol": "2026-07-28"` in its entry to skip the first start.
+
+Of what `2026-07-28` adds, a tool that asks the person for input during a call is not supported, and the call rejects. A server on that version sends its log messages only on request, which codemode does not make. Extensions, such as Tasks, Events, Skills, and Apps, are not supported.
 
 ## Use resources
 
