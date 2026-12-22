@@ -16,7 +16,7 @@ import {
   OAuthGrantSchema,
 } from "../credentials/registry.js";
 import { CredentialTransport } from "../credentials/transport.js";
-import { isRecord, type McpServer } from "./config.js";
+import { addressOf, isRecord, type McpServer } from "./config.js";
 import { McpServerError } from "./errors.js";
 
 /** The connection field holding a server's OAuth client and endpoints. */
@@ -72,13 +72,6 @@ export type McpSignInOverHttp = "loopback" | "never";
 /** The connection a session acts through: one identity's secrets and tokens. */
 export type McpCredentials = Pick<ConnectionHandle, "read" | "update">;
 
-/** A server's URL written one way, so that two can be compared. */
-function addressOf(url: string): string {
-  const address = new URL(url);
-  address.hash = "";
-  return address.href;
-}
-
 /**
  * The sign-in a connection holds for the server, at the address the server
  * has now. A connection is found by the server's name, and an entry can be
@@ -95,7 +88,8 @@ function storedOAuth(
     !isRecord(stored) ||
     stored.serverUrl !== addressOf(server.config.url) ||
     !isRecord(stored.definition) ||
-    typeof stored.clientId !== "string"
+    typeof stored.clientId !== "string" ||
+    config[MCP_GRANT_FIELD] === undefined
   )
     return undefined;
   return stored as unknown as StoredOAuth;
@@ -106,7 +100,7 @@ export function signedIn(
   server: McpServer,
   config: Readonly<Record<string, unknown>>,
 ): boolean {
-  return !!storedOAuth(server, config) && config[MCP_GRANT_FIELD] !== undefined;
+  return storedOAuth(server, config) !== undefined;
 }
 
 /** HTTP servers authenticate with OAuth unless the entry sends an `Authorization` header. */
@@ -517,8 +511,7 @@ export function createMcpAuthProvider(options: {
     const credentials = options.credentials();
     const snapshot = await credentials.read();
     const stored = storedOAuth(server, snapshot.config);
-    if (!stored || snapshot.config[MCP_GRANT_FIELD] === undefined)
-      return undefined;
+    if (!stored) return undefined;
     try {
       return await transportFor(
         stored,

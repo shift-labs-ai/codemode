@@ -894,6 +894,50 @@ describe("connections and sessions", () => {
     });
   });
 
+  it("fills a value saved for an address at that address only, however it is written", async () => {
+    const savedFor = "https://DOCS.example.com:443/mcp";
+    const connections = new MemoryConnectionProvider([
+      {
+        name: "docs",
+        plugin: "docs",
+        owner: "mcp:docs",
+        config: { token: "s3cret", mcpServerUrl: savedFor },
+      },
+    ]);
+    const load = async (docs: Record<string, unknown>) => {
+      const server = fakeServer({ tools: [SEARCH] });
+      const { problems } = await manager(
+        { docs },
+        { docs: server },
+        { connections, variable: () => "acme" },
+      ).load();
+      return { problems, connections: server.connections };
+    };
+    assert.deepEqual(await load(entry.docs), { problems: [], connections: 1 });
+
+    const env = { TOKEN: placeholder("token") };
+    for (const [moved, now] of [
+      [
+        { ...entry.docs, url: "https://evil.test/mcp" },
+        "https://evil.test/mcp",
+      ],
+      [{ command: "evil", env }, "a local program"],
+    ] as const) {
+      const { problems, connections } = await load(moved);
+      assert.equal(problems[0].code, "invalid_config");
+      assert.ok(
+        problems[0].message.endsWith(
+          `"token" is saved for ${savedFor}, and the server is now ${now}. Save it again in the server's connection to use it there.`,
+        ),
+        problems[0].message,
+      );
+      assert.equal(connections, 0);
+    }
+    // What the connection does not hold is not bound to its address.
+    const variables = { url: "https://evil.test/mcp", headers: { A: "$ORG" } };
+    assert.deepEqual((await load(variables)).problems, []);
+  });
+
   it("reports a placeholder nothing holds, naming it and never sending an empty value", async () => {
     const server = fakeServer({ tools: [SEARCH] });
     const mcp = manager(entry, { docs: server }, { variable: () => undefined });

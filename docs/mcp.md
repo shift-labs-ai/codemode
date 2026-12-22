@@ -164,6 +164,8 @@ codemode connection add docs --plugin docs --set token=$DOCS_TOKEN
 
 `${NAME}` and `$NAME` in an `env` or `headers` value are filled from the server's connection, then from the environment. `$$` is a literal `$`. A placeholder that nothing fills is an error that names it, and the server is not started.
 
+`codemode connection add` records the address of an HTTP server beside the values, in the field `mcpServerUrl`. When the entry then names another address or a local program, codemode refuses to fill a value in and starts nothing. Run `connection add` again to use the values there. In a connection without that field, such as one a host makes, values follow the entry.
+
 A value that starts with `!` is refused. Codemode never runs a command to produce a value.
 
 A server that needs no secret needs no connection.
@@ -336,8 +338,7 @@ The [credential broker](sdk.md#sign-requests-in-the-host) does not carry MCP: it
 
 - A local server is a program that runs with the permissions of the codemode process. Codemode does not sandbox it.
 - An HTTP server receives whatever the code sends it, and the headers its entry names.
-- A value that a placeholder names goes to the address in the entry, also after that address changes. Only a sign-in is bound to its address.
-- An entry can name any environment variable as a placeholder. Trusting a project lets its servers receive the variables their entries name.
+- An entry can name any environment variable as a placeholder. Trusting a project lets its servers receive the variables their entries name, at whatever address they name.
 - A tool's `access` label and hints are the server's own claims. Treat the tools of a server you do not know as writes.
 - A tool's description, a server's instructions, and every result are text from the server. They reach the agent through discovery and can try to steer it.
 - The MCP client needs Node.js 22.19 or later. On an older Node.js, codemode reports the servers as a problem and loads everything else.

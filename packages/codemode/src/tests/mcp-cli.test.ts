@@ -370,6 +370,40 @@ describe("the command line with MCP servers", () => {
     assert.ok(JSON.parse(ran.stdout).result.includes("SECRET_FLAG"));
   });
 
+  it("saves a value for the address its server has", async () => {
+    const url = "https://docs.invalid/mcp";
+    await codemode([
+      ...["mcp", "add", "docs", "--url", url],
+      ...["--header", `Authorization=Bearer ${placeholder("token")}`],
+    ]);
+    const save = () =>
+      codemode([
+        ...["connection", "add", "docs", "--plugin", "docs"],
+        ...["--set", "token=s3cret"],
+      ]);
+    assert.equal((await save()).code, 0);
+    assert.deepEqual(projectConfig().connections[0].config, {
+      token: "s3cret",
+      mcpServerUrl: url,
+    });
+
+    const moved = userConfig();
+    moved.mcpServers.docs.url = "https://moved.invalid/mcp";
+    writeFileSync(
+      join(home, ".codemode", "config.json"),
+      JSON.stringify(moved),
+    );
+    const listed = await codemode(["mcp", "list"]);
+    assert.equal(listed.code, 1);
+    assert.match(listed.stdout, /"token" is saved for https:\/\/docs\.invalid/);
+
+    await save();
+    assert.equal(
+      projectConfig().connections[0].config.mcpServerUrl,
+      "https://moved.invalid/mcp",
+    );
+  });
+
   it("refuses bad input to mcp add with what to type instead", async () => {
     const neither = await codemode(["mcp", "add", "x"]);
     assert.equal(neither.code, 1);

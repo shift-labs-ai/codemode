@@ -4,6 +4,8 @@ import {
   loadConfig,
   removeConnection,
 } from "../config/loader.js";
+import { mcpOwner } from "../mcp/plugin.js";
+import { MCP_SERVER_URL_FIELD } from "../mcp/values.js";
 import { loadAllPlugins } from "../plugin/loader.js";
 import { registry } from "../plugin/registry.js";
 import {
@@ -32,21 +34,25 @@ export async function connectionAdd(
   // plugin of the same name from elsewhere does not inherit it. Finding
   // that out imports one bundled plugin at most, installs nothing and
   // starts no MCP server.
-  const plugin = await withCliMcp(async (mcp) => {
+  const { plugin, server } = await withCliMcp(async (mcp) => {
     await loadAllPlugins({
       builtinAllowlist: new Set([options.plugin]),
       packages: cliPackageManager({ quiet: true, onMissing: "skip" }),
       mcp,
       mcpLoad: { connect: false },
     });
+    const server = await configuredServer(mcp, options.plugin);
     // A connection names an MCP server as code does (`my_tools`).
-    return (
+    const plugin =
       registry.getPlugin(options.plugin)?.name ??
-      (await configuredServer(mcp, options.plugin))?.plugin ??
-      options.plugin
-    );
+      server?.plugin ??
+      options.plugin;
+    return { plugin, server };
   });
   const owner = registry.getPlugin(plugin)?.sourceInfo?.owner;
+  // An MCP server's values are for the address it has today.
+  if (server?.transport === "http" && owner === mcpOwner(server.name))
+    configValues[MCP_SERVER_URL_FIELD] = server.target;
   await addConnection(name, plugin, configValues, { owner });
 
   if (options.json) {

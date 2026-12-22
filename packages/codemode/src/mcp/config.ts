@@ -75,6 +75,13 @@ export function pluginNameOf(server: string): string {
   return server.replace(/-/g, "_");
 }
 
+/** A server's URL written one way, so that two can be compared. */
+export function addressOf(url: string): string {
+  const address = new URL(url);
+  address.hash = "";
+  return address.href;
+}
+
 /** What is wrong with the fields codemode adds, or undefined. */
 function codemodeFieldsError(
   entry: Record<string, unknown>,

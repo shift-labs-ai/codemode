@@ -216,6 +216,7 @@ export {
   loadsTool,
   MCP_GRANT_FIELD,
   MCP_OAUTH_FIELD,
+  MCP_SERVER_URL_FIELD,
   type McpClientMetadataDocuments,
   type McpCredentials,
   type McpEvent,

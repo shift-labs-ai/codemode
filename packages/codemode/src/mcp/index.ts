@@ -47,4 +47,4 @@ export type {
   McpTransportRequest,
 } from "./session.js";
 export { FileMcpStore, type McpStore, MemoryMcpStore } from "./store.js";
-export type { McpResolvedServer } from "./values.js";
+export { MCP_SERVER_URL_FIELD, type McpResolvedServer } from "./values.js";

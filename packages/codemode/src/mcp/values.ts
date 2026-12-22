@@ -1,8 +1,16 @@
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { definedEnvironment } from "../utils/environment.js";
-import type { McpServer } from "./config.js";
+import { addressOf, type McpServer } from "./config.js";
 import { McpServerError } from "./errors.js";
+
+/**
+ * The connection field naming the server URL that the connection's values
+ * are for. A connection is found by the server's name, and an entry can
+ * come to name another address, or a program: a value sent there would be
+ * given away. Without the field, values follow the entry.
+ */
+export const MCP_SERVER_URL_FIELD = "mcpServerUrl";
 
 /** An entry with its placeholders filled: what a transport is built from. */
 export type McpResolvedServer =
@@ -55,17 +63,42 @@ function fillPlaceholders(
   );
 }
 
-/** What a placeholder names: the connection's value of that name, else the variable. */
-function lookupIn(options: {
-  connection: Readonly<Record<string, unknown>>;
-  variable: (name: string) => string | undefined;
-}): (name: string) => string | undefined {
+/**
+ * What a placeholder names: the connection's value of that name, else the
+ * variable. A value saved for another address is an error, not a miss.
+ */
+function lookupIn(
+  { name: server, config }: McpServer,
+  options: {
+    connection: Readonly<Record<string, unknown>>;
+    variable: (name: string) => string | undefined;
+  },
+): (name: string) => string | undefined {
+  const savedFor = options.connection[MCP_SERVER_URL_FIELD];
+  const url = "url" in config ? config.url : undefined;
+  const elsewhere =
+    savedFor !== undefined &&
+    !(
+      typeof savedFor === "string" &&
+      URL.canParse(savedFor) &&
+      url !== undefined &&
+      addressOf(savedFor) === addressOf(url)
+    );
   return (name) => {
     const held = options.connection[name];
-    if (typeof held === "string") return held;
-    if (typeof held === "number" || typeof held === "boolean")
-      return String(held);
-    return options.variable(name);
+    if (
+      typeof held !== "string" &&
+      typeof held !== "number" &&
+      typeof held !== "boolean"
+    )
+      return options.variable(name);
+    if (elsewhere)
+      throw new McpServerError(
+        "invalid_config",
+        `MCP server "${server}": "${name}" is saved for ${savedFor}, and the server is now ${url ?? "a local program"}. Save it again in the server's connection to use it there.`,
+        { server },
+      );
+    return String(held);
   };
 }
 
@@ -83,7 +116,7 @@ export function resolveServer(
     inherited: Readonly<Record<string, string | undefined>>;
   },
 ): McpResolvedServer {
-  const lookup = lookupIn(options);
+  const lookup = lookupIn(server, options);
   const fill = (values: Record<string, string> | undefined, field: string) =>
     Object.fromEntries(
       Object.entries(values ?? {}).map(([key, value]) => [
@@ -129,7 +162,7 @@ export function resolveClientSecret(
   if (secret === undefined) return undefined;
   return fillPlaceholders(
     secret,
-    lookupIn(options),
+    lookupIn(server, options),
     `MCP server "${server.name}": oauth.clientSecret`,
   );
 }
