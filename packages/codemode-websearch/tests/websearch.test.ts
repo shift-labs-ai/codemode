@@ -441,6 +441,38 @@ const CASES: Record<
       },
     ],
   },
+  keenable: {
+    request: {
+      method: "POST",
+      url: "https://api.keenable.ai/v1/search",
+      key: ["x-api-key", "KEY-keenable"],
+      body: { query: "duckdb release", max_results: 3 },
+    },
+    answer: {
+      query: "duckdb release",
+      mode: "pro",
+      results: [
+        {
+          title: "One",
+          url: "https://a.example/1",
+          description: "",
+          snippet: "about",
+          published_at: "2026-03-01T00:00:00Z",
+          acquired_at: "2026-03-02T08:00:00Z",
+        },
+        { title: "", url: "https://a.example/2", description: "" },
+      ],
+    },
+    results: [
+      {
+        title: "One",
+        url: "https://a.example/1",
+        content: "about",
+        publishedDate: "2026-03-01T00:00:00Z",
+      },
+      { title: "https://a.example/2", url: "https://a.example/2", content: "" },
+    ],
+  },
 };
 
 describe("websearch.query through each provider", () => {
@@ -663,11 +695,58 @@ function parameters({ method, url, body }: Sent): Record<string, unknown> {
 }
 
 describe("the filters of a search", () => {
-  it("has a case for every provider but jina, which has no filters", () => {
+  it("has a case for every provider but jina, which has no filters, and keenable, which takes one site", () => {
     assert.deepEqual(
       Object.keys(FILTERED),
-      PROVIDERS.map(({ name }) => name).filter((name) => name !== "jina"),
+      PROVIDERS.map(({ name }) => name).filter(
+        (name) => name !== "jina" && name !== "keenable",
+      ),
     );
+  });
+
+  it("keenable: sends one site, left-out sites and freshness as its API names them", async () => {
+    const sent = provider({ results: [] });
+    const before = dayBefore(7);
+    await search(
+      { query: "q", includeDomains: ["a.example"], freshness: "week" },
+      through("keenable"),
+    );
+    await search(
+      { query: "q", excludeDomains: ["c.example", "d.example"] },
+      through("keenable"),
+    );
+    const [narrowed, excluded] = sent.map(parameters);
+    assert.ok(
+      [before, dayBefore(7)].some((weekAgo) =>
+        isDeepStrictEqual(narrowed, {
+          query: "q",
+          max_results: 10,
+          site: "a.example",
+          published_after: weekAgo,
+        }),
+      ),
+      JSON.stringify(narrowed),
+    );
+    assert.deepEqual(excluded, {
+      query: "q",
+      max_results: 10,
+      exclude_domains: ["c.example", "d.example"],
+    });
+  });
+
+  it("keenable: a search for several sites is refused, or goes to a provider that applies it", async () => {
+    const sent = provider({ results: [] });
+    const several = { query: "q", includeDomains: ["a.example", "b.example"] };
+    assert.equal(
+      (await refused(several, through("keenable"))).split("\n")[0],
+      "Error: websearch: keenable, the connection's provider, cannot filter by includeDomains. Search without it.",
+    );
+    assert.equal(sent.length, 0);
+    const found = await search(several, {
+      keenableApiKey: "k",
+      serperApiKey: "s",
+    });
+    assert.equal(found.provider, "serper");
   });
 
   for (const [name, { only, without }] of Object.entries(FILTERED)) {

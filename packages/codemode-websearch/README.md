@@ -90,6 +90,7 @@ Without one, a search goes to the first provider in this table that has a key an
 | `perplexity` | `PERPLEXITY_API_KEY` | Yes | Yes | Yes |
 | `serper` | `SERPER_API_KEY` | Yes | Yes | Yes |
 | `serpapi` | `SERPAPI_API_KEY` | Yes | Yes | Yes |
+| `keenable` | `KEENABLE_API_KEY` | No | No | Yes |
 
 The result's `provider` says which one answered.
 
@@ -108,6 +109,8 @@ await websearch.query({ query: "duckdb benchmarks", excludeDomains: ["medium.com
 ```
 
 Set sites to search or sites to leave out, not both.
+
+Keenable searches one site at a time: a search with several `includeDomains` goes to another provider with a key, or is refused when Keenable is the connection's provider.
 
 `country` and `language` are preferences. A provider that cannot localize searches without them, as the table above shows. Brave, You.com, and Valyu localize for 36 or 37 countries, and a search for another country reaches them without one.
 
