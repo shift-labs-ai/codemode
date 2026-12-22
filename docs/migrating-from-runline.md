@@ -2,7 +2,7 @@
 
 Codemode is runline under a new name. The package, the command, the folders, and the exported names changed in 0.46.0. Nothing about how plugins, connections, or runs work changed with them.
 
-The runline names keep working until 0.50.0. Codemode reports each one it meets, once per process, with the name that replaces it. Migrate before upgrading to 0.50.0.
+The `runline` package on npm is deprecated and stays at 0.48.0: fixes and new features come only to `@shiftlabs/codemode`. Within codemode, the runline names keep working until 0.50.0. Codemode reports each one it meets, once per process, with the name that replaces it. Migrate before upgrading to 0.50.0.
 
 ## Rename everything
 
@@ -61,7 +61,6 @@ A host that passes folders itself, through `userDir` or `PackageManager` roots, 
 
 ## Understand what keeps working until 0.50.0
 
-- The `runline` package on npm forwards to `@shiftlabs/codemode` and exports the runline names. Its `runline` command prints a notice and runs `codemode`.
 - A `.runline` folder is used where no `.codemode` folder sits beside it.
 - A plugin's `import … from "runline"` resolves to codemode.
 - The `runline` key in a package's `package.json` is read where there is no `codemode` key.

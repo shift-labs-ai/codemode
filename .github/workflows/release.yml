@@ -26,40 +26,23 @@ jobs:
       - run: bun --filter @shiftlabs/codemode test
       - run: bun run check
 
-  verify-versions:
+  verify-version:
     needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Tag matches package versions
+      - name: Tag matches the package version
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          CODEMODE=$(node -p "require('./packages/codemode/package.json').version")
-          RUNLINE=$(node -p "require('./packages/runline/package.json').version")
-          FORWARDS_TO=$(node -p "require('./packages/runline/package.json').dependencies['@shiftlabs/codemode']")
-          echo "tag=$TAG codemode=$CODEMODE runline=$RUNLINE forwards-to=$FORWARDS_TO"
-          for VERSION in "$CODEMODE" "$RUNLINE" "$FORWARDS_TO"; do
-            if [ "$VERSION" != "$TAG" ]; then
-              echo "::error::a package version ($VERSION) does not match tag ($TAG)"
-              exit 1
-            fi
-          done
+          VERSION=$(node -p "require('./packages/codemode/package.json').version")
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "::error::the package version ($VERSION) does not match tag ($TAG)"
+            exit 1
+          fi
 
   publish:
-    needs: verify-versions
+    needs: verify-version
     runs-on: ubuntu-latest
-    strategy:
-      # One job per package, in order: runline forwards to the codemode
-      # published just before it, and its failure does not undo codemode's.
-      # Each publishes with the token that covers its name on npm.
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - package: codemode
-            token: SHIFTLABS_NPM_TOKEN
-          - package: runline
-            token: NPM_TOKEN
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -71,27 +54,11 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: bun install --frozen-lockfile
       - run: bun --filter @shiftlabs/codemode build
-      # npm can hold a first publish for approval and takes minutes to serve
-      # a tarball. runline is installable only once the codemode it depends
-      # on is, so it waits for that tarball instead of for the job before it.
-      - name: Wait for the codemode it forwards to
-        if: matrix.package == 'runline'
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          URL="https://registry.npmjs.org/@shiftlabs/codemode/-/codemode-$VERSION.tgz"
-          for attempt in $(seq 1 90); do
-            if [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL")" = "200" ]; then
-              exit 0
-            fi
-            sleep 20
-          done
-          echo "::error::$URL is not served after 30 minutes; runline was not published"
-          exit 1
       - name: Publish to npm
-        working-directory: packages/${{ matrix.package }}
+        working-directory: packages/codemode
         run: npm publish --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets[matrix.token] }}
+          NODE_AUTH_TOKEN: ${{ secrets.SHIFTLABS_NPM_TOKEN }}
 
   release:
     needs: publish

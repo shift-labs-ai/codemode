@@ -1,7 +1,7 @@
 /**
- * The package under its runline names, for the `runline` package on npm and
- * for plugins that still import `runline`. It is removed together with the
- * other runline names (`LEGACY_NAMES_REMOVED_IN`).
+ * The package under its runline names, for plugins that still import
+ * `runline`. It is removed together with the other runline names
+ * (`LEGACY_NAMES_REMOVED_IN`).
  */
 
 export type { CodemodeConfig as RunlineConfig } from "./config/types.js";

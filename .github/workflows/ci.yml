@@ -19,7 +19,7 @@ jobs:
       # CDP; a mocked protocol would only ever agree with itself.
       - run: bunx playwright install --with-deps chromium
       - run: bun --filter @shiftlabs/codemode build
-      # The plugins and the runline package resolve codemode through its built types.
+      # The plugins resolve codemode through its built types.
       - run: bun run typecheck
       - run: bun --filter @shiftlabs/codemode test
       # The packages published beside codemode, each against the built codemode.

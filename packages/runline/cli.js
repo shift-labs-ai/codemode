@@ -1,5 +1,0 @@
-#!/usr/bin/env node
-console.error(
-  "[runline] runline is now codemode. This command stops working in 0.50.0: install @shiftlabs/codemode and run `codemode`.",
-);
-await import("@shiftlabs/codemode/main");

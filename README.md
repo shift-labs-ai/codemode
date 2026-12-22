@@ -71,7 +71,6 @@ Codemode is a Bun workspace. It was called runline through 0.45; see [Migrate fr
 | [`packages/codemode-imagegen`](packages/codemode-imagegen) | The `imagegen` plugin as a package, published as `@shiftlabs/codemode-imagegen` |
 | [`packages/codemode-decision`](packages/codemode-decision) | The `decision` plugin as a package, published as `@shiftlabs/codemode-decision` |
 | [`packages/package-tests`](packages/package-tests) | What the tests of those packages share. Not published |
-| [`packages/runline`](packages/runline) | The `runline` package on npm, which forwards to codemode until 0.50.0 |
 
 Install dependencies and run the command-line interface from source:
 
@@ -94,7 +93,7 @@ A release is cut by pushing a tag. Each package published beside codemode has a 
 
 | Tag | Publishes |
 |---|---|
-| `v0.47.0` | `@shiftlabs/codemode` and `runline`, both at that version |
+| `v0.47.0` | `@shiftlabs/codemode` at that version |
 | `codemode-bash@0.2.0` | `@shiftlabs/codemode-bash` at that version, from `packages/codemode-bash` |
 
 Set the version in `package.json` first; the release stops when it differs from the tag.
