@@ -76,6 +76,11 @@ export type {
 } from "./core/engine.js";
 export { ExecutionEngine } from "./core/engine.js";
 export type {
+  CreateModuleTable,
+  ModuleTable,
+  ModuleTableOption,
+} from "./core/module-table.js";
+export type {
   BuildAuthUrlOptions,
   ExchangeCodeOptions,
   OAuthTokens,

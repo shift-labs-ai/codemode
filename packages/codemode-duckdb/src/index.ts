@@ -101,6 +101,24 @@ function quoted(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
 
+/** What a database is opened with, from the connection's configuration. */
+interface OpenOptions {
+  /** SQL run on the database once it is open. */
+  init?: string;
+  /** DuckDB configuration options for the instance, such as `threads`. */
+  settings?: Record<string, string>;
+  /** `http_proxy`: the `host:port` DuckDB's HTTP client sends through. */
+  httpProxy?: string;
+  httpProxyUsername?: string;
+  httpProxyPassword?: string;
+  /** `ca_cert_file`: the certificates DuckDB's HTTP client trusts. */
+  caCertFile?: string;
+}
+
+function sqlString(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
 /**
  * One DuckDB database and the one connection to it. A connection runs one
  * statement at a time, so calls wait their turn.
@@ -115,20 +133,55 @@ class Database {
     private readonly connection: DuckDBConnection,
   ) {}
 
-  /** Open a database, in memory or on a file, and run the connection's `init` SQL on it. */
+  /**
+   * Open a database, in memory or on a file, with the connection's settings
+   * and proxy, its certificate file set, and its `init` SQL run, in that
+   * order, so `init` and every query already go through the proxy.
+   */
   static async open(
     path: string | undefined,
-    init?: string,
+    options: OpenOptions = {},
   ): Promise<Database> {
-    const instance = await DuckDBInstance.create(path ?? ":memory:");
+    const instance = await DuckDBInstance.create(path ?? ":memory:", {
+      ...options.settings,
+      ...(options.httpProxy ? { http_proxy: options.httpProxy } : {}),
+      ...(options.httpProxyUsername
+        ? { http_proxy_username: options.httpProxyUsername }
+        : {}),
+      ...(options.httpProxyPassword
+        ? { http_proxy_password: options.httpProxyPassword }
+        : {}),
+    });
     try {
       const database = new Database(instance, await instance.connect());
-      if (init) await database.connection.run(init);
+      if (options.caCertFile)
+        await database.trustCertificates(options.caCertFile);
+      if (options.init) await database.connection.run(options.init);
       return database;
     } catch (error) {
       instance.closeSync();
       throw error;
     }
+  }
+
+  /**
+   * Set `ca_cert_file`, which belongs to the httpfs extension: setting it
+   * loads httpfs as the database's autoload and autoinstall settings allow,
+   * else an installed httpfs is loaded. Without httpfs the database reads no
+   * URL, and opens without the setting.
+   */
+  private async trustCertificates(file: string): Promise<void> {
+    const set = `SET ca_cert_file = ${sqlString(file)}`;
+    try {
+      await this.connection.run(set);
+      return;
+    } catch {}
+    try {
+      await this.connection.run("LOAD httpfs");
+    } catch {
+      return;
+    }
+    await this.connection.run(set);
   }
 
   query(input: Query, output: RowsOutput): Promise<QueryResult> {
@@ -319,11 +372,25 @@ function database(ctx: ActionContext, id: string): Database {
  * The run may end while it opens, and nothing would then close it.
  */
 async function openFor(ctx: ActionContext, path?: string): Promise<Database> {
-  const { init } = ctx.connection.config;
-  const opening = await Database.open(
-    path,
-    typeof init === "string" && init.trim() ? init : undefined,
-  );
+  const config = ctx.connection.config;
+  const text = (value: unknown) =>
+    typeof value === "string" && value.trim() ? value : undefined;
+  const settings =
+    config.settings && typeof config.settings === "object"
+      ? Object.fromEntries(
+          Object.entries(config.settings as Record<string, unknown>).map(
+            ([name, value]) => [name, String(value)],
+          ),
+        )
+      : undefined;
+  const opening = await Database.open(path, {
+    init: text(config.init),
+    settings,
+    httpProxy: text(config.httpProxy),
+    httpProxyUsername: text(config.httpProxyUsername),
+    httpProxyPassword: text(config.httpProxyPassword),
+    caCertFile: text(config.caCertFile),
+  });
   if (ctx.signal?.aborted) {
     await opening.close();
     throw new Error("duckdb: the run ended");
@@ -379,6 +446,34 @@ export default function duckdb(rl: CodemodePluginAPI): void {
         t.String({
           description:
             "SQL run on every database when it opens. Attach databases and create secrets here, so that code needs no credentials.",
+        }),
+      ),
+      settings: t.Optional(
+        t.Record(t.String(), t.Union([t.String(), t.Number(), t.Boolean()]), {
+          description:
+            "DuckDB configuration options every database opens with, by name: `{ threads: 2, memory_limit: '1GB' }`.",
+        }),
+      ),
+      httpProxy: t.Optional(
+        t.String({
+          description:
+            "The proxy DuckDB's HTTP client sends URL reads and extension downloads through, as `host:port` (DuckDB's `http_proxy`).",
+        }),
+      ),
+      httpProxyUsername: t.Optional(
+        t.String({
+          description: "The proxy's user name (`http_proxy_username`).",
+        }),
+      ),
+      httpProxyPassword: t.Optional(
+        t.String({
+          description: "The proxy's password (`http_proxy_password`).",
+        }),
+      ),
+      caCertFile: t.Optional(
+        t.String({
+          description:
+            "A file of certificates DuckDB's HTTP client trusts, in place of its own (httpfs's `ca_cert_file`). Set when a database opens, loading httpfs; where httpfs cannot load, the database opens without it.",
         }),
       ),
     }),

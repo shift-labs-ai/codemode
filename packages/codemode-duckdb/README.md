@@ -85,6 +85,12 @@ await duckdb.query({ sql: "select count(*) as n from shop.public.orders" });
 | Field | Meaning |
 |---|---|
 | `init` | SQL run on every database when it opens. Attach databases and create secrets here |
+| `settings` | DuckDB configuration options every database opens with, by name: `{ "threads": 2, "memory_limit": "1GB" }` |
+| `httpProxy` | The proxy, `host:port`, that DuckDB's HTTP client sends URL reads and extension downloads through (`http_proxy`) |
+| `httpProxyUsername`, `httpProxyPassword` | The proxy's login (`http_proxy_username`, `http_proxy_password`) |
+| `caCertFile` | A file of certificates DuckDB's HTTP client trusts in place of its own (`ca_cert_file`). It belongs to the `httpfs` extension: setting it loads `httpfs`, which DuckDB downloads first when allowed. Where `httpfs` cannot load, the database opens without it |
+
+A database gets its settings and proxy when it opens, then its certificate file, then runs `init`, so `init` and every query already go through the proxy.
 
 ## Keep a database for a run
 
