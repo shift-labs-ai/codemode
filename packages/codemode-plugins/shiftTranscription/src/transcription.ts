@@ -10,8 +10,8 @@ import {
 } from "../../_shared/shiftUpload.js";
 import {
   enumSchema,
-  request,
   STRICT_OBJECT,
+  request as shiftTranscriptionRequest,
   TRANSCRIPT_FORMAT,
   TRANSCRIPTION_LANGUAGE,
 } from "./shared.js";
@@ -20,7 +20,21 @@ import {
 const MAX_TRANSCRIPT_BYTES = 2 * 1024 * 1024;
 const Id = t.String({ minLength: 1, pattern: "\\S" });
 
-export function registerTranscriptionActions(rl: CodemodePluginAPI) {
+export interface TranscriptionActionOptions {
+  /** The plugin's own Shift client, so errors name the plugin that made them. */
+  request?: typeof shiftTranscriptionRequest;
+  /**
+   * Ask Shift Cloud to run this plugin's uploads in one cloud. Shift Cloud
+   * honors it only for organizations it allows, and refuses it otherwise.
+   */
+  cloud?: "gcp";
+}
+
+export function registerTranscriptionActions(
+  rl: CodemodePluginAPI,
+  options: TranscriptionActionOptions = {},
+) {
+  const request = options.request ?? shiftTranscriptionRequest;
   rl.registerAction("transcription.transcribe", {
     access: "write",
     description:
@@ -96,6 +110,7 @@ export function registerTranscriptionActions(rl: CodemodePluginAPI) {
         body: JSON.stringify({
           contentType,
           sizeBytes,
+          ...(options.cloud ? { cloud: options.cloud } : {}),
         }),
       });
 
