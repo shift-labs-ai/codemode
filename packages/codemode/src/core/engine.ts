@@ -1405,7 +1405,7 @@ const __bodyRequire = (id) => {
       receiveMessageOnPort: undefined,
     });
   }
-  return __tableModule(id) ?? require(id);
+  return __tableRequire(require, id);
 };
 
 // Names injected into every body's scope. Passing them as parameters gives

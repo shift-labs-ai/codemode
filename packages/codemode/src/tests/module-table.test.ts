@@ -68,6 +68,7 @@ exports.createModuleTable = (options) => {
       https: marked(require("node:https"), { request, get }),
       "node:net": marked(realNet, { connect, createConnection: connect }),
       tls: marked(require("node:tls")),
+      shaped: Object.assign(function shaped() { return "shaped"; }, { __table: options.tag }),
     },
     globals: { fetch, WebSocket, "Bun.connect": bunConnect },
     beginRun(runOptions) { run = String(runOptions ?? "none"); },
@@ -104,6 +105,46 @@ export function get(url) {
 }
 `;
 
+/** CommonJS files of every export shape, and an ES module importing them. */
+const SHAPES: Record<string, string> = {
+  "function.cjs":
+    'module.exports = function hi() { return "hi"; }; module.exports.extra = 7;',
+  "class.js": "module.exports = class Counter { static start = 3; };",
+  "number.cjs": "module.exports = 42;",
+  "string.js": 'module.exports = "text";',
+  "null.cjs": "module.exports = null;",
+  "undefined.cjs": "module.exports = undefined;",
+  "reassigned.js": "exports.dropped = 1; module.exports = { kept: 2 };",
+  "index.js": `
+const fn = require("./function.cjs");
+module.exports = {
+  fn: [typeof fn, fn(), fn.extra],
+  klass: [typeof require("./class.js"), require("./class.js").start],
+  number: require("./number.cjs"),
+  string: require("./string.js"),
+  nothing: require("./null.cjs"),
+  undefinedType: typeof require("./undefined.cjs"),
+  reassigned: require("./reassigned.js"),
+  same: require("./function.cjs") === fn,
+  tableFunction: [typeof require("shaped"), require("shaped")()],
+};`,
+  "imports.mjs": `
+import hi, { extra } from "./function.cjs";
+import Counter from "./class.js";
+import n from "./number.cjs";
+import { kept } from "./reassigned.js";
+import shaped from "shaped";
+export const shapes = {
+  fn: [typeof hi, hi(), extra],
+  klass: Counter.start,
+  number: n,
+  kept,
+  tableFunction: [typeof shaped, shaped()],
+  // Bun gives ES modules a require; Node does not.
+  requiredTableFunction: typeof require === "function" ? typeof require("shaped") : "function",
+};`,
+};
+
 /** Answers what a request carried: the table's header and the URL the code asked for. */
 const HTTP_GET = `
 const get = (mod, url) => new Promise((resolve, reject) => {
@@ -116,6 +157,7 @@ let tablePath = "";
 let cjsPackage = "";
 let esmPackage = "";
 let cyclePackage = "";
+let shapesPackage = "";
 let origin: ReturnType<typeof Bun.serve>;
 let tcp: net.Server;
 let tcpPort = 0;
@@ -169,6 +211,8 @@ beforeAll(async () => {
       'exports.early = 1; const b = require("./b.js"); exports.bSawEarly = b.sawEarly; exports.httpTable = require("http").__table;',
     "b.js": 'const a = require("./index.js"); exports.sawEarly = a.early;',
   });
+
+  shapesPackage = pkg("shapes-pkg", SHAPES);
 
   origin = Bun.serve({
     port: 0,
@@ -291,6 +335,45 @@ describe("module table", () => {
         return { bSawEarly: pkg.bSawEarly, http: pkg.httpTable };`,
       ),
     ).toEqual({ bSawEarly: 1, http: "t1" });
+  });
+
+  test("CommonJS files keep their export's shape: function, class, primitive, reassigned", async () => {
+    const code = `return {
+      direct: [
+        typeof require(${JSON.stringify(shapesPackage.replace(/index\.js$/, "function.cjs"))}),
+        require(${JSON.stringify(shapesPackage.replace(/index\.js$/, "null.cjs"))}),
+      ],
+      required: require(${JSON.stringify(shapesPackage)}),
+      imported: (await import(${JSON.stringify(shapesPackage.replace(/index\.js$/, "imports.mjs"))})).shapes,
+    };`;
+    const shapes = (
+      tableFunction: unknown,
+      requiredTableFunction: unknown,
+    ) => ({
+      direct: ["function", null],
+      required: {
+        fn: ["function", "hi", 7],
+        klass: ["function", 3],
+        number: 42,
+        string: "text",
+        nothing: null,
+        undefinedType: "undefined",
+        reassigned: { kept: 2 },
+        same: true,
+        tableFunction,
+      },
+      imported: {
+        fn: ["function", "hi", 7],
+        klass: 3,
+        number: 42,
+        kept: 2,
+        tableFunction,
+        requiredTableFunction,
+      },
+    });
+    expect(await run(engineWithTable(), code)).toEqual(
+      shapes(["function", "shaped"], "function"),
+    );
   });
 
   test("the run's import(), getBuiltinModule and the globals answer from the table", async () => {

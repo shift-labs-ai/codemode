@@ -71,7 +71,8 @@ const VIRTUAL_PREFIX = "codemode-module-table:";
  * Worker source that loads the table and installs it. Defines
  * `__tableModule(name)` (the replacement, or undefined), `__tableGlobal(name)`,
  * `__tableBeginRun(runOptions)` (sets the globals again and calls `beginRun`)
- * and `__tableRewriteBody(body)` (points a body's literal `import()` calls at
+ * `__tableRewriteBody(body)` (points a body's literal `import()` calls at
+ * the table) and `__tableRequire(require, name)` (a require that answers from
  * the table). Without a table they answer nothing and change nothing.
  */
 export function moduleTableWorkerSource(
@@ -82,9 +83,10 @@ export function moduleTableWorkerSource(
 const __tableGlobal = () => undefined;
 const __tableBeginRun = () => {};
 const __tableRewriteBody = (body) => body;
+const __tableRequire = (require, name) => require(name);
 `;
   }
-  return `const { __tableModule, __tableGlobal, __tableBeginRun, __tableRewriteBody } = (() => {
+  return `const { __tableModule, __tableGlobal, __tableBeginRun, __tableRewriteBody, __tableRequire } = (() => {
   const modulePath = ${JSON.stringify(option.module)};
   const ownFolder = ${JSON.stringify(`${dirname(option.module)}/`)};
   const exported = require(modulePath);
@@ -124,24 +126,54 @@ const __tableRewriteBody = (body) => body;
   }
 
   let rewriteBody = (body) => body;
+  // A require's answer for a module the loader plugin produced from a
+  // CommonJS file is the file's exports as they are: Bun answers an empty
+  // namespace for a null or undefined "module.exports" export.
+  let commonJsOf = (_require, _name, loaded) => loaded;
   if (typeof Bun !== "undefined" && typeof Bun.plugin === "function") {
     // Bun never shows a built-in specifier to a plugin, so the plugin rewrites
     // the source of every file it loads: ES module specifiers point at virtual
     // modules serving the table's exports, and CommonJS files run here with a
     // require that answers from the table (Bun drops the exports of CommonJS
-    // source a plugin returns). onLoad is synchronous: require() of a module
-    // an async onLoad produced fails.
+    // source a plugin returns, so the plugin returns ES module source exporting
+    // them). onLoad is synchronous: require() of a module an async onLoad
+    // produced fails.
     const { readFileSync } = require("node:fs");
     const { createRequire } = require("node:module");
     const { dirname } = require("node:path");
     const toVirtual = (text) => specifier ? text.replace(specifier, (_m, before, quote, name) => before + quote + VIRTUAL + name + quote) : text;
     const isEsModule = (text, ext) => ext === "mjs" || ext === "mts" || ext === "ts" || ext === "tsx" || /^\\s*(?:import|export)[\\s{*]/m.test(text) || /\\bimport\\.meta\\b/.test(text);
     const evaluating = new Map();
+    // CommonJS exports by file, for the module source the plugin returns.
+    const commonJsExports = new Map();
+    const SHARED = Symbol.for("codemode.moduleTable");
+    globalThis[SHARED] = { table: tableModule, file: (path) => commonJsExports.get(path) };
+    // ES module source exporting a value as it is: a require of it answers
+    // the value itself (Bun answers the "module.exports" export), an import
+    // its default, and named imports its identifier keys.
+    const exportingSource = (getter, value) => {
+      const names = value !== null && (typeof value === "object" || typeof value === "function")
+        ? Object.keys(value).filter((n) => n !== "default" && /^[A-Za-z_$][\\w$]*$/.test(n))
+        : [];
+      return 'const m = globalThis[Symbol.for("codemode.moduleTable")].' + getter + ';\\n' +
+        'export { m as "module.exports", m as default };\\n' +
+        (names.length ? 'export const { ' + names.join(", ") + ' } = m;\\n' : "");
+    };
+    commonJsOf = (require, name, loaded) => {
+      if (!commonJsExports.size) return loaded;
+      let resolved;
+      try { resolved = require.resolve(name); } catch { return loaded; }
+      return commonJsExports.has(resolved) ? commonJsExports.get(resolved) : loaded;
+    };
+    const fileModule = (path, value) => {
+      commonJsExports.set(path, value);
+      return { contents: exportingSource("file(" + JSON.stringify(path) + ")", value), loader: "js" };
+    };
     Bun.plugin({
       name: "codemode-module-table",
       setup(build) {
         for (const [name, value] of modules) {
-          build.module(VIRTUAL + name, () => ({ exports: { ...value, default: value }, loader: "object" }));
+          build.module(VIRTUAL + name, () => ({ contents: exportingSource("table(" + JSON.stringify(name) + ")", value), loader: "js" }));
         }
         build.onLoad({ filter: /\\.(?:[cm]?[jt]s|[jt]sx)$/ }, (args) => {
           const text = readFileSync(args.path, "utf8");
@@ -150,7 +182,7 @@ const __tableRewriteBody = (body) => body;
           if (args.path.startsWith(ownFolder)) return { contents: text, loader };
           if (ext !== "cjs" && ext !== "cts" && isEsModule(text, ext)) return { contents: toVirtual(text), loader };
           const running = evaluating.get(args.path);
-          if (running) return { exports: running.exports, loader: "object" };
+          if (running) return fileModule(args.path, running.exports);
           const real = createRequire(args.path);
           // A file that requires one still running gets that file's exports so
           // far, as Node does: the runtime would answer its own empty record.
@@ -163,7 +195,7 @@ const __tableRewriteBody = (body) => body;
               const running = resolved && evaluating.get(resolved);
               if (running) return running.exports;
             }
-            return real(name);
+            return commonJsOf(real, name, real(name));
           };
           Object.assign(tableRequire, real);
           const module = { exports: {}, id: args.path, filename: args.path, loaded: false, require: tableRequire, children: [], paths: real.resolve.paths?.("x") ?? [] };
@@ -175,7 +207,7 @@ const __tableRewriteBody = (body) => body;
             evaluating.delete(args.path);
           }
           module.loaded = true;
-          return { exports: module.exports, loader: "object" };
+          return fileModule(args.path, module.exports);
         });
       },
     });
@@ -219,7 +251,11 @@ const __tableRewriteBody = (body) => body;
     setGlobals();
     if (typeof table.beginRun === "function") table.beginRun(runOptions);
   };
-  return { __tableModule: tableModule, __tableGlobal: tableGlobal, __tableBeginRun: beginRun, __tableRewriteBody: rewriteBody };
+  const tableRequire = (require, name) => {
+    const replaced = tableModule(name);
+    return replaced !== undefined ? replaced : commonJsOf(require, name, require(name));
+  };
+  return { __tableModule: tableModule, __tableGlobal: tableGlobal, __tableBeginRun: beginRun, __tableRewriteBody: rewriteBody, __tableRequire: tableRequire };
 })();
 `;
 }
