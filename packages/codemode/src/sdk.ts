@@ -16,6 +16,7 @@ import {
   type ExecuteResult,
   ExecutionEngine,
 } from "./core/engine.js";
+import type { ModuleTableOption } from "./core/module-table.js";
 import { McpManager } from "./mcp/manager.js";
 import { PackageManager } from "./packages/manager.js";
 import type { PluginFunction } from "./plugin/api.js";
@@ -88,6 +89,13 @@ export interface CodemodeOptions {
    */
   spawnHook?: SpawnHook;
   /**
+   * Modules and globals for the code `execute` runs: its `require`, the
+   * imports of the packages it loads, `fetch` and other globals. A module
+   * file the host names by absolute path supplies them in the worker
+   * thread. Default: the runtime's own. See {@link ModuleTableOption}.
+   */
+  moduleTable?: ModuleTableOption;
+  /**
    * Observer fired in the host process for every action invocation
    * that enters a plugin's `execute()` — unknown paths and failed
    * input validation never reach plugin code and are not reported.
@@ -120,6 +128,8 @@ export interface CodemodeExecuteOptions {
    * action's output back until it settles. What it throws is ignored.
    */
   onOutput?: OutputListener;
+  /** Handed to the module table's `beginRun` at the start of this run. */
+  moduleTableRunOptions?: unknown;
 }
 
 export class Codemode {
@@ -136,6 +146,7 @@ export class Codemode {
   private readonly _onAction: EngineHooks["onAction"];
   private readonly _credentialBroker: EngineHooks["credentialBroker"];
   private readonly _spawnHook: SpawnHook | undefined;
+  private readonly _moduleTable: ModuleTableOption | undefined;
   /** The MCP manager `fromProject` created, which this instance closes. */
   private _mcp?: McpManager;
   private readonly _binaryManager: BinaryManager;
@@ -151,6 +162,7 @@ export class Codemode {
     this._onAction = options.onAction;
     this._credentialBroker = options.credentialBroker;
     this._spawnHook = options.spawnHook;
+    this._moduleTable = options.moduleTable;
     this._binaryManager =
       options.binaries ??
       // Creating an instance reads nothing: the user's folder is looked
@@ -205,6 +217,7 @@ export class Codemode {
         credentialBroker: this._credentialBroker,
         binaries: this._binaryManager,
         spawnHook: this._spawnHook,
+        moduleTable: this._moduleTable,
       });
     }
     return this._engine;
@@ -360,6 +373,8 @@ export class Codemode {
       binaries?: BinaryManager;
       /** Shapes how every command an action starts is launched. Default: as the action asks. */
       spawnHook?: SpawnHook;
+      /** Modules and globals for the code `execute` runs. Default: the runtime's own. */
+      moduleTable?: ModuleTableOption;
     } = {},
   ): Promise<Codemode | null> {
     const configDir = findConfigDir(cwd);
@@ -412,6 +427,7 @@ export class Codemode {
       binaries:
         options.binaries ?? new BinaryManager({ dir: join(userDir, "bin") }),
       spawnHook: options.spawnHook,
+      moduleTable: options.moduleTable,
     });
 
     for (const plugin of plugins) {

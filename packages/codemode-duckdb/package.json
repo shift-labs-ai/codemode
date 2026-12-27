@@ -1,6 +1,6 @@
 {
   "name": "@shiftlabs/codemode-duckdb",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Run DuckDB SQL from codemode: over databases, files and rows the code fetched",
   "type": "module",
   "keywords": [

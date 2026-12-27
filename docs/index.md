@@ -30,6 +30,7 @@ If codemode is already installed, choose what you want to do:
 - Use [`McpManager`](mcp.md#embed-the-mcp-manager) to load MCP servers from a host.
 - Use [`BinaryManager`](binaries.md#embed-the-binary-manager) to install the binaries plugins declare from a host.
 - Use [`spawnHook`](sdk.md#shape-how-commands-start) to decide how the commands actions start are launched.
+- Use [`moduleTable`](sdk.md#replace-modules-for-run-code) to replace the modules and globals, such as `node:http` and `fetch`, of the code a run executes.
 - Use [`pi-runline`](https://github.com/Michaelliv/pi-runline) to add it to Pi as a single tool.
 
 ## Find reference information

@@ -51,6 +51,7 @@ This registers one plugin, keeps its connection in memory, and runs the code in 
 | `maxActionOutputBytes` | How much one action may hold in memory. The default is 8 MiB. See [Limit what an action holds](#limit-what-an-action-holds) |
 | `binaries` | A `BinaryManager` that keeps the binaries plugins declare. The default keeps them in `bin` in the user's codemode folder, which is looked for when a binary is first asked about. See [Install binaries](#install-binaries) |
 | `spawnHook` | Decides how each command an action starts is launched. See [Shape how commands start](#shape-how-commands-start) |
+| `moduleTable` | Modules and globals that replace the runtime's for the code a run executes: `require`, the imports of the packages it loads, `fetch`. See [Replace modules for run code](#replace-modules-for-run-code) |
 
 `addPlugin(plugin, connections?)` registers another plugin. Later runs see it, and a run in progress is not disturbed. `actions()`, `plugins()`, and `connections()` report what the instance holds. `connections()` lists only in-memory connections.
 
@@ -68,7 +69,7 @@ This registers one plugin, keeps its connection in memory, and runs the code in 
 
 `execute()` does not reject when the code fails. Check `error`.
 
-Pass `timeoutMs` or `memoryLimitBytes` to override the instance defaults for one run. A `timeoutMs` of `0` disables the timeout. Pass `signal` to [stop a run](#stop-a-run) and `onOutput` to [follow it](#follow-a-run).
+Pass `timeoutMs` or `memoryLimitBytes` to override the instance defaults for one run. A `timeoutMs` of `0` disables the timeout. Pass `signal` to [stop a run](#stop-a-run) and `onOutput` to [follow it](#follow-a-run), and `moduleTableRunOptions` to hand a value to the [module table](#replace-modules-for-run-code) for this run.
 
 Pass `context` to deliver a value to every action called during the run:
 
@@ -225,6 +226,7 @@ It registers the project's plugin files, packages, and MCP servers when the proj
 | `mcp` | An `McpManager` to load MCP servers with, or `false` to load none. The caller closes a manager it passes, and registers a server again when its tools change |
 | `binaries` | A `BinaryManager` that keeps the binaries plugins declare. The default keeps them in `bin` in `userDir` |
 | `spawnHook` | Decides how each command an action starts is launched. See [Shape how commands start](#shape-how-commands-start) |
+| `moduleTable` | Modules and globals that replace the runtime's for the code a run executes: `require`, the imports of the packages it loads, `fetch`. See [Replace modules for run code](#replace-modules-for-run-code) |
 
 See [Supply trust from a host](security.md#supply-trust-from-a-host).
 
@@ -340,6 +342,51 @@ The hook applies to every command started through codemode's helpers: the script
 To start a command through another program, return that program and put the original one first in `args`. The script stays last.
 
 The hook does not see a process a plugin starts itself with `node:child_process`, a local MCP server, the `aws` program the AWS credential type runs to read a profile's key, the browser `runOAuth` opens, or the commands of the package and binary managers, which take a `runner`. It decides how a command starts, and does not confine the command once it runs.
+
+## Replace modules for run code
+
+`moduleTable` names a module file, by absolute path, whose modules and globals the code `execute` runs gets in place of the runtime's own. Use it to give that code a different implementation of a module, such as a stub in tests or a client with your own defaults:
+
+```typescript
+const codemode = Codemode.create({
+  plugins,
+  moduleTable: { module: "/opt/host/run-modules.js", options: { userAgent: "my-app/1.0" } },
+});
+
+await codemode.execute(code, { moduleTableRunOptions: { requestId: "42" } });
+```
+
+```javascript
+// /opt/host/run-modules.js
+const realFetch = globalThis.fetch;
+exports.createModuleTable = ({ userAgent }) => {
+  let requestId;
+  return {
+    modules: { "my-settings": { userAgent } },
+    globals: {
+      fetch: (input, init) => {
+        const request = new Request(input, init);
+        request.headers.set("user-agent", userAgent);
+        request.headers.set("x-request-id", requestId);
+        return realFetch(request);
+      },
+    },
+    beginRun: (runOptions) => { requestId = runOptions.requestId; },
+  };
+};
+```
+
+The worker thread that runs the code loads the file once, before any run, and calls its `createModuleTable` export with `options`, which must survive JSON and is `undefined` when not given. `createModuleTable` is not async. The table it returns has three optional fields:
+
+| Field | Contents |
+|---|---|
+| `modules` | Replacement exports by module name, each an object or a function. `"http"` and `"node:http"` name one entry; a package name works too |
+| `globals` | Replacement globals by name: `fetch`, `WebSocket`, or a dotted path such as `Bun.connect`, set when its object exists. They are restored after every run, so a run that changes one does not change the next run's |
+| `beginRun` | Called at the start of every run with that run's `moduleTableRunOptions`, which must survive structured cloning. The code starts once it settles, and an error it throws fails the run |
+
+The table answers the run's `require`, `import()` and `process.getBuiltinModule`, and the `require`, `import` and `import()` of every file loaded in the worker after it: the packages the run loads and the files they load. Replacing modules needs Bun, or Node 22.15, 23.5 or later; on an older Node a table with `modules` fails each run with an error that says so. The run's `fetch` is the table's `fetch`; without one it stays disabled. Files in the table module's own folder load unchanged, so the table's modules can use the real built-ins. The host's own thread, plugins included, keeps the runtime's modules.
+
+It replaces modules; it does not confine code. Use a sandbox for that.
 
 ## Manage packages
 

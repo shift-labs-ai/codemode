@@ -41,6 +41,11 @@ import {
 } from "../utils/output-limit.js";
 import { bindSpawnHook, type SpawnHook } from "../utils/spawn.js";
 import { MAX_TIMEOUT_MS } from "../utils/timers.js";
+import {
+  checkModuleTableOption,
+  type ModuleTableOption,
+  moduleTableWorkerSource,
+} from "./module-table.js";
 import { boundRun, type RunOutput } from "./run-output.js";
 
 export { MAX_TIMEOUT_MS };
@@ -75,6 +80,11 @@ export interface EngineOptions {
   signal?: AbortSignal;
   /** Receives what this run's actions hand to `ctx.output`, as it is produced. */
   onOutput?: OutputListener;
+  /**
+   * Handed to the module table's `beginRun` at the start of this run, in
+   * the worker thread. A value that cannot be cloned fails the run.
+   */
+  moduleTableRunOptions?: unknown;
 }
 
 /**
@@ -122,6 +132,12 @@ export interface EngineHooks {
    * is started as the action asks.
    */
   spawnHook?: SpawnHook;
+  /**
+   * Modules and globals for the code a run executes: its `require`, the
+   * imports of the packages it loads, `fetch` and other globals. Absent,
+   * the code gets the runtime's own. See {@link ModuleTableOption}.
+   */
+  moduleTable?: ModuleTableOption;
 }
 
 // Messages worker → host. Every message carries the `runId` it belongs to so
@@ -149,7 +165,7 @@ type WorkerMessage =
 
 // Messages host → worker
 type HostMessage =
-  | { t: "run"; runId: string; body: string }
+  | { t: "run"; runId: string; body: string; moduleTableRunOptions?: unknown }
   | { t: "result"; runId: string; id: number; ok: true; value: unknown }
   | { t: "result"; runId: string; id: number; ok: false; error: string };
 
@@ -267,6 +283,7 @@ export class ExecutionEngine {
   ) {
     this.registry = registry;
     this.config = config;
+    if (hooks.moduleTable) checkModuleTableOption(hooks.moduleTable);
     this.hooks = hooks;
     this.connectionProvider =
       hooks.connectionProvider ??
@@ -425,20 +442,28 @@ export class ExecutionEngine {
       acquired = this.acquire(
         shape,
         () =>
-          new Worker(buildWorkerSource(pluginNames, helpData, descriptions), {
-            eval: true,
-            // Empty by construction: without an `env` option the worker
-            // inherits a copy of the host's entire environment, and
-            // Codemode lives inside credential-bearing hosts (vex's
-            // server process, the pi agent process). Bodies hold a real
-            // `require` and a live `process`, so an inherited env is one
-            // line of agent code away from every host secret. Nothing
-            // in the worker needs an environment: actions execute
-            // host-side, connection configs are hydrated host-side, and
-            // ferrosearch is required by absolute path.
-            env: {},
-            resourceLimits: { maxOldGenerationSizeMb: memoryLimitMb },
-          }),
+          new Worker(
+            buildWorkerSource(
+              pluginNames,
+              helpData,
+              descriptions,
+              this.hooks.moduleTable,
+            ),
+            {
+              eval: true,
+              // Empty by construction: without an `env` option the worker
+              // inherits a copy of the host's entire environment, and
+              // Codemode lives inside credential-bearing hosts (vex's
+              // server process, the pi agent process). Bodies hold a real
+              // `require` and a live `process`, so an inherited env is one
+              // line of agent code away from every host secret. Nothing
+              // in the worker needs an environment: actions execute
+              // host-side, connection configs are hydrated host-side, and
+              // ferrosearch is required by absolute path.
+              env: {},
+              resourceLimits: { maxOldGenerationSizeMb: memoryLimitMb },
+            },
+          ),
       );
     } catch (err) {
       return { result: null, error: formatError(err), logs };
@@ -625,7 +650,18 @@ export class ExecutionEngine {
       worker.on("exit", onExit);
       options?.signal?.addEventListener("abort", onAbort, { once: true });
 
-      reply({ t: "run", runId, body });
+      const start: HostMessage = {
+        t: "run",
+        runId,
+        body,
+        moduleTableRunOptions: options?.moduleTableRunOptions,
+      };
+      try {
+        worker.postMessage(start);
+      } catch (error) {
+        // The run options are the host's own value, and may not clone.
+        finish({ result: null, error: formatError(error), logs }, true);
+      }
     });
   }
 
@@ -904,6 +940,7 @@ function buildWorkerSource(
   pluginNames: string[] = [],
   helpData: Record<string, HelpEntry[]> = {},
   descriptions: Record<string, string> = {},
+  moduleTable?: ModuleTableOption,
 ): string {
   // Injected into every body's scope. `require` is here because bodies are
   // compiled with `new Function`, whose scope is the worker's global object.
@@ -1014,6 +1051,9 @@ ${dropUndefined.toString()}
 return ${normalizeActionInput.toString()};
 })();
 
+// ── module table ──
+// Loaded before any body, so the files bodies load answer from it.
+const __table = ${moduleTableWorkerSource(moduleTable)};
 const __help = ${JSON.stringify(helpData)};
 const __descriptions = ${JSON.stringify(descriptions)};
 
@@ -1256,7 +1296,7 @@ const console = {
   debug: (...a) => __log('debug', a.map(__fmt).join(' ')),
 };
 
-const fetch = () => { throw new Error('fetch is disabled in codemode sandbox'); };
+const fetch = __table?.fetch ?? (() => { throw new Error('fetch is disabled in codemode sandbox'); });
 
 // Stable identity for this worker instance. Set before the baseline snapshot
 // so the scrub never removes it. Thread ids are recycled by the runtime and
@@ -1348,6 +1388,11 @@ const __scrubGlobals = () => {
     // assume the absence of a throw means success.
     if (Object.prototype.hasOwnProperty.call(globalThis, k)) clean = false;
   }
+  try {
+    __table?.setGlobals();
+  } catch {
+    clean = false;
+  }
   if (!__intrinsicsIntact()) clean = false;
   return clean;
 };
@@ -1393,14 +1438,15 @@ const __injectValues = __injectNames.map((n) => {
 // One body, start to finish. Never throws: every outcome is a "done".
 const __baselineOnMessage = __port.onmessage;
 
-const __run = async (runId, body) => {
+const __run = async (runId, body, moduleTableRunOptions) => {
   __runId = runId;
   __pending.clear();
   let msg;
   try {
+    await __table?.beginRun(moduleTableRunOptions);
     const fn = new Function(
       ...__injectNames,
-      '"use strict"; return (async () => {\\n' + body + '\\n})();',
+      '"use strict"; return (async () => {\\n' + (__table?.body(body) ?? body) + '\\n})();',
     );
     const v = await fn(...__injectValues);
     msg = { t: "done", runId, ok: true, result: __toJson(v) };
@@ -1428,7 +1474,7 @@ const __run = async (runId, body) => {
 function __hostMessageHandler(m) {
   if (!m) return;
   if (m.t === "run") {
-    void __run(m.runId, m.body);
+    void __run(m.runId, m.body, m.moduleTableRunOptions);
     return;
   }
   if (m.t !== "result") return;

@@ -5,6 +5,8 @@
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -401,6 +403,123 @@ describe("the connection's init SQL", () => {
       `return await duckdb.query({ sql: "select 1" })`,
     );
     assert.match(error ?? "", /Table with name missing does not exist/);
+  });
+});
+
+/**
+ * A folder holding DuckDB's httpfs extension for this DuckDB version, for
+ * the tests that need it; they are skipped without one. Nothing here
+ * installs an extension: every database these tests open has
+ * `autoinstall_known_extensions` off.
+ */
+const EXTENSIONS = process.env.CODEMODE_DUCKDB_TEST_EXTENSION_DIRECTORY;
+const NO_INSTALL = { autoinstall_known_extensions: false };
+
+describe("the connection's proxy, certificate file and settings", () => {
+  it("open every database with the proxy and settings, before init runs", async () => {
+    const config = {
+      httpProxy: "127.0.0.1:3128",
+      httpProxyUsername: "run",
+      httpProxyPassword: "call-token",
+      settings: { ...NO_INSTALL, threads: 1 },
+      init: "create table seen as select current_setting('http_proxy') as proxy",
+    };
+    const sql =
+      "select proxy, current_setting('http_proxy_username') as username, current_setting('threads') as threads from seen";
+    const expected = [{ proxy: "127.0.0.1:3128", username: "run", threads: 1 }];
+    assert.deepEqual((await query({ sql }, config)).rows, expected);
+    const { result, error } = await codemode(config).execute(`
+      const { db } = await duckdb.open({});
+      return (await duckdb.query({ db, sql: ${JSON.stringify(sql)} })).rows;
+    `);
+    assert.equal(error, undefined);
+    assert.deepEqual(result, expected);
+  });
+
+  it("open without the certificate setting where httpfs cannot load", async () => {
+    const config = {
+      caCertFile: "/etc/ssl/certs/ca-certificates.crt",
+      settings: { ...NO_INSTALL, extension_directory: harness.tmp },
+    };
+    assert.deepEqual(
+      (
+        await query(
+          {
+            sql: "select loaded from duckdb_extensions() where extension_name = 'httpfs'",
+          },
+          config,
+        )
+      ).rows,
+      [{ loaded: false }],
+    );
+  });
+
+  it("set ca_cert_file when httpfs can load", {
+    skip: !EXTENSIONS && "needs CODEMODE_DUCKDB_TEST_EXTENSION_DIRECTORY",
+  }, async () => {
+    const file = join(harness.tmp, "it's.pem");
+    writeFileSync(file, "");
+    // With autoload, setting it loads httpfs; without, the open loads it.
+    for (const autoload of [true, false]) {
+      const { rows } = await query(
+        { sql: "select current_setting('ca_cert_file') as file" },
+        {
+          caCertFile: file,
+          settings: {
+            ...NO_INSTALL,
+            autoload_known_extensions: autoload,
+            extension_directory: EXTENSIONS,
+          },
+        },
+      );
+      assert.deepEqual(rows, [{ file }]);
+    }
+  });
+
+  it("set ca_cert_file after init when init makes httpfs available", {
+    skip: !EXTENSIONS && "needs CODEMODE_DUCKDB_TEST_EXTENSION_DIRECTORY",
+  }, async () => {
+    const file = join(harness.tmp, "late.pem");
+    writeFileSync(file, "");
+    const { rows } = await query(
+      { sql: "select current_setting('ca_cert_file') as file" },
+      {
+        caCertFile: file,
+        settings: { ...NO_INSTALL, extension_directory: harness.tmp },
+        init: `set extension_directory = '${EXTENSIONS}'`,
+      },
+    );
+    assert.deepEqual(rows, [{ file }]);
+  });
+
+  it("send URL reads through the proxy", {
+    skip: !EXTENSIONS && "needs CODEMODE_DUCKDB_TEST_EXTENSION_DIRECTORY",
+  }, async () => {
+    const seen: string[] = [];
+    // A forward proxy answering every absolute-form request itself.
+    const proxy = createServer((req, res) => {
+      seen.push(`${req.method} ${req.url}`);
+      res.setHeader("content-type", "text/csv");
+      res.end("region\neu\n");
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = proxy.address() as AddressInfo;
+      const { rows } = await query(
+        { sql: "select region from read_csv('http://files.test/regions.csv')" },
+        {
+          httpProxy: `127.0.0.1:${port}`,
+          settings: { ...NO_INSTALL, extension_directory: EXTENSIONS },
+        },
+      );
+      assert.deepEqual(rows, [{ region: "eu" }]);
+      assert.ok(
+        seen.includes("GET http://files.test/regions.csv"),
+        JSON.stringify(seen),
+      );
+    } finally {
+      proxy.close();
+    }
   });
 });
 
