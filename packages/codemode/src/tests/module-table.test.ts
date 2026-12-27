@@ -5,6 +5,7 @@
 // with the destination the code asked for. A request that skipped the table
 // would go to a `.test` host, which never resolves, and fail.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -15,7 +16,7 @@ import {
 import { createRequire } from "node:module";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DEFAULT_CONFIG } from "../config/types.js";
 import { ExecutionEngine } from "../core/engine.js";
 import { PluginRegistry } from "../plugin/registry.js";
@@ -44,16 +45,14 @@ exports.createModuleTable = (options) => {
     }, done);
   };
   const get = (...args) => { const req = request(...args); req.end(); return req; };
-  const connect = (...args) => connectThroughTable(...args);
-  connect.__table = options.tag;
-  const connectThroughTable = (...args) => {
+  const connect = Object.assign((...args) => {
     const first = args[0];
     const port = typeof first === "object" ? first.port : first;
     const host = typeof first === "object" ? (first.host ?? "localhost") : (typeof args[1] === "string" ? args[1] : "localhost");
     const socket = realNet.connect({ host: "127.0.0.1", port: options.tcpPort });
     socket.write("CONNECT " + host + ":" + port + "\\n");
     return socket;
-  };
+  }, { __table: options.tag });
   const fetch = (input, init = {}) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     return realFetch("http://127.0.0.1:" + options.httpPort + url.pathname + url.search, {
@@ -346,10 +345,8 @@ describe("module table", () => {
       required: require(${JSON.stringify(shapesPackage)}),
       imported: (await import(${JSON.stringify(shapesPackage.replace(/index\.js$/, "imports.mjs"))})).shapes,
     };`;
-    const shapes = (
-      tableFunction: unknown,
-      requiredTableFunction: unknown,
-    ) => ({
+    const tableFunction = ["function", "shaped"];
+    expect(await run(engineWithTable(), code)).toEqual({
       direct: ["function", null],
       required: {
         fn: ["function", "hi", 7],
@@ -368,12 +365,9 @@ describe("module table", () => {
         number: 42,
         kept: 2,
         tableFunction,
-        requiredTableFunction,
+        requiredTableFunction: "function",
       },
     });
-    expect(await run(engineWithTable(), code)).toEqual(
-      shapes(["function", "shaped"], "function"),
-    );
   });
 
   test("the run's import(), getBuiltinModule and the globals answer from the table", async () => {
@@ -461,5 +455,295 @@ describe("module table", () => {
     } finally {
       codemode.dispose();
     }
+  });
+});
+
+/** A table for the files below, whose replacement of http names itself. */
+const LOADING_TABLE = `
+exports.createModuleTable = () => ({
+  modules: {
+    http: { table: true, own: () => require("./own.js") },
+    worker_threads: { table: true },
+    named: Object.assign(() => 1, { delete: 2, "a-b": 3 }),
+  },
+});
+`;
+
+const LOADED: Record<string, string> = {
+  "table/own.js": 'module.exports = require("http").table ?? "real";',
+  "minified.js": "var a=1;export{a};",
+  "minified-import.mjs": 'import{table}from"http";export{table};',
+  "commented.mjs":
+    'import * as h from /* c */ "http"; export const table = h.table;',
+  "text.mjs": `export default 'from "http", import("http"), require("http")'; // from "http"`,
+  "text.js":
+    'const s = `\\nimport x from "y"\\n`; module.exports = [s, require("http").table];',
+  "script.js": "#!/usr/bin/env node\nmodule.exports = 5;",
+  "json.js": 'module.exports = require("./data.json").value;',
+  "data.json": '{"value":9}',
+  "typed.cts":
+    'const h = require("http"); module.exports = { table: h.table as boolean };',
+  "enum.ts": "export enum A { X = 4 } export const x: number = A.X;",
+  "module/package.json": '{"type":"module"}',
+  "module/await.js": "globalThis.awaited = await 4;",
+  "created.mjs":
+    'import { createRequire } from "node:module"; export default createRequire(import.meta.url)("http").table;',
+  "computed.mjs":
+    'const n = "ht"; export default [(await import(n + "tp" // the name\n)).table, (await import("./" + "enum.ts")).x];',
+  "computed.js":
+    'module.exports = async () => [(await import("http")).table, (await import("./data.json", { with: { type: "json" } })).default.value];',
+  "wrapper.js":
+    "(function (root) { module.exports = [root === exports, require.cache[__filename] === module, module.filename === __filename]; })(this);",
+  "interop.js":
+    'Object.defineProperty(exports, "__esModule", { value: true }); exports.default = 5; exports.named = 6;',
+  "interop-user.js":
+    'import d, { named } from "./interop.js"; export default [typeof d, named];',
+  "view.jsx":
+    'import h from "http"; export default [<b>it is import("http")</b>, h.table];',
+  "node_modules/react/jsx-dev-runtime.js":
+    "exports.jsxDEV = (tag, props) => [tag, props.children];",
+  "throws.js": 'throw new Error("boom");',
+};
+
+/** Code that loads those files, by what it shows, and what it answers. */
+const loading = (
+  at: string,
+): Record<string, [code: string, answer: unknown]> => {
+  const required = (file: string) =>
+    `require(${JSON.stringify(join(at, file))})`;
+  const imported = (file: string) =>
+    `(await import(${JSON.stringify(join(at, file))}))`;
+  return {
+    "a minified ES module": [`return ${imported("minified.js")}.a`, 1],
+    "a minified import": [
+      `return ${imported("minified-import.mjs")}.table`,
+      true,
+    ],
+    "a comment before a name": [
+      `return ${imported("commented.mjs")}.table`,
+      true,
+    ],
+    "text that reads like an import": [
+      `return [${imported("text.mjs")}.default, 'import("http")']`,
+      ['from "http", import("http"), require("http")', 'import("http")'],
+    ],
+    "CommonJS holding a line that reads like an import": [
+      `return ${required("text.js")}`,
+      ['\nimport x from "y"\n', true],
+    ],
+    "a script with a #! line": [`return ${required("script.js")}`, 5],
+    "a JSON file": [`return ${required("json.js")}`, 9],
+    "CommonJS TypeScript": [`return ${required("typed.cts")}.table`, true],
+    "an ES module known by its package": [
+      `await import(${JSON.stringify(join(at, "module/await.js"))}); return globalThis.awaited`,
+      4,
+    ],
+    "module.createRequire": [`return ${imported("created.mjs")}.default`, true],
+    "a computed import in CommonJS": [
+      `return await ${required("computed.js")}()`,
+      [true, 9],
+    ],
+    "a computed import in the run's code": [
+      'const n = "http"; return (await import(n)).table',
+      true,
+    ],
+    "what a CommonJS file sees of itself": [
+      `return ${required("wrapper.js")}`,
+      [true, true, true],
+    ],
+    "one instance, required and imported": [
+      `return ${imported("wrapper.js")}.default === ${required("wrapper.js")}`,
+      true,
+    ],
+    "a file that throws, each time": [
+      `const seen = []; for (const _ of [1, 2]) try { ${required("throws.js")} } catch (e) { seen.push(e.message) } return seen`,
+      ["boom", "boom"],
+    ],
+    "real modules in the table's own folder": [
+      'return require("http").own()',
+      "real",
+    ],
+    "export names that are no identifiers": [
+      'const m = await import("named"); return [typeof m.default, m.delete, m["a-b"]]',
+      ["function", 2, 3],
+    ],
+    "the table's worker_threads, still without the host's port": [
+      'const w = require("worker_threads"); return [w.table, w.parentPort]',
+      [true, null],
+    ],
+  };
+};
+
+describe("files loaded with a module table", () => {
+  let at = "";
+  let table = "";
+
+  beforeAll(() => {
+    at = join(dir, "loading");
+    table = join(at, "table", "table.js");
+    for (const [file, text] of Object.entries({
+      ...LOADED,
+      "table/table.js": LOADING_TABLE,
+    })) {
+      mkdirSync(dirname(join(at, file)), { recursive: true });
+      writeFileSync(join(at, file), text);
+    }
+  });
+
+  test("load on Bun as they do without one, and answer from it", async () => {
+    const codemode = Codemode.create({ moduleTable: { module: table } });
+    try {
+      for (const [what, [code, answer]] of Object.entries(loading(at))) {
+        const { result, error } = await codemode.execute(code);
+        expect({ what, result, error }).toEqual({
+          what,
+          result: answer,
+          error: undefined,
+        });
+      }
+      // What only Bun loads, or loads its own way.
+      const own = await codemode.execute(
+        `return Promise.all(${JSON.stringify(
+          ["computed.mjs", "interop-user.js", "view.jsx"].map((file) =>
+            join(at, file),
+          ),
+        )}.map(async (file) => (await import(file)).default));`,
+      );
+      expect(own.error).toBeUndefined();
+      expect(own.result).toEqual([
+        [true, 4],
+        ["number", 6],
+        [["b", 'it is import("http")'], true],
+      ]);
+    } finally {
+      codemode.dispose();
+    }
+  });
+
+  const hooks = spawnSync("node", [
+    "-e",
+    "process.exit(require('node:module').registerHooks ? 0 : 1)",
+  ]);
+
+  test.skipIf(hooks.status !== 0)(
+    "load on Node as they do without one, and answer from it",
+    async () => {
+      // Beside the package's own modules, which the bundle resolves.
+      const out = mkdtempSync(
+        join(import.meta.dir, "../../node_modules/.module-table-"),
+      );
+      try {
+        const built = await Bun.build({
+          entrypoints: [join(import.meta.dir, "../index.ts")],
+          target: "node",
+          packages: "external",
+          outdir: out,
+        });
+        expect(built.success).toBe(true);
+        const script = join(out, "run.mjs");
+        writeFileSync(
+          script,
+          `import { Codemode } from "./index.js";
+          const codemode = Codemode.create({ moduleTable: { module: ${JSON.stringify(table)} } });
+          const answers = {};
+          for (const [what, [code]] of Object.entries(${JSON.stringify(loading(at))})) {
+            const { result, error } = await codemode.execute(code);
+            answers[what] = error ?? result;
+          }
+          codemode.dispose();
+          console.log(JSON.stringify(answers));`,
+        );
+        const { stdout, stderr } = spawnSync("node", [script], {
+          encoding: "utf8",
+        });
+        expect(stderr).toBe("");
+        expect(JSON.parse(stdout)).toEqual(
+          Object.fromEntries(
+            Object.entries(loading(at)).map(([what, [, answer]]) => [
+              what,
+              answer,
+            ]),
+          ),
+        );
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
+});
+
+describe("a module table and its runs", () => {
+  /** An engine whose table file is this source. */
+  const engineWith = (source: string): ExecutionEngine => {
+    const module = join(mkdtempSync(join(dir, "source-")), "table.cjs");
+    writeFileSync(module, source);
+    const engine = new ExecutionEngine(
+      new PluginRegistry(),
+      { ...DEFAULT_CONFIG },
+      { moduleTable: { module } },
+    );
+    engines.push(engine);
+    return engine;
+  };
+
+  test("a run starts once beginRun settles, and fails with its error", async () => {
+    const engine = engineWith(`exports.createModuleTable = () => {
+      let ready;
+      return {
+        modules: { state: { get ready() { return ready; } } },
+        async beginRun(value) {
+          await null;
+          if (!value) throw new Error("no run options");
+          ready = value;
+        },
+      };
+    };`);
+    expect(await run(engine, 'return require("state").ready;', "yes")).toBe(
+      "yes",
+    );
+    expect((await engine.execute("return 1;")).error).toContain(
+      "no run options",
+    );
+  });
+
+  test("run options that cannot be cloned fail the run at once", async () => {
+    const { error } = await engineWithTable().execute("return 1;", {
+      timeoutMs: 0,
+      moduleTableRunOptions: () => {},
+    });
+    expect(error).toBeTruthy();
+  });
+
+  test("a run that locks a global does not change the next run's", async () => {
+    const engine = engineWith(
+      "exports.createModuleTable = () => ({ globals: { mark: 1 } });",
+    );
+    await run(
+      engine,
+      'Object.defineProperty(globalThis, "mark", { value: 2, writable: false, configurable: false });',
+    );
+    expect(await run(engine, "return mark;")).toBe(1);
+  });
+
+  test("a global that is only a getter is replaced", async () => {
+    const engine = engineWith(`
+      Object.defineProperty(globalThis, "lazy", { configurable: true, get: () => 1 });
+      exports.createModuleTable = () => ({ globals: { lazy: 2, "missing.part": 3 } });`);
+    expect(await run(engine, "return lazy;")).toBe(2);
+  });
+
+  test("a table that cannot be used says why", async () => {
+    for (const [source, reason] of [
+      ["", "exports no createModuleTable function"],
+      ["exports.createModuleTable = async () => ({});", "must not be async"],
+      [
+        "exports.createModuleTable = () => ({ modules: { http: null } });",
+        'module "http" must be an object or a function',
+      ],
+    ])
+      expect((await engineWith(source).execute("return 1;")).error).toContain(
+        reason,
+      );
   });
 });

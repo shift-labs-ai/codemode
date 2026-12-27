@@ -88,7 +88,7 @@ await duckdb.query({ sql: "select count(*) as n from shop.public.orders" });
 | `settings` | DuckDB configuration options every database opens with, by name: `{ "threads": 2, "memory_limit": "1GB" }` |
 | `httpProxy` | The proxy, `host:port`, that DuckDB's HTTP client sends URL reads and extension downloads through (`http_proxy`) |
 | `httpProxyUsername`, `httpProxyPassword` | The proxy's login (`http_proxy_username`, `http_proxy_password`) |
-| `caCertFile` | A file of certificates DuckDB's HTTP client trusts in place of its own (`ca_cert_file`). It belongs to the `httpfs` extension: setting it loads `httpfs`, which DuckDB downloads first when allowed. Where `httpfs` cannot load, the database opens without it |
+| `caCertFile` | A file of certificates DuckDB's HTTP client trusts in place of its own (`ca_cert_file`). It belongs to the `httpfs` extension: setting it loads `httpfs`, which DuckDB downloads first when allowed. Where `httpfs` cannot load, the database opens without it, and it is set after `init` when `init` installs `httpfs` |
 
 A database gets its settings and proxy when it opens, then its certificate file, then runs `init`, so `init` and every query already go through the proxy.
 
@@ -119,6 +119,6 @@ What is written to a file database stays after the run. A relative `path` resolv
 - A database belongs to the run that opened it. Another run cannot use its id.
 - Rows in `tables` cross from the calling code as JSON. Pass thousands of rows this way, not millions; read larger data from a file or an attached database.
 - A table passed with no rows has no columns.
-- `init` keeps credentials out of the code, not away from it: SQL reads any file the codemode process can, and DuckDB's errors can quote what `init` attached.
+- The connection keeps credentials out of the code, not away from it: SQL reads any file the codemode process can and the proxy's login with `current_setting`, and DuckDB's errors can quote what `init` attached.
 - A list or object inside a row keeps wide integers as strings.
 - Extensions download from DuckDB's repository on first use, so a host without outbound network cannot load one it has not loaded before.

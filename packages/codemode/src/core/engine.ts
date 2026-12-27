@@ -82,7 +82,7 @@ export interface EngineOptions {
   onOutput?: OutputListener;
   /**
    * Handed to the module table's `beginRun` at the start of this run, in
-   * the worker thread. Must survive structured cloning.
+   * the worker thread. A value that cannot be cloned fails the run.
    */
   moduleTableRunOptions?: unknown;
 }
@@ -650,12 +650,18 @@ export class ExecutionEngine {
       worker.on("exit", onExit);
       options?.signal?.addEventListener("abort", onAbort, { once: true });
 
-      reply({
+      const start: HostMessage = {
         t: "run",
         runId,
         body,
         moduleTableRunOptions: options?.moduleTableRunOptions,
-      });
+      };
+      try {
+        worker.postMessage(start);
+      } catch (error) {
+        // The run options are the host's own value, and may not clone.
+        finish({ result: null, error: formatError(error), logs }, true);
+      }
     });
   }
 
@@ -1047,7 +1053,7 @@ return ${normalizeActionInput.toString()};
 
 // ── module table ──
 // Loaded before any body, so the files bodies load answer from it.
-${moduleTableWorkerSource(moduleTable)}
+const __table = ${moduleTableWorkerSource(moduleTable)};
 const __help = ${JSON.stringify(helpData)};
 const __descriptions = ${JSON.stringify(descriptions)};
 
@@ -1290,7 +1296,7 @@ const console = {
   debug: (...a) => __log('debug', a.map(__fmt).join(' ')),
 };
 
-const fetch = __tableGlobal("fetch") ?? (() => { throw new Error('fetch is disabled in codemode sandbox'); });
+const fetch = __table?.fetch ?? (() => { throw new Error('fetch is disabled in codemode sandbox'); });
 
 // Stable identity for this worker instance. Set before the baseline snapshot
 // so the scrub never removes it. Thread ids are recycled by the runtime and
@@ -1382,6 +1388,11 @@ const __scrubGlobals = () => {
     // assume the absence of a throw means success.
     if (Object.prototype.hasOwnProperty.call(globalThis, k)) clean = false;
   }
+  try {
+    __table?.setGlobals();
+  } catch {
+    clean = false;
+  }
   if (!__intrinsicsIntact()) clean = false;
   return clean;
 };
@@ -1398,14 +1409,15 @@ const __scrubGlobals = () => {
 // the port fields blanked. Every other module, and everything else about this
 // one, is untouched.
 const __bodyRequire = (id) => {
+  const mod = require(id);
   if (id === "worker_threads" || id === "node:worker_threads") {
     return Object.freeze({
-      ...require(id),
+      ...mod,
       parentPort: null,
       receiveMessageOnPort: undefined,
     });
   }
-  return __tableRequire(require, id);
+  return mod;
 };
 
 // Names injected into every body's scope. Passing them as parameters gives
@@ -1431,10 +1443,10 @@ const __run = async (runId, body, moduleTableRunOptions) => {
   __pending.clear();
   let msg;
   try {
-    __tableBeginRun(moduleTableRunOptions);
+    await __table?.beginRun(moduleTableRunOptions);
     const fn = new Function(
       ...__injectNames,
-      '"use strict"; return (async () => {\\n' + __tableRewriteBody(body) + '\\n})();',
+      '"use strict"; return (async () => {\\n' + (__table?.body(body) ?? body) + '\\n})();',
     );
     const v = await fn(...__injectValues);
     msg = { t: "done", runId, ok: true, result: __toJson(v) };

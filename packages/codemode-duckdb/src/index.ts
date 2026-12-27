@@ -136,7 +136,8 @@ class Database {
   /**
    * Open a database, in memory or on a file, with the connection's settings
    * and proxy, its certificate file set, and its `init` SQL run, in that
-   * order, so `init` and every query already go through the proxy.
+   * order, so `init` and every query already go through the proxy. The
+   * file is set after `init` when `init` is what installs httpfs.
    */
   static async open(
     path: string | undefined,
@@ -154,9 +155,11 @@ class Database {
     });
     try {
       const database = new Database(instance, await instance.connect());
-      if (options.caCertFile)
-        await database.trustCertificates(options.caCertFile);
-      if (options.init) await database.connection.run(options.init);
+      const { caCertFile, init } = options;
+      const trusted =
+        !caCertFile || (await database.trustCertificates(caCertFile));
+      if (init) await database.connection.run(init);
+      if (!trusted && init) await database.trustCertificates(caCertFile);
       return database;
     } catch (error) {
       instance.closeSync();
@@ -167,21 +170,22 @@ class Database {
   /**
    * Set `ca_cert_file`, which belongs to the httpfs extension: setting it
    * loads httpfs as the database's autoload and autoinstall settings allow,
-   * else an installed httpfs is loaded. Without httpfs the database reads no
-   * URL, and opens without the setting.
+   * else an installed httpfs is loaded. Answers whether it is set: without
+   * httpfs the database reads no URL, and opens without the setting.
    */
-  private async trustCertificates(file: string): Promise<void> {
+  private async trustCertificates(file: string): Promise<boolean> {
     const set = `SET ca_cert_file = ${sqlString(file)}`;
     try {
       await this.connection.run(set);
-      return;
+      return true;
     } catch {}
     try {
       await this.connection.run("LOAD httpfs");
     } catch {
-      return;
+      return false;
     }
     await this.connection.run(set);
+    return true;
   }
 
   query(input: Query, output: RowsOutput): Promise<QueryResult> {
@@ -368,7 +372,7 @@ function database(ctx: ActionContext, id: string): Database {
 }
 
 /**
- * Open a database for a call, with the connection's `init` SQL run on it.
+ * Open a database for a call, as the connection configures it.
  * The run may end while it opens, and nothing would then close it.
  */
 async function openFor(ctx: ActionContext, path?: string): Promise<Database> {

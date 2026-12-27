@@ -476,6 +476,22 @@ describe("the connection's proxy, certificate file and settings", () => {
     }
   });
 
+  it("set ca_cert_file after init when init makes httpfs available", {
+    skip: !EXTENSIONS && "needs CODEMODE_DUCKDB_TEST_EXTENSION_DIRECTORY",
+  }, async () => {
+    const file = join(harness.tmp, "late.pem");
+    writeFileSync(file, "");
+    const { rows } = await query(
+      { sql: "select current_setting('ca_cert_file') as file" },
+      {
+        caCertFile: file,
+        settings: { ...NO_INSTALL, extension_directory: harness.tmp },
+        init: `set extension_directory = '${EXTENSIONS}'`,
+      },
+    );
+    assert.deepEqual(rows, [{ file }]);
+  });
+
   it("send URL reads through the proxy", {
     skip: !EXTENSIONS && "needs CODEMODE_DUCKDB_TEST_EXTENSION_DIRECTORY",
   }, async () => {

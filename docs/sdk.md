@@ -376,15 +376,15 @@ exports.createModuleTable = ({ userAgent }) => {
 };
 ```
 
-The worker thread that runs the code loads the file once, before any run, and calls its `createModuleTable` export with `options`, which must survive JSON. The table it returns has three optional fields:
+The worker thread that runs the code loads the file once, before any run, and calls its `createModuleTable` export with `options`, which must survive JSON and is `undefined` when not given. `createModuleTable` is not async. The table it returns has three optional fields:
 
 | Field | Contents |
 |---|---|
-| `modules` | Replacement exports by module name. `"http"` and `"node:http"` name one entry; a package name works too |
-| `globals` | Replacement globals by name: `fetch`, `WebSocket`, or a dotted path such as `Bun.connect`, set when its object exists. They are set again at the start of every run, so a run that changes one does not change the next run's |
-| `beginRun` | Called at the start of every run with that run's `moduleTableRunOptions` |
+| `modules` | Replacement exports by module name, each an object or a function. `"http"` and `"node:http"` name one entry; a package name works too |
+| `globals` | Replacement globals by name: `fetch`, `WebSocket`, or a dotted path such as `Bun.connect`, set when its object exists. They are restored after every run, so a run that changes one does not change the next run's |
+| `beginRun` | Called at the start of every run with that run's `moduleTableRunOptions`, which must survive structured cloning. The code starts once it settles, and an error it throws fails the run |
 
-The table answers the run's `require`, its literal `import()` calls, `process.getBuiltinModule`, and the `require`, `import`, and `import()` of every file loaded in the worker after it: the packages the run loads and the files they load, on Bun through a loader plugin of the worker and on Node through `module.registerHooks`. The run's `fetch` is the table's `fetch`; without one it stays disabled. Files in the table module's own folder load unchanged, so the table's modules can use the real built-ins. The host's own thread, plugins included, keeps the runtime's modules.
+The table answers the run's `require`, `import()` and `process.getBuiltinModule`, and the `require`, `import` and `import()` of every file loaded in the worker after it: the packages the run loads and the files they load. Replacing modules needs Bun, or Node 22.15, 23.5 or later; on an older Node a table with `modules` fails each run with an error that says so. The run's `fetch` is the table's `fetch`; without one it stays disabled. Files in the table module's own folder load unchanged, so the table's modules can use the real built-ins. The host's own thread, plugins included, keeps the runtime's modules.
 
 It replaces modules; it does not confine code. Use a sandbox for that.
 
