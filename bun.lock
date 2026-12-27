@@ -12,7 +12,7 @@
     },
     "packages/codemode": {
       "name": "@shiftlabs/codemode",
-      "version": "0.49.1",
+      "version": "0.49.2",
       "bin": {
         "codemode": "./dist/main.js",
       },
@@ -88,7 +88,7 @@
     },
     "packages/codemode-duckdb": {
       "name": "@shiftlabs/codemode-duckdb",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@duckdb/node-api": "2.0.1-r.1",
       },
